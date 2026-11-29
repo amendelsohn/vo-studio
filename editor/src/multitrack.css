@@ -1,0 +1,161 @@
+/*
+ * Stage's multi-track timeline (panels/MultiTrack.tsx), on the Graphite tokens in styles.css. Colour roles: amber
+ * (--accent) the playhead and the take, violet (--cue) the cues and only the cues, blue (--sel) the selection, and the
+ * element bars a warm neutral of the panel's own greys.
+ */
+
+.mt {
+  --mt-wave: var(--wave-take);
+  --mt-shot: color-mix(in srgb, var(--good) 20%, var(--panel));
+  /* Lifted off the lane, and edged (.mt-bar) so a bar reads against it. */
+  --mt-bar: color-mix(in srgb, var(--line-2) 82%, var(--line-3));
+  --mt-bar-on: color-mix(in srgb, var(--line-2) 70%, var(--dim));
+  --mt-meta: var(--fs-micro);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: clamp(220px, 34vh, 340px);
+  min-height: 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  user-select: none;
+}
+.mt.closed { height: auto; }
+.mt.picking .mt-word, .mt.picking .mt-wtick { cursor: crosshair; }
+
+.mt-bar-top { flex: none; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; }
+.mt-bar-top .spacer { flex: 1; }
+.mt-toggle { font-size: var(--fs-md); font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+/* The timeline's and a layout row's fold: the shared disclosure chevron (ui.tsx IconDisclose), as Library's and Read-aloud's. */
+.mt .take-chev { flex: none; color: var(--faint); transition: transform 0.12s; vertical-align: middle; }
+.mt .take-chev.open { transform: rotate(90deg); }
+.mt-help { position: relative; flex: none; width: 16px; height: 16px; line-height: 14px; border: 1px solid var(--line-2); border-radius: 50%; text-align: center; font-size: var(--fs-micro); font-weight: 700; color: var(--faint); cursor: help; }
+/* A 24px target round the 16px mark. */
+.mt-help::before { content: ''; position: absolute; inset: -5px; }
+.mt-help:hover, .mt-help:focus-visible { color: var(--text); border-color: var(--dim); }
+.mt-help:focus-visible { outline: var(--ring); outline-offset: 2px; }
+.mt-zoom { flex: none; display: flex; align-items: center; gap: 4px; color: var(--dim); }
+.mt-zoom input[type='range'] { width: 110px; accent-color: var(--dim); }
+
+.mt-body { position: relative; flex: 1; min-height: 0; display: flex; border-top: 1px solid var(--line); }
+/* More lanes below the fold: a fade over the bottom of the tracks (above the horizontal scrollbar), not the names, so
+   none is dimmed at rest. */
+/* --mt-lab-w and --mt-sb: set inline on .mt-body (MultiTrack.tsx), the label column's width and the scrollbar's height. */
+.mt-body::after { content: ''; position: absolute; z-index: 4; left: var(--mt-lab-w, 0px); right: 0; bottom: var(--mt-sb, 0px); height: 22px; background: linear-gradient(to bottom, transparent, var(--panel)); pointer-events: none; opacity: 0; transition: opacity 120ms; }
+.mt-body.more::after { opacity: 1; }
+
+/* The lanes' names: scrolled with the tracks (MultiTrack syncs it), never across. */
+.mt-labels { flex: none; overflow: hidden; border-right: 1px solid var(--line); }
+.mt-gutter { height: 24px; }
+.mt-scroll { flex: 1; min-width: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.mt-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.mt-scroll::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: var(--r-1); }
+.mt-scroll::-webkit-scrollbar-thumb:hover { background: var(--faint); }
+.mt-scroll::-webkit-scrollbar-track, .mt-scroll::-webkit-scrollbar-corner { background: transparent; }
+.mt-grid { position: relative; min-height: 100%; }
+
+/* The ruler, the take, the words, the cues and the camera stay put while the element lanes scroll under them. */
+.mt-top { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+.mt-lab, .mt-lane { border-top: 1px solid var(--line); }
+.mt-top > :first-child { border-top: none; }
+
+.mt-lab { display: flex; align-items: center; gap: 8px; padding: 0 10px; white-space: nowrap; color: var(--dim); }
+.mt-lab .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mt-lab .nt { flex: none; font-size: var(--mt-meta); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--faint); }
+.mt-lab .sw { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.mt-lab .sw.k-vo { background: var(--accent); }
+.mt-lab .sw.k-words { background: var(--faint); }
+.mt-lab .sw.k-cues { background: var(--cue); }
+.mt-lab .sw.k-camera { background: var(--good); }
+.mt-lab.k-camera, .mt-lab.el { cursor: pointer; }
+.mt-lab.el.child { padding-left: 32px; }
+.mt-lab.el.child .nm { color: var(--faint); }
+.mt-lab .mt-open { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; padding: 0; margin: 0 -6px 0 -4px; text-align: center; }
+/* A 24px target round the 18px arrow. */
+.mt-lab .mt-open::before { content: ''; position: absolute; inset: -4px -3px; }
+.mt-lab .mt-open-ph { flex: none; width: 18px; margin: 0 -6px 0 -4px; }
+.mt-lab.mt-empty { font-style: italic; }
+
+.mt-lane { position: relative; overflow: hidden; cursor: col-resize; }
+.mt-lane.el.hover, .mt-lab.el.hover { background: var(--panel-2); }
+.mt-lane.el.sel, .mt-lab.el.sel { background: var(--sel-row); }
+.mt-lab.el.sel { color: var(--text); font-weight: 700; }
+.mt-hit { cursor: pointer; }
+.mt-note { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-size: var(--fs-xs); font-style: italic; color: var(--faint); white-space: nowrap; pointer-events: none; }
+
+/* Ruler */
+.mt-tc { position: absolute; top: 0; bottom: 0; padding: 4px 0 0 5px; border-left: 1px solid var(--line-2); font-size: var(--mt-meta); line-height: 13px; font-variant-numeric: tabular-nums; color: var(--faint); white-space: nowrap; pointer-events: none; }
+
+/* The playhead: a line through every lane, its knob a pointer on the ruler, its tip on the ruler's bottom line. */
+/* Cased in the page's black, so it reads on the take's amber. Through the grid it is under the sticky top lanes (z 1,
+   theirs 3) and the bars' names (2), over the bars; over the top lanes it is drawn again (.top), under the lit word
+   and the cue pills. */
+.mt-head { position: absolute; z-index: 1; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--playhead); box-shadow: 0 0 0 1px var(--bg); pointer-events: none; }
+/* Over the top lanes: over the words, under the lit one (z 2) and the cue pills (3). */
+.mt-head.top { z-index: 1; }
+/* 2px, not --r-1: the knob is 11px and clipped to a point; 4px rounds its shoulders into a blob. */
+.mt-knob { position: absolute; z-index: 3; bottom: 0; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 2px 2px 0 0; background: var(--playhead); clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); pointer-events: none; }
+
+/* The take */
+.mt-wave { position: absolute; top: 4px; bottom: 4px; height: calc(100% - 8px); fill: var(--mt-wave); pointer-events: none; }
+.mt-wave .on { fill: var(--accent); }
+
+/* Words */
+.mt-words { position: absolute; inset: 0; }
+.mt-word { position: absolute; top: calc(50% - 8.5px); height: 17px; line-height: 17px; padding: 0 6px; font-size: var(--fs-micro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-pill); background: var(--panel-2); color: var(--dim); z-index: 1; }
+.mt-word:hover { background: var(--hover); color: var(--text); }
+/* The word being spoken: lifted, and printed whole; its neighbours were cut to clear it (wordLayout). */
+.mt-word.now { background: var(--hl); color: var(--text); font-weight: 700; z-index: 2; box-shadow: 0 0 0 2px var(--panel); }
+.mt-wtick { position: absolute; top: calc(50% - 4px); width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; background: var(--line-2); }
+.mt-wtick::before { content: ''; position: absolute; left: -3px; right: -3px; top: -5px; bottom: -5px; }
+.mt-word.drop, .mt-wtick.drop { box-shadow: 0 0 0 2px var(--cue); }
+.mt-wtick.drop { background: var(--cue); }
+
+/*
+ * Cues: each a .cue-mark (styles.css), as on Voiceover's wave, its pill over every line and the playhead. Here they
+ * drag. Cues on one word share a pill ("@attack +1"); hovering it lays them out side by side, each its own to click,
+ * drag or rename.
+ */
+.mt-cue { cursor: grab; }
+.mt-cue.fixed, .mt-cue .pill.fixed { cursor: pointer; }
+.mt-cue.active { background: var(--cue); }
+.mt-cue.active > .pill { background: var(--cue); color: var(--cue-on); }
+.mt-cue.dragging { z-index: 1; cursor: grabbing; background: var(--cue); }
+.mt-cue.dragging > .pill { box-shadow: 0 0 0 2px var(--sel); }
+/* --row: set inline on the cue's .cue-mark (MultiTrack.tsx), the row its pill packs to; 0 if unset. */
+.mt-cue-pop { position: absolute; z-index: 4; left: -3px; width: max-content; top: calc(1px + var(--row, 0) * 17px); display: none; gap: 3px; padding: 3px; border-radius: var(--r-pill); background: var(--panel); box-shadow: 0 0 0 1px var(--cue-edge), var(--shadow-pop); }
+.mt-cue-pop.flip { left: auto; right: -2px; }
+.mt-cue-pop .pill { position: static; cursor: grab; }
+.mt-cue-pop .pill:hover { box-shadow: 0 0 0 1px var(--cue); }
+.mt-cue-pop .pill.active { background: var(--cue); color: var(--cue-on); }
+.mt-cue.shared:hover > .mt-cue-pop { display: flex; }
+.mt-cue.shared:hover > .pill { visibility: hidden; }
+
+/* Camera shots */
+.mt-shot { position: absolute; top: calc(50% - 9px); height: 18px; line-height: 18px; padding: 0 8px 0 16px; border-radius: var(--r-pill); font-size: var(--fs-micro); font-weight: 600; white-space: nowrap; overflow: hidden; background: var(--mt-shot); color: var(--good); box-sizing: border-box; }
+.mt-shot .mt-diamond { left: 5px; background: var(--good); }
+
+/*
+ * Element lanes: a bar while it is on screen, a diamond at each move, a dot at each pulse, all on the lane's middle.
+ * Each bar carries its lane's name at the left of the part on view and clear of its marks (BarLabel), so a bar scrolled
+ * far from the names can still be matched to one. In the text colour on every bar (7.6:1 on --mt-bar; --dim was 3.9:1),
+ * the selected one's bold, and over the playhead, the moves and their diamonds (z 2), under the sticky lanes' cue pills.
+ * A state is the bar's: selected is its fill and ring, hidden a hatch.
+ */
+.mt-bar { position: absolute; top: calc(50% - 8.5px); height: 17px; border-radius: var(--r-pill); background: var(--mt-bar); box-shadow: inset 0 0 0 1px var(--line-3); box-sizing: border-box; }
+.mt-lane.el.hover .mt-bar { background: color-mix(in srgb, var(--mt-bar) 85%, var(--dim)); }
+.mt-lane.sel .mt-bar { background: var(--mt-bar-on); box-shadow: 0 0 0 1.5px var(--sel); }
+.mt-bar.off { background: repeating-linear-gradient(135deg, var(--mt-bar) 0 3px, transparent 3px 7px); }
+.mt-bar-name { position: absolute; z-index: 2; top: calc(50% - 8.5px); height: 17px; line-height: 17px; font-size: var(--fs-micro); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); pointer-events: none; }
+/* A plate in its bar's fill behind the words, so the playhead (under it) doesn't show between the letters. */
+.mt-bar-name { box-sizing: content-box; padding: 0 3px; margin-left: -3px; border-radius: var(--r-1); background: var(--mt-bar); }
+.mt-lane.el.hover .mt-bar-name { background: color-mix(in srgb, var(--mt-bar) 85%, var(--dim)); }
+.mt-lane.sel .mt-bar-name { background: var(--mt-bar-on); }
+.mt-bar-name.on { font-weight: 800; }
+.mt-step { position: absolute; z-index: 1; top: calc(50% - 5.5px); height: 11px; border-radius: var(--r-1); background: color-mix(in srgb, var(--text) 12%, transparent); box-shadow: inset 0 0 0 1px var(--dim); }
+.mt-step:hover { background: color-mix(in srgb, var(--text) 26%, transparent); }
+.mt-diamond { position: absolute; left: 0; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; transform: rotate(45deg); border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--panel); }
+.mt-pulse { position: absolute; z-index: 1; top: calc(50% - 4.5px); width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--panel); }
+/* A 24px target round the 9px dot. */
+.mt-pulse::before { content: ''; position: absolute; inset: -7.5px; }

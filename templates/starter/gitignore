@@ -1,0 +1,8 @@
+node_modules/
+out/
+.cache/
+# Every take is kept here; only the one in use (public/vo/<video>/<scene>.m4a) is the project's.
+public/vo/*/takes/
+.DS_Store
+.env*
+*.log

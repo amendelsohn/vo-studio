@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "id": "cp-note-bad",
+  "kind": "component",
+  "name": "Note: bad",
+  "description": "The note in red: a cost, a warning, a mistake.",
+  "tags": [
+    "callout",
+    "note",
+    "warning"
+  ],
+  "folder": "Callouts",
+  "size": {
+    "w": 1000,
+    "h": 270
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "head",
+      "kind": "text",
+      "default": "Headline"
+    },
+    {
+      "name": "body",
+      "kind": "text",
+      "default": "One line of what it means"
+    }
+  ],
+  "elements": [
+    {
+      "id": "plate",
+      "type": "shape",
+      "x": 500,
+      "y": 135,
+      "w": 992,
+      "h": 262,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "bad",
+      "strokeWidth": 5,
+      "fill": "plate",
+      "fillAlpha": 0.86,
+      "radius": 30
+    },
+    {
+      "id": "head",
+      "type": "text",
+      "x": 500,
+      "y": 92,
+      "w": 910,
+      "h": 80,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Headline",
+      "size": 56,
+      "weight": 800,
+      "tone": "bad",
+      "align": "center",
+      "slot": "head",
+      "fit": true
+    },
+    {
+      "id": "body",
+      "type": "text",
+      "x": 500,
+      "y": 182,
+      "w": 910,
+      "h": 76,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "One line of what it means",
+      "size": 40,
+      "weight": 600,
+      "tone": "text",
+      "align": "center",
+      "slot": "body",
+      "fit": true
+    }
+  ]
+}

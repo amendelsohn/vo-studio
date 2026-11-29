@@ -1,0 +1,311 @@
+/* Stage mode (modes/StageMode.tsx): a full-height left rail, the stage with the script beside it, and the timeline
+   under both. Its own file so styles.css (which tests read rule by rule) stays as it is: what differs here overrides.
+
+     rail | stage  | script
+     rail | timeline        */
+
+.workspace.stage-rail {
+  /* It is a .center too, for the Timeline's splitter: the grid wins. */
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  /* The height of the column heads: the rail's and the script's. One rule runs across. */
+  --head-h: 40px;
+}
+.stage-rail > .rail { grid-column: 1; grid-row: 1 / -1; }
+.stage-rail > .stage-main { grid-column: 2; grid-row: 1; }
+.stage-rail > .script-side { grid-column: 3; grid-row: 1; }
+.stage-rail > .stage-bottom { grid-column: 2 / -1; grid-row: 2; }
+
+/* ---- the stage: fits its box both ways, and never pushes into the timeline */
+.stage-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.stage-main > .center { flex: 1 1 0; min-height: 0; }
+/* A size container: its size is the grid's, never its content's, so the stage the Canvas fits into it (the smaller of
+   width and height, at 16:9) can't prop it open. Zoomed past Fit, the Canvas scrolls it as before. */
+.stage-rail .stagewrap { container-type: size; padding: 16px; }
+.stage-rail .stagewrap:not(.zoomed) { overflow: hidden; }
+.stage-rail .toolbar, .stage-rail .transport { flex: none; }
+
+/* At the transport's end: the scene's length and what times it. It goes under with the buttons when the row is short. */
+.transport > .stage-end { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.stage-end > .scene-len { white-space: nowrap; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+/* The base-mode button: as wide as its longest short label (the sizers), wider for a long cue's, to 24ch. Its label
+   centred, so "at Start" in the room "Editing @deals" keeps reads as a button, the transport's own pill look, a dim
+   "at" saying it is a state. */
+.transport .modebtn > .label { width: auto; max-width: 24ch; justify-self: center; text-align: center; }
+.transport .modebtn .pre { color: var(--dim); font-weight: 400; }
+
+/* ---- the script beside the stage */
+.script-side { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.side-head { flex: none; height: var(--head-h, 40px); display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--line); min-width: 0; }
+.side-head .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+/* A line's room under the last line, so it scrolls clear of the timeline, and a short fade where the words run under it. */
+.script-side .cuestrip {
+  flex: 1 1 0; min-height: 0; max-height: none; border-top: none; padding: 12px 16px calc(1.95em + 16px); font-size: var(--fs-md); line-height: 1.95;
+  -webkit-mask-image: var(--fade-foot); mask-image: var(--fade-foot);
+}
+.script-side .cuestrip .para { margin-bottom: 12px; }
+.cuestrip .vonote { margin: 2px 0; }
+.script-side .cuestrip .vonote { margin: 0 0 12px; }
+.script-side .cuestrip .shelf { margin-bottom: 8px; }
+
+/* A cue chip's frame and ×, after its name. In the script sidebar only the name shows in the prose: the rest on hover or
+   focus, over the words after it (it doesn't push them about), and in line on the cue parked on. */
+.cuechip > .tail { display: inline-flex; align-items: center; gap: 3px; }
+.cuechip .x { position: relative; margin-left: 1px; padding: 0 3px; font-size: var(--fs-md); opacity: 0.7; cursor: pointer; }
+.cuechip .x:hover { opacity: 1; }
+/* The × is small to see but 24px to hit. */
+.cuechip .x::before { content: ''; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); }
+.cuechip.compact { position: relative; }
+.cuechip.compact:focus-visible { outline: var(--ring); outline-offset: 2px; }
+.cuechip.compact:not(.active) > .tail { display: none; }
+.cuechip.compact:not(.active):is(:hover, :focus-within) > .tail {
+  display: inline-flex; position: absolute; z-index: 3; left: 100%; top: -1px; bottom: -1px; margin-left: -9px; padding: 0 5px 0 3px;
+  border-radius: 0 var(--r-pill) var(--r-pill) 0; background: var(--cue-bg); box-shadow: var(--shadow-raise);
+}
+/* A cue named for its word, as Script mode marks a cue: a dot inside the word's violet tint. Parked on, it keeps that
+   width (the line doesn't rewrap under the reader's eye): the word takes the cue's solid violet. Its name, frame and ×
+   show in a small popover above the word, pointed at or focused: the dot, or while parked the whole word. */
+.cuestrip .echo-pair { position: relative; white-space: nowrap; color: var(--cue); background: var(--cue-bg); border-radius: var(--r-1); box-shadow: 0 0 0 1px var(--cue-bg); }
+.cuestrip .echo-pair > .w { color: inherit; }
+.cuestrip .echo-pair > .w:hover { background: transparent; color: var(--text); }
+.cuestrip .echo-pair.on { background: var(--cue); color: var(--cue-on); box-shadow: 0 0 0 1px var(--cue); }
+/* The lit word (the playhead's, amber) inside it too: the parked cue's violet says it, where the playhead is parked. */
+.cuestrip .echo-pair.on > .w, .cuestrip .echo-pair.on > .w:is(:hover, .now) { background: transparent; color: var(--cue-on); }
+.cuechip.echo { width: 7px; height: 7px; padding: 0; margin: 0 4px 0 3px; gap: 0; border: none; border-radius: 50%; background: var(--cue); vertical-align: middle; position: relative; top: -0.08em; }
+.cuechip.echo.active { background: var(--cue-on); color: var(--cue-on); }
+.cuechip.echo > .at { display: none; }
+/* A 19px target round the 7px dot. */
+.cuechip.echo::before { content: ''; position: absolute; inset: -6px; }
+.cuechip.echo.compact:focus-visible { outline-offset: 2px; }
+.cuechip.echo.compact > .tail { display: none; }
+.cuechip.echo.compact:is(:hover, :focus-within) > .tail, .cuestrip .echo-pair.on:hover > .cuechip.echo.compact > .tail {
+  display: inline-flex; position: absolute; z-index: 3; left: -6px; top: auto; bottom: calc(100% + 9px); height: 18px; margin: 0;
+  padding: 0 4px 0 7px; border-radius: var(--r-pill); background: var(--cue-on); border: 1px solid var(--cue-edge);
+  color: var(--cue); box-shadow: var(--shadow-raise); line-height: 16px;
+}
+/* The gap between the dot and its popover: the pointer crossing it stays on the chip. */
+.cuechip.echo.compact > .tail::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
+.cuechip.echo > .tail > .nm::before { content: '@'; }
+/* ---- the timeline slot */
+.stage-bottom { min-width: 0; background: var(--panel); border-top: 1px solid var(--line); }
+
+/* ---- the rail */
+/* A container, so the element editor's paired fields stack when the rail is dragged narrow. */
+.rail { position: relative; overflow: hidden; container: rail / inline-size; }
+.rail .rail-body { display: flex; flex-direction: column; }
+.rail .rail-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.rail .scrollpart.rail-body { min-height: 80px; }
+
+/* Its header says which editor it is, then where: the scene, and past it the element. The head height, so its rule is
+   the stage toolbar's and the script's. The level is the heading; the tabs under the scene editor's belong to it, drawn
+   lighter, as underlined words rather than a second pill switch. */
+.rail-head { flex: none; height: var(--head-h, 40px); padding: 0 8px 0 14px; display: flex; flex-direction: column; justify-content: center; gap: 1px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.rail-level { font-size: var(--fs-micro); line-height: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: var(--faint); }
+.rail-crumbs { display: flex; align-items: center; gap: 2px; min-width: 0; height: 22px; font-size: var(--fs-lg); font-weight: 800; }
+.rail-crumbs .crumb { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail-crumbs .crumb-sep { flex: none; padding: 0 3px; color: var(--faint); font-weight: 400; }
+.rail-crumbs .crumb.here { color: var(--text); flex: 0 1 auto; }
+/* The crumb past the scene, while something is selected: a link into the element editor. */
+.rail-crumbs .crumb.next { flex: 0 1 auto; max-width: 55%; height: 22px; background: transparent; padding: 0 6px; border-radius: var(--r-1); font-size: var(--fs-md); font-weight: 600; color: var(--dim); }
+.rail-crumbs .crumb.next:hover { background: var(--panel-2); color: var(--text); }
+/* In the element editor, the scene crumb is the way back: a link, and the first to shrink, so the element's name has
+   the room. */
+.rail-crumbs .crumb.back { flex: 0 1000 auto; min-width: 3ch; height: 22px; background: transparent; padding: 0 4px; margin-left: -4px; border-radius: var(--r-1); font-size: var(--fs-md); font-weight: 600; color: var(--dim); }
+.rail-crumbs .crumb.back:hover { background: transparent; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+/* Only its number, the two names not fitting (BackCrumb): it keeps that, the element's name shrinks. */
+.rail-crumbs .crumb.back.short { flex: none; min-width: 0; }
+/* The library actions' ⋯, at the head's end: the × beside it in the element editor. */
+.rail-crumbs .stage-menu { flex: none; }
+.rail-crumbs .stage-menu .more-btn { width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); }
+.rail-crumbs .stage-menu .more-btn:hover, .rail-crumbs .stage-menu .more-btn[aria-expanded='true'] { color: var(--text); }
+.rail-crumbs .rail-close { flex: none; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); }
+.rail-crumbs .rail-close:hover { color: var(--text); }
+/* One level down: the header on the selection's colour, and an accent rule down the rail's edge while it is open. */
+.rail.element .rail-head { background: var(--sel-row); }
+.rail.element .rail-level { color: var(--accent); }
+.rail.element::before { content: ''; position: absolute; z-index: 4; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); pointer-events: none; }
+
+.rail-tabs { flex: none; display: flex; gap: 6px; padding: 0 8px; border-bottom: 1px solid var(--line); }
+/* Side padding, so the keyboard's ring sits inside the tab, round-cornered, clear of the underline under the word. */
+.rail-tabs button { position: relative; flex: none; background: transparent; border: none; border-radius: var(--r-1); padding: 9px 6px 7px; font-size: var(--fs-md); font-weight: 700; color: var(--dim); }
+.rail-tabs button::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; border-radius: 1px; background: transparent; }
+.rail-tabs button:hover { background: transparent; color: var(--text); }
+.rail-tabs button.active { color: var(--text); }
+.rail-tabs button.active::after { background: var(--accent); }
+/* Over the element editor: the scene's tabs, quieter, none current, but live: the one it came from keeps its underline
+   at half strength, the way back to it. A click closes the element editor on that tab. */
+.rail-tabs.sub button { font-weight: 600; color: var(--dim); }
+/* Over the element editor the tab it goes back to keeps an underline, in its label's dim colour at 30%: a trace of
+   where it was, not a current tab. */
+.rail-tabs.sub button.last::after { background: currentColor; opacity: 0.3; }
+.rail-tabs.sub button:hover { color: var(--text); }
+.rail-tabs.sub button:hover::after { background: currentColor; opacity: 0.6; }
+
+.rail-note { padding: 8px 10px 0; }
+/* The palette's own tabs (Elements, a plugin's assets …) in the Library tab: one row, as many as fit at their own widths, the
+   rest under a More ▾ at its end, which names the tab picked from it (Palette.tsx measures a hidden copy of the row). */
+.palette-pane > .tabs { position: relative; flex-wrap: nowrap; }
+.rail .palette-pane > .tabs { margin: 10px 10px 4px; flex: none; }
+.rail .palette-pane > .tabs button { padding: 4px 9px; }
+.palette-pane > .tabs > .tabs-more-wrap { flex: none; }
+.palette-pane > .tabs .tabs-overflow { display: inline-flex; align-items: center; gap: 4px; }
+.palette-pane > .tabs .tabs-overflow > .icon { vertical-align: 0; }
+.palette-pane > .tabs .tabs-overflow[aria-expanded='true'] { color: var(--text); }
+.palette-pane > .tabs > .tabs-measure { position: absolute; left: 0; top: 0; display: flex; gap: inherit; visibility: hidden; pointer-events: none; white-space: nowrap; }
+.palette-pane > .tabs > .tabs-measure > button { flex: none; }
+.asset-count { font-size: var(--fs-xs); }
+/* An asset tile's caption in the rail: three to a row at 300px, so its dot and the padding give back what they can. */
+/* Three to a row at either rail width (84px tiles made it two at 272px, a third tile alone on a second row): smaller
+   tiles at 272px, the gap a little less. */
+.rail .asset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.rail .asset-tile .lbl { padding: 2px 3px; }
+.rail .asset-tile .lbl > .pip { width: 6px; height: 6px; margin-right: 3px; }
+
+/* ---- the Cue tab */
+.cuetab { display: flex; flex-direction: column; }
+.rail-sec { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--line); }
+.rail-sec h4 { margin: 0; font-size: var(--fs-md); font-weight: 700; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rail-sec h4 .hint { font-weight: 400; font-size: var(--fs-sm); }
+.cue-nav { display: flex; align-items: center; gap: 6px; }
+.cue-nav .round { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+/* The cue: violet as every cue is, filled while parked on it. Base mode is amber, as the stage's border is. */
+.cue-now { font-size: var(--fs-md); font-weight: 800; padding: 3px 12px; border-radius: var(--r-pill); background: var(--cue-bg); color: var(--cue); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cue-now.parked { background: var(--cue); color: var(--cue-on); }
+.cue-now.base { background: var(--accent); color: var(--accent-ink); }
+.cue-now.start { background: var(--panel-2); color: var(--dim); }
+.cue-where { font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tnum { font-variant-numeric: tabular-nums; }
+.cue-offset { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--dim); }
+.cue-offset input { flex: none; }
+.cue-offset .rename { height: 24px; padding: 0 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--dim); }
+.cue-offset .rename:hover { color: var(--text); }
+.cue-event { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: var(--r-3); background: transparent; text-align: left; white-space: normal; width: 100%; }
+.cue-event:hover { background: var(--panel-2); }
+.cue-event.sel { background: var(--sel-row); box-shadow: var(--bar-sel); }
+.cue-event .ev-mark { flex: none; width: 24px; height: 24px; border-radius: var(--r-2); display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--panel-2); color: var(--dim); }
+.cue-event.enters .ev-mark { color: var(--good); background: color-mix(in srgb, var(--good) 16%, transparent); }
+.cue-event.leaves .ev-mark { color: var(--bad); background: color-mix(in srgb, var(--bad) 16%, transparent); }
+.cue-event.moves .ev-mark, .cue-event.pulse .ev-mark { color: var(--cue); background: var(--cue-bg); }
+/* One line, the full width: its name, what it does, and how. */
+.cue-event .ev-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sel-anims { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 6px 8px; align-items: center; font-size: var(--fs-sm); }
+.open-el { height: 32px; font-weight: 700; font-size: var(--fs-md); display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* The Scene tab: its settings are short, so Layers under them takes the rest (until its bar is dragged). */
+.rail .rail-pane > .scrollpart { flex: 0 1 auto; min-height: 0; }
+.rail .rail-pane > .layerspart:not([style*='height']) { flex: 1 1 0; max-height: none; min-height: 120px; }
+
+/* ---- the element editor, and the scene settings, in the rail */
+/* Every input's left edge on one line down the rail: a one-input row's label column (--lab) is a pair's first one too.
+   A pair (x/y, w/h, rotate/scale) is a subgrid of four columns, its second label as wide as the widest there. At a
+   272px rail that leaves each number about 59px. A field never pushes past its column. */
+.rail { --lab: 78px; }
+.rail .field { grid-template-columns: var(--lab) minmax(0, 1fr); }
+.rail .field > .row > * { min-width: 0; }
+.rail .grid2 { grid-template-columns: var(--lab) minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 6px; }
+.rail .grid2 > * { grid-column: span 2; min-width: 0; }
+.rail .grid2 > .mini { grid-template-columns: subgrid; gap: 6px; }
+/* The second of a pair's label, clear of the number before it. */
+.rail .grid2 > .mini > span { padding-right: 2px; }
+.rail .grid2 > button { overflow: hidden; text-overflow: ellipsis; }
+.rail .grid2 > .wide { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
+.rail .mini > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail select { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+/* One label system down the rail: each label in the --lab column, beside its field. Timing's rows are the same, its
+   frames and delay a pair on one row. */
+.rail .field > .row > :is(input, select, textarea, .input, .clearable) { flex: 1 1 0; }
+.rail .timing .field { margin: 3px 0; }
+.rail .timing .field > .row > .hint { flex: none; }
+.rail .timing .field > .row > input { min-width: 0; padding-left: 6px; padding-right: 6px; }
+.rail .timing h3 + .field { margin-top: 0; }
+/* What it is, and where its edits go (edits-where.ts): one row under the header. */
+.el-where { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 10px 0 6px; }
+.el-where > .el-kind { flex: none; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: var(--faint); }
+.el-where > .el-state { min-width: 0; display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); color: var(--dim); white-space: nowrap; overflow: hidden; }
+.el-where > .el-state.warn { color: var(--warn); }
+/* Only the cue it names is a cue pill: small, beside the words. */
+.el-where > .el-state > .chip.cue { flex: none; padding: 0 6px; font-size: var(--fs-xs); line-height: 16px; font-weight: 600; }
+/* Why, and what to do instead (edits-where.ts hint): one line under it, the reason an off Pulse or Frame it points at. */
+.el-why { margin: -2px 0 8px; }
+/* A field with its Clear (×) at its end, inside it. */
+.clearable { position: relative; display: flex; min-width: 0; }
+.clearable > :is(input, textarea) { flex: 1 1 0; min-width: 0; }
+.clearable.has-x > input { padding-right: 26px; }
+.clearable > .clear-x {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border: none; border-radius: var(--r-1);
+  background: transparent; color: var(--dim);
+}
+.clearable > .clear-x:hover { background: var(--hover); color: var(--text); }
+.clearable > .clear-x:focus-visible { outline: var(--ring); outline-offset: 0; }
+/* The element's actions, held at the foot of the rail's scroll: always a click away. */
+.rail .el-actions {
+  position: sticky; bottom: 0; z-index: 2; margin-top: auto; display: flex; align-items: center; gap: 4px;
+  padding: 8px 10px; border-top: 1px solid var(--line); background: var(--panel);
+}
+.rail .el-actions > .spacer { flex: 1; }
+.rail .el-actions > :is(.icon-btn, .icon-toggle) { flex: none; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; }
+.rail .el-actions > .icon-btn.danger { color: var(--bad-ink); }
+/* A hairline between its groups: framing | arrange | lock and hide | delete. */
+.rail .el-actions > .tb-sep { flex: none; align-self: center; width: 1px; height: 16px; margin: 0 3px; background: var(--line-2); }
+/* The fields scroll under it: a short fade over its top edge says there is more under it (+ Pulse, say). Not
+   --fade-foot, a mask on what scrolls: that would fade the toolbar, which is in the scroll. The fade's height of room
+   before it, so scrolled to the end it lies over nothing. */
+.rail :has(+ .el-actions) { margin-bottom: 28px; }
+.rail .el-actions::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 28px; pointer-events: none;
+  background: var(--panel); -webkit-mask-image: linear-gradient(to top, #000, transparent); mask-image: linear-gradient(to top, #000, transparent);
+}
+/* What an instance is of, a line of its own; Edit master and Detach together under it. */
+.rail .inst-row > .inst-of { flex: 1 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An icon button beside a field (a slot's Empty): square, the field's height. */
+.small.icon-btn { flex: none; width: 28px; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); }
+.small.icon-btn:hover { color: var(--text); }
+.small.icon-btn[aria-disabled='true']:hover { color: var(--dim); }
+/* The rail's numbers, a pair to a row or three in a move's: less padding, so "558.24" shows whole at 272px. */
+.rail .grid2 input, .rail .job input { padding-left: 6px; padding-right: 6px; }
+.rail .job .row > input { flex: 1 1 0; min-width: 34px; }
+/* Their spinners keep a width even unseen: none there (the arrow keys still step, shift ×10). */
+.rail :is(.grid2, .job) input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.rail :is(.grid2, .job) input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+.rail .job .row > .hint { flex: none; }
+/* The 272px rail (a window up to 1360px): a narrower label column, so a select shows its longest option whole; a long
+   label wraps to a second line rather than being cut. */
+@container rail (max-width: 290px) {
+  .rail > * { --lab: 62px; }
+}
+.rail .field > .flabel { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: anywhere; }
+/* A rail dragged narrow: one to a row, on the one-input rows' label column. */
+@container rail (max-width: 250px) {
+  .rail .grid2 { grid-template-columns: var(--lab) minmax(0, 1fr); }
+}
+/* What a library instance points at: a label, not a button. */
+.inst-of { font-size: var(--fs-sm); color: var(--dim); }
+/* Lock and hide: icon pills beside the other buttons, on as a viewing toggle is (button.toggle.on, styles.css). */
+.icon-toggle { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; padding: 2px 8px; color: var(--dim); }
+.icon-toggle:hover { color: var(--text); }
+/* In a Layers row: smaller, beside its name. */
+.layer-toggles { display: inline-flex; gap: 2px; }
+.layer-toggles .icon-toggle { min-width: 24px; min-height: 22px; padding: 0 5px; }
+.layer-toggles .icon-toggle:not(.on) { background: transparent; border-color: transparent; }
+.layer-toggles .icon-toggle:not(.on):hover { background: var(--hover); }
+
+/* ---- icons: line drawings in their text's colour, centred with it */
+.icon { display: inline-block; flex: none; vertical-align: -2px; }
+.with-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.with-icon > .icon, .icon.dim { color: var(--dim); }
+
+/* ---- the transport under the stage: styles.css (.transport) has the whole of it. */
+/* Parked on a cue: the stage's frame ringed in the cue colour. Base mode's amber border is the wrap's own. */
+.stagewrap.parked > .stagebox { box-shadow: 0 0 0 2px var(--cue-edge); }
+/* A selection's tag below its box, when above would run off the stage's top or into the rotate handle. */
+.selbox .tag.below { border-radius: 0 0 var(--r-1) var(--r-1); }
+/* Past a cue, the base-mode button and the inspector's chip say which cue edits go to, in the cue colour. */
+.transport .modebtn.editing, .chip.cue.editing { color: var(--cue-on); background: var(--cue); border-color: transparent; font-weight: 700; }
+.transport .modebtn.editing:hover { background: color-mix(in srgb, var(--cue) 82%, var(--text)); }
+/* Parked, with a selection that isn't on yet there: its edits go to its entrance, so the pill is the cue's outline, not
+   its fill (the element editor's chip names the cue they go to). */
+.transport .modebtn.editing.elsewhere { color: var(--cue); background: var(--cue-bg); border-color: var(--cue-edge); }
+.transport .modebtn.editing.elsewhere:hover { background: color-mix(in srgb, var(--cue-bg) 80%, var(--cue)); }
+.chip.cue.editing { font-size: var(--fs-sm); padding: 2px 9px; }

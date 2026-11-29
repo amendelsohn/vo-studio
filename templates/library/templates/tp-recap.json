@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "id": "tp-recap",
+  "kind": "template",
+  "name": "Recap and next step",
+  "description": "A video's close: three points to remember, each with a check (first, second, third), then one thing to try on next.",
+  "cues": [
+    "first",
+    "second",
+    "third",
+    "next"
+  ],
+  "camera": [],
+  "elements": [
+    {
+      "id": "first",
+      "type": "instance",
+      "x": 960,
+      "y": 190,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-check",
+      "args": {
+        "text": "The first thing to remember"
+      },
+      "enter": {
+        "cue": "first",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "second",
+      "type": "instance",
+      "x": 960,
+      "y": 330,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-check",
+      "args": {
+        "text": "The second thing to remember"
+      },
+      "enter": {
+        "cue": "second",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "third",
+      "type": "instance",
+      "x": 960,
+      "y": 470,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-check",
+      "args": {
+        "text": "The third thing to remember"
+      },
+      "enter": {
+        "cue": "third",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "next",
+      "type": "instance",
+      "x": 960,
+      "y": 790,
+      "w": 1300,
+      "h": 351,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-note",
+      "args": {
+        "head": "Try this",
+        "body": "One thing to do before the next video"
+      },
+      "name": "Next step",
+      "enter": {
+        "cue": "next",
+        "preset": "rise"
+      }
+    }
+  ]
+}

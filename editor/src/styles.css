@@ -1,0 +1,819 @@
+:root {
+  /* Graphite: warm charcoal, amber, purple cues. Dark only.
+     Amber (--accent) is the current step or row, the primary action and the playhead; violet (--cue*) is cues and the
+     parked (editing at a cue) state; blue (--sel) is the canvas's selection and the keyboard's focus, nothing else. A
+     toggle that is on comes in two looks: amber (button.on) where it is a state of the work, neutral (button.toggle.on)
+     where it is only a viewing choice. */
+  --bg: #131211;
+  --panel: #1f1d1b;
+  --panel-2: #2a2825;
+  --hover: #34312c;
+  --well: #171614;
+  --line: #2c2926;
+  --line-2: #423e38;
+  /* An edge that has to be seen on its own (a step not started, a toggle that is on): 3:1 on the panels. */
+  --line-3: #7a7368;
+  --text: #efebe3;
+  --dim: #b0a99d;
+  --faint: #a69d90;
+  --accent: #e5ad42;
+  --accent-ink: #17130b;
+  --good: #7fd394;
+  --good-line: #2f5a3a;
+  --bad: #e0604f;
+  /* Text in the bad tone: lighter than --bad, to read on the panels. */
+  --bad-ink: #ff8a8a;
+  --bad-bg: #3a1d1d;
+  --bad-line: #5a2a2a;
+  /* Works, but not as set: out of step, a seam that plays shorter than it says, or as a cut. */
+  --warn: var(--accent);
+  --warn-line: #5a4a2a;
+  --cue: #d2bcff;
+  --cue-bg: #2f2641;
+  --cue-on: #1a1229;
+  /* A cue's edge that has to be seen: the parked stage's ring, the timeline's cue lines. */
+  --cue-edge: color-mix(in srgb, var(--cue) 55%, var(--panel));
+  --sel: #58a6ff;
+  /* Text on --sel. */
+  --on-sel: var(--bg);
+  --sel-row: #30291d;
+  /* The edge of a selected row in a list. */
+  --bar-sel: inset 2px 0 0 var(--accent);
+  --hl: #40351f;
+  --lock-bg: #33291a;
+  --note-bg: #26221a;
+  --note-ink: #d7cba8;
+  --drop-bg: #1d2a1f;
+  /* The canvas's snap guides: a colour nothing on a stage is likely to have. */
+  --guide: #ff4fd8;
+  /* The playhead, wherever time is drawn (Voiceover's waveform reads it too). */
+  --playhead: var(--accent);
+  /* Voiceover's waveforms (read by canvases, so plain colours). The take's player draws in amber, as Stage's timeline
+     does. The live recording (InputStrip) draws in --wave, blue, so its hot (amber) and clipped (red) stretches stand
+     out; a word's tick is --wave-word. */
+  --wave: #3c6fd6;
+  /* The take's waveform still to play (Stage's timeline, Voiceover's player): the amber mixed back into the panel. */
+  --wave-take: color-mix(in srgb, var(--accent) 55%, var(--panel));
+  --wave-word: rgba(239, 235, 227, 0.18);
+  --wave-hot: var(--accent);
+  --wave-clip: #ff5050;
+  --meter-low: #35603f;
+  /* Behind a video still that hasn't drawn: the video's own black. */
+  --letterbox: #000;
+  --scrim: rgba(0, 0, 0, 0.55);
+
+  /* Scales. Radius: small marks, fields and rows, cards and popovers, dialogs and segmented groups, pills. */
+  --r-1: 4px;
+  --r-2: 8px;
+  --r-3: 10px;
+  --r-4: 14px;
+  --r-pill: 999px;
+  --fs-micro: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-title: 22px;
+  /* The VO as it is written (Script) and read off the prompter (Voiceover). */
+  --fs-vo: 17px;
+  --fs-prompt: 26px;
+  /* One shadow for everything that floats over the panels (menus, popovers, the toast, dialogs); one for a raised pick. */
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.2);
+  --shadow-raise: 0 1px 2px rgba(0, 0, 0, 0.35);
+  /* The keyboard's focus. */
+  --ring: 2px solid var(--sel);
+  /* A pane that scrolls fades out at its foot where the rest runs under: over a line of the pane's own text (1lh, read
+     where it is used), never less than 28px, so a line cut by the pane's edge is faded, not sliced. A mask-image. */
+  --fade-foot: linear-gradient(to bottom, #000 calc(100% - max(28px, 1lh)), transparent);
+
+  font-family: Figtree, system-ui, sans-serif;
+  font-size: var(--fs-md);
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+}
+
+/* The editor's own face, for its chrome only: renders use Inter (src/lib/fonts.ts). Figtree, OFL, in ./fonts. */
+@font-face { font-family: Figtree; src: url('./fonts/Figtree-wght.ttf') format('truetype'); font-weight: 300 900; font-display: block; }
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+
+/* Focus: the keyboard's ring, 2px of blue clear of the control (inside a flush row or tab, which would clip it). A
+   click shows none. Low specificity, so a widget that draws its own (the library tree's cursor, a dialog) wins.
+   Anything else the keyboard lands on (a pane Chrome lets Tab scroll, say) rings inside its edge. */
+:where(:focus-visible) { outline: var(--ring); outline-offset: -2px; }
+:where(button, a, summary, [tabindex]:not([tabindex='-1'])):focus-visible { outline: var(--ring); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+.list .item:focus-visible, .goto-item:focus-visible, .tabs button:focus-visible { outline-offset: -2px; }
+/* Stage's rail tabs: padded at their sides, so the ring sits inside the tab, clear of the word. */
+.rail-tabs button:focus-visible { outline-offset: -2px; border-radius: var(--r-1); }
+
+button {
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  padding: 4px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover { background: var(--hover); }
+button:disabled, input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-allowed; }
+/* Off but still focusable (aria-disabled, its click a no-op), so the keyboard reaches it and its reason: the same look. */
+button[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+button[aria-disabled='true']:hover { background: var(--panel-2); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+button.danger { color: var(--bad-ink); }
+button.ghost { background: transparent; border-color: transparent; }
+button.ghost:hover { background: var(--panel-2); }
+/* A toggle that is on: amber, as the step that is open is. */
+button.on { background: var(--hl); color: var(--accent); border-color: transparent; }
+button.on:hover { background: var(--hl); color: var(--text); }
+button.small { padding: 2px 7px; font-size: var(--fs-sm); min-height: 24px; }
+/* A toggle that is a viewing choice (Cues on/off, Mic, an element's lock and hide): neutral, not amber, so the screen's
+   one primary stays the one amber. On, a ring and the text colour; off, bare and dim (lock and hide stay a pill). */
+button.toggle { border: none; background: transparent; color: var(--dim); }
+button.toggle:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+button.toggle.on, button.toggle.on:hover, button.icon-toggle.on, button.icon-toggle.on:hover { background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-3); }
+
+input, select, textarea {
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-2);
+  padding: 4px 8px;
+  min-width: 0;
+}
+/* A field: the panel's raised fill, a quiet --line-2 frame, and a 3:1 bottom edge (--line-3, 3.14:1 on --panel-2).
+   The fill alone is 1.14:1 on --panel, too close to say "field": an empty one with no placeholder (Layouts' Tags) read
+   as blank, and one beside a filled button (the element editor's opacity, by "fill frame") differed only by its
+   radius. The edge is an inset shadow, so it costs no height and sits inside the frame's corners. The keyboard's ring
+   (--ring, 6.6:1) still marks focus. Pill selects, checkboxes and sliders are not fields and get none; a title that
+   edits in place opts out (its own rule). */
+input:not([type=checkbox], [type=range]), select, textarea { border-color: var(--line-2); }
+input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select:not(.pill), textarea { box-shadow: inset 0 -1px 0 var(--line-3); }
+/* A picker that is a title (the video and scene, in the top bar and over Stage's rail): it opens, so no field edge. */
+select.lesson-pick, select.scene-pick { border-color: transparent; box-shadow: none; }
+/* A select in a row of pill buttons (a toolbar, the transport, the mic strip, Video's insert row): one of those pills,
+   filled, no field edge, cut with … when its row is short. */
+select.pill { height: 28px; padding: 0 8px 0 12px; border-color: transparent; border-radius: var(--r-pill); text-overflow: ellipsis; }
+select.pill:hover:not(:disabled) { background-color: var(--hover); }
+/* Rung as the buttons beside it are: clear of its edge, and only for the keyboard. */
+select.pill:focus { outline: none; }
+select.pill:focus-visible { outline: var(--ring); outline-offset: 2px; }
+input:focus, select:focus, textarea:focus, [contenteditable]:focus { outline: var(--ring); outline-offset: -2px; }
+::placeholder { color: var(--faint); opacity: 1; }
+input[type='checkbox'] { width: auto; }
+input[type='range'] { padding: 0; }
+/* Boxes and sliders in the accent, not the browser's blue. */
+input[type='checkbox'], input[type='range'] { accent-color: var(--accent); }
+textarea { resize: vertical; }
+
+.app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+
+/* ---------- Top bar ---------- */
+/* One line down to a 1280 window: the video picker gives way first (its title names the video), and below 1600 the
+   mode tabs drop their key hints (each tab's title names its key) and pad less. Narrower than that it wraps, rather than pushing
+   the save status and the help off the edge. */
+.topbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px; min-height: 44px; box-sizing: border-box;
+  border-bottom: 1px solid var(--line); background: var(--panel);
+}
+.topbar > * { flex: none; }
+.topbar .spacer { flex: 1 1 0; min-width: 0; }
+.brand {
+  height: 28px; padding: 0 10px; margin-right: 2px; border-radius: var(--r-pill); border: none; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); font-weight: 900; font-size: var(--fs-sm); letter-spacing: 0.6px;
+  /* The project's name: a long one is cut short rather than push the bar onto a second line. */
+  max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Lit by the amber alone, on Home or not: a ring read as a second state. */
+.brand:hover { background: var(--accent); filter: brightness(1.08); }
+/* The steps: amber pill on the one open, a dot for how far the video is at each. */
+.modes { display: flex; align-items: center; gap: 2px; }
+.modes button { height: 30px; display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; padding: 5px 13px; border-radius: var(--r-pill); color: var(--dim); font-size: var(--fs-md); font-weight: 700; }
+.modes button:hover { background: var(--panel-2); color: var(--text); }
+.modes button.active { background: var(--accent); color: var(--accent-ink); }
+.modes button.active kbd { color: var(--accent-ink); opacity: 0.6; }
+.modes kbd { color: var(--faint); font-size: var(--fs-micro); margin-left: 4px; }
+.modes .step { align-self: center; color: var(--faint); font-size: var(--fs-sm); padding: 0 1px; }
+/* The library isn't a step: set off by a rule, its two docs as pills. */
+.modes.library { margin-left: 2px; padding: 0 0 0 8px; border-left: 1px solid var(--line-2); }
+.modes .group { align-self: center; color: var(--faint); font-size: var(--fs-micro); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; padding: 0 4px 0 0; }
+.stepdot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--line-3); }
+.stepdot.done { background: var(--good); }
+.stepdot.part { background: transparent; box-shadow: inset 0 0 0 1.5px var(--good); }
+.modes button.active .stepdot { background: var(--accent-ink); opacity: 0.3; box-shadow: none; }
+.modes button.active .stepdot.done { opacity: 0.85; }
+.modes button.active .stepdot.part { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent-ink); opacity: 0.85; }
+/* The video picker as it stood alone (topbar.test pins it). In the bar now it is the unseen select over the video
+   half of the pill (.lesson-ctx, below), which overrides its sizing: the half that gives way is the code, not this. */
+.topbar .lesson-pick { flex: 1000 1 140px; min-width: 140px; max-width: 320px; text-overflow: ellipsis; }
+/* The video and scene as one pill split by a slash. The video half shows its code, over an unseen select that lists
+   each video whole. */
+.topbar .lesson-ctx {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 12px;
+  border-radius: var(--r-pill); background: var(--panel-2); font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.topbar .lesson-ctx:hover { background: var(--hover); }
+.topbar .lesson-ctx:has(.lesson-pick:focus-visible) { outline: var(--ring); outline-offset: 2px; }
+.topbar .lesson-ctx .chev { color: var(--dim); flex: none; }
+.topbar .lesson-ctx .lesson-pick { position: absolute; inset: 0; width: 100%; height: 100%; min-width: 0; max-width: none; opacity: 0; cursor: pointer; }
+.topbar .lesson-ctx.with-scene { border-radius: var(--r-pill) 0 0 var(--r-pill); padding-right: 8px; }
+.topbar .ctx-sep { height: 30px; display: inline-flex; align-items: center; padding: 0 4px; margin: 0 -8px; background: var(--panel-2); color: var(--faint); }
+/* The scene half: as wide as the scene's name, never narrower than "S3 · Attacking" needs (122px), and cut with … past 230px. */
+.topbar .scene-pick {
+  field-sizing: content; flex: 0 1 auto; min-width: 122px; max-width: 230px; height: 30px; padding: 0 10px 0 6px;
+  border-radius: 0 var(--r-pill) var(--r-pill) 0; font-weight: 600; text-overflow: ellipsis; cursor: pointer;
+}
+.topbar .scene-pick:hover { background-color: var(--hover); }
+@media (max-width: 1599px) { .topbar .modes kbd { display: none; } .topbar .modes button { padding: 4px 9px; } }
+@media (max-width: 1599px) { .modes.library .group { display: none; } }
+.spacer { flex: 1; }
+.topbar > button.small:not(.icon) { height: 30px; padding: 0 12px; font-weight: 600; }
+/* Go to, new video, undo, redo, the panels, the shortcuts: one 28px round ghost button, one hover fill. */
+.iconbtns { display: inline-flex; align-items: center; }
+.topbar .iconbtns.held { visibility: hidden; }
+.topbar button.icon {
+  width: 28px; height: 28px; min-width: 28px; padding: 0; gap: 0; border: none; border-radius: 50%; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--dim); font-size: var(--fs-md); font-weight: 700; line-height: 1;
+}
+.topbar button.icon:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.topbar button.icon.on { color: var(--accent); background: transparent; border-color: transparent; }
+/* Go to: from 1366px wide it says so, with its key; narrower, the magnifier alone, its title naming both. */
+.topbar .goto-btn .goto-label, .topbar .goto-btn .keyhint { display: none; }
+@media (min-width: 1366px) {
+  .topbar button.icon.goto-btn { width: auto; padding: 0 8px 0 10px; gap: 7px; border-radius: var(--r-pill); background: var(--panel-2); font-weight: 600; }
+  .topbar button.icon.goto-btn:hover { background: var(--hover); }
+  .topbar .goto-btn .goto-label { display: inline; flex: none; }
+  .topbar .goto-btn .keyhint { display: inline; padding: 0 4px; border: 1px solid var(--line-2); border-radius: var(--r-1); background: var(--well); color: var(--faint); font: var(--fs-micro)/16px ui-monospace, monospace; }
+}
+/* A status line (the top bar's save state, Voiceover's job): one line, cut at 230px, its title giving the reason. */
+.save { font-size: var(--fs-sm); color: var(--dim); max-width: 230px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.save.error { color: var(--bad-ink); }
+.save.dirty, .save.saving { color: var(--accent); }
+/* The save state in the bar: a dot and a word. Wide enough for "Unsaved…", so the buttons beside it hold still. */
+.topbar .save { min-width: 5.6em; }
+.topbar .save::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--good); vertical-align: 1px; }
+.topbar .save.dirty::before, .topbar .save.saving::before { background: var(--accent); }
+.topbar .save.error::before { background: var(--bad); }
+.topbar .save.saved { color: var(--dim); }
+.lockpill {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  background: var(--lock-bg); color: var(--accent); font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; cursor: default;
+}
+
+.banner { background: var(--bad-bg); border-bottom: 1px solid var(--bad-line); padding: 6px 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.banner.clash { flex-wrap: wrap; align-items: flex-start; }
+.banner.clash ul { margin: 0; padding: 0 0 0 4px; list-style: none; display: flex; flex-direction: column; gap: 4px; flex-basis: 100%; }
+.banner.clash li { display: flex; gap: 8px; align-items: center; }
+
+/* ---------- Panels, toolbars, lists ---------- */
+
+.workspace { display: grid; min-height: 0; position: relative; }
+/* The side panels give way on a narrow window; the canvas column never pushes the inspector off-screen. */
+.three { grid-template-columns: minmax(210px, 300px) minmax(0, 1fr) minmax(250px, 330px); }
+.panel { background: var(--panel); border-right: 1px solid var(--line); min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.panel:has(> .scrollpart) { overflow: hidden; }
+.panel.right { border-right: none; border-left: 1px solid var(--line); }
+/* Panel headers: one style, 13px bold, 12px in from the panel's edge as everything in it is. */
+.panel h3 { font-size: var(--fs-md); color: var(--text); margin: 0; padding: 14px 12px 8px; letter-spacing: 0.1px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.panel h3 .spacer { flex: 1; }
+/* A header that folds the part under it (Disclosure, ui.tsx): the whole header is its button, the chevron in --faint
+   turning down as it opens. */
+.disclose > button { display: inline-flex; align-items: center; gap: 6px; width: 100%; padding: 0; border: none; border-radius: 0; background: transparent; color: inherit; font: inherit; }
+.disclose > button:hover { color: var(--text); background: transparent; }
+.disclose .take-chev { flex: none; color: var(--faint); transition: transform 0.12s; }
+.disclose .take-chev.open { transform: rotate(90deg); }
+.section { padding: 6px 12px 14px; border-bottom: 1px solid var(--line); }
+.center { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* The canvas's column inside a mode's centre column takes the room left, so the stage fit can grow back. */
+.center > .center { flex: 1 1 0; min-height: 0; }
+.panel .scrollpart { flex: 1 1 0; min-height: 120px; overflow: auto; }
+.panel:has(> .scrollpart) > .section { flex: none; }
+.panel .layerspart { flex: 0 0 auto; max-height: 34%; overflow: auto; border-top: 1px solid var(--line); background: var(--panel); }
+
+/* The strip over a mode's centre column: one height, pill controls. */
+.toolbar { display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 7px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+.toolbar > button:not(.primary), .toolbar > label > .chip { height: 28px; }
+.toolbar > button { font-weight: 600; }
+.toolbar > button.primary { height: 30px; padding: 0 14px; display: inline-flex; align-items: center; gap: 7px; }
+.toolbar > label.small > .chip { display: inline-flex; align-items: center; padding: 0 12px; font-size: var(--fs-md); font-weight: 600; border: none; }
+.toolbar > label.small:hover > .chip { background: var(--hover); }
+
+/* Segmented tabs: the one open raised and bold. */
+.tabs { display: flex; gap: 2px; padding: 3px; margin: 8px 12px 2px; border-radius: var(--r-4); background: var(--panel-2); flex-wrap: wrap; }
+.tabs button { flex: 1 1 auto; min-height: 24px; border: none; border-radius: var(--r-3); background: transparent; color: var(--dim); padding: 4px 6px; font-size: var(--fs-sm); font-weight: 500; }
+.tabs button:hover { background: transparent; color: var(--text); }
+.tabs button.active { background: var(--panel); color: var(--text); font-weight: 700; box-shadow: var(--shadow-raise); }
+
+/* List rows: the selected one on --sel-row and bold, with the accent down its edge. */
+.list { display: flex; flex-direction: column; }
+.list .item { padding: 6px 12px; cursor: pointer; display: flex; gap: 8px; align-items: center; color: var(--dim); }
+.list .item > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.list .item:hover { background: var(--panel-2); color: var(--text); }
+.list .item.active { background: var(--sel-row); color: var(--text); font-weight: 700; box-shadow: var(--bar-sel); }
+.list .item .meta { color: var(--faint); font-size: var(--fs-xs); font-weight: 400; margin-left: auto; }
+/* A long name gives way: the chips and the row's buttons stay whole, on one line. */
+.list .item > .chip, .list .item > .meta { flex: none; white-space: nowrap; }
+/* A row's go button (Script's Cues list: Stage →) sits over the row's end, so the meta holds the panel's padding edge
+   at rest, as a list with no button does; pointed at or tabbed to, the button takes the meta's place. */
+.list .item:has(> .go) { position: relative; }
+.list .item .go { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); visibility: hidden; }
+.list .item:hover .go, .list .item .go:focus-visible { visibility: visible; }
+.list .item:hover:has(> .go) > .meta, .list .item:has(> .go:focus-visible) > .meta { visibility: hidden; }
+.item[draggable='true'] { cursor: grab; }
+
+/* Library folders: the tree in Layouts and Components. */
+.panel .treepart { flex: 0 1 auto; max-height: 42%; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--line); }
+.panel .treepart > .tree { overflow: auto; min-height: 0; flex: 1 1 auto; padding-bottom: 6px; }
+.treepart > h3 { padding: 14px 12px 8px; letter-spacing: 0.1px; }
+.panel .treepart h3.drop, .tree.drop, .tree .item.drop { background: var(--drop-bg); }
+.tree:focus { outline: none; }
+.tree:focus-visible .item.cursor, .tree:focus .item.cursor { box-shadow: inset 0 0 0 1px var(--accent); }
+.tree .item { padding-top: 4px; padding-bottom: 4px; border-radius: 0; }
+.tree .item.folder { color: var(--text); font-weight: 600; }
+.tree .item.folder .fname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tree .item.drop { box-shadow: inset 0 0 0 1px var(--good); }
+/* A folder's chevron turns as it opens; its line folder in --dim, both centred on the name. */
+.tree .twisty { width: 10px; height: 14px; flex: 0 0 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--faint); font-size: var(--fs-micro); }
+.tree .twisty svg { transition: transform 0.12s; }
+.tree .twisty.open svg { transform: rotate(90deg); }
+.tree .item.folder .ficon { flex: none; color: var(--dim); margin-right: -2px; }
+/* A folder's tools show on hover, over its count at the row's end. For the keyboard, the cursor's folder keeps them
+   laid out, unseen, so Tab from the tree lands on them (a tool hidden as the tree loses focus couldn't take it), and
+   shows them while the tree or one of them has focus. */
+.tree .item.folder { position: relative; }
+.tree .item .tools { display: none; gap: 1px; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.tree .item.folder.cursor .tools { display: flex; opacity: 0; pointer-events: none; }
+.tree .item.folder:hover .tools, .tree .item.folder:focus-within .tools, .tree:focus-visible .item.folder.cursor .tools { display: flex; opacity: 1; pointer-events: auto; }
+.tree .item.folder:hover .meta, .tree .item.folder:focus-within .meta, .tree:focus-visible .item.folder.cursor .meta { visibility: hidden; }
+.tree .item .tools button { padding: 0 5px; }
+
+/* Where a library doc sits, in its toolbar: the way back, then its folders. */
+.crumbs { display: inline-flex; align-items: center; gap: 0; flex-wrap: wrap; min-width: 0; }
+.crumbs .sep { color: var(--faint); padding: 0 6px 0 2px; }
+.crumbs button.dim { color: var(--dim); }
+.menuwrap { position: relative; display: inline-flex; }
+.menuwrap > .chip { cursor: pointer; }
+
+/* The Stage palette's folder browser. */
+.pathbar { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 6px 12px 0; }
+.pathbar .sep { color: var(--faint); }
+.pathbar button:disabled { color: var(--text); opacity: 1; cursor: default; }
+.drop-before { box-shadow: inset 0 2px 0 var(--good); }
+.drop-after { box-shadow: inset 0 -2px 0 var(--good); }
+
+.field { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 6px; margin: 4px 0; }
+.field > .flabel { color: var(--dim); font-size: var(--fs-sm); }
+.field.wide { grid-template-columns: 1fr; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.mini { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 4px; }
+.mini > span { color: var(--faint); font-size: var(--fs-xs); }
+.hint { color: var(--faint); font-size: var(--fs-sm); line-height: 1.4; }
+.hint.warn { color: var(--warn); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--r-pill); font-size: var(--fs-xs); border: 1px solid transparent; background: var(--panel-2); }
+.chip.good { color: var(--good); border-color: var(--good-line); }
+.chip.warn { color: var(--warn); border-color: var(--warn-line); }
+.chip.bad { color: var(--bad-ink); border-color: var(--bad-line); }
+.chip.cue { color: var(--cue); background: var(--cue-bg); }
+kbd { font-family: ui-monospace, monospace; font-size: var(--fs-xs); background: var(--well); border: 1px solid var(--line-2); border-radius: var(--r-1); padding: 0 4px; }
+.empty { color: var(--faint); padding: 40px; text-align: center; }
+
+/* A bar between stacked panes: drag it to size the pane under it (Stage's VO strip, the timeline). It sits over the
+   border between them, taking a pixel of the layout. */
+.splitter { flex: none; position: relative; z-index: 6; height: 7px; margin: -3px 0; cursor: row-resize; touch-action: none; }
+.splitter::after { content: ''; position: absolute; left: 0; right: 0; top: 3px; height: 1px; }
+.splitter:hover::after, .splitter.drag::after { background: var(--line-3); top: 2px; height: 3px; }
+/* A bar on a side panel's inner edge (ui.tsx ColSplitter): drag it to size the panel. It sits in the panel's own grid
+   column, over its border, so it takes no room. Folded (\), the side panels are gone and so are the bars. */
+.colsplit { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 7; cursor: col-resize; touch-action: none; }
+.colsplit.l { right: -4px; }
+.colsplit.r { left: -4px; }
+.colsplit::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; transition: background 0.12s; }
+.colsplit:hover::after, .colsplit.drag::after { background: var(--line-3); left: 2px; width: 3px; }
+.workspace.fold > .panel { visibility: hidden; border: none; overflow: hidden; }
+.fold-btn { display: inline-flex; align-items: center; justify-content: center; }
+.fold-btn.on { color: var(--accent); }
+
+/* ---------- Palette and asset tiles ---------- */
+
+/* The palette's tabs and filter stay put while its tiles scroll under them. */
+.panel .scrollpart:has(> .palette-pane) { display: flex; flex-direction: column; overflow: hidden; }
+.palette-pane { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.palette-pane > .tabs, .palette-pane > .search { flex: none; }
+.palette-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+.palette { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px 12px; }
+.tile { position: relative; min-width: 0; border: 1px solid transparent; border-radius: var(--r-3); background: var(--panel-2); padding: 6px; cursor: grab; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); user-select: none; }
+.tile:hover { border-color: var(--accent); }
+.tile .thumb { width: 100%; aspect-ratio: 16/9; background: var(--well); border-radius: var(--r-2); overflow: hidden; position: relative; }
+.tile .name { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; overflow-wrap: anywhere; }
+.tile.folder { cursor: pointer; }
+/* 26px: the up tile's ↰, a text glyph, at the size of the folder icon beside it (IconFolder size={26}, Palette.tsx).
+   A glyph size, not a type size, so no --fs token. */
+.tile.folder .thumb { display: flex; align-items: center; justify-content: center; font-size: 26px; aspect-ratio: 16/9; }
+.tile.folder .thumb { color: var(--dim); }
+.tile .where { color: var(--faint); font-size: var(--fs-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Template tiles: rename and delete sit over the thumbnail on hover, so the name gets the whole width. Unseen, they are
+   still in the Tab order, and show while one has focus. */
+.tile .tile-tools { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; opacity: 0; pointer-events: none; }
+.tile:hover .tile-tools, .tile:focus-within .tile-tools { opacity: 1; pointer-events: auto; }
+
+/* An asset library's panel, for any plugin that has one: a search box, a grid of tiles (a tile's shape is the plugin's:
+   it sets --asset-aspect), each with a caption that can lead with a coloured dot, and the large preview on hover. */
+.search { padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; padding: 0 12px 12px; }
+.asset-tile { position: relative; cursor: grab; border-radius: var(--r-2); overflow: hidden; background: var(--well); aspect-ratio: var(--asset-aspect, 1); }
+.asset-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.asset-tile .lbl { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bg) 80%, transparent); font-size: var(--fs-micro); padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asset-tile .lbl > .pip { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; vertical-align: 0; }
+.asset-tile:hover { outline: 2px solid var(--accent); }
+.asset-tile.busy { opacity: 0.5; }
+.asset-preview { position: fixed; z-index: 50; width: 300px; pointer-events: none; border-radius: var(--r-3); box-shadow: var(--shadow-pop); }
+
+/* ---------- Canvas ---------- */
+
+.stagewrap { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 14px; background: var(--bg); }
+/* Base mode: edits change the whole scene, not a move at a cue. Hard to miss. */
+.stagewrap.base { box-shadow: inset 0 0 0 3px var(--accent); }
+.transport button.base { background: var(--accent); color: var(--accent-ink); }
+.stagebox { position: relative; box-shadow: 0 0 0 1px var(--line-2); flex: none; }
+/* Zoomed in: the stage scrolls, from its top-left corner (centring would cut off the left and top). */
+.stagewrap.zoomed { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+.stagewrap.zoomed > .stagebox { margin: auto; }
+.stagewrap, .overlay { user-select: none; }
+.overlay { position: absolute; inset: 0; z-index: 5; overflow: hidden; }
+.selbox { position: absolute; border: 1.5px solid var(--sel); pointer-events: none; }
+.selbox.ghost { border-style: dashed; border-color: var(--faint); }
+.selbox.hover { border-color: color-mix(in srgb, var(--sel) 50%, transparent); }
+.selbox.group { border-style: dashed; }
+.selbox.slot { border: 2px dashed var(--accent); }
+.selbox.slot .tag { background: var(--accent); color: var(--accent-ink); top: auto; bottom: 2px; left: 2px; right: 2px; white-space: normal; text-align: center; border-radius: var(--r-1); }
+.selbox .tag { position: absolute; top: -18px; left: -1px; background: var(--sel); color: var(--on-sel); font-size: var(--fs-micro); padding: 1px 5px; border-radius: var(--r-1) var(--r-1) 0 0; white-space: nowrap; }
+.selbox .tag.past { background: var(--accent); color: var(--accent-ink); }
+/* A selected element's tag, placed by the spacers before it (Canvas): only they shrink, so the tag stays whole. */
+.selbox .tagspot { position: absolute; display: flex; flex-direction: column; }
+.selbox .tagspot > div { display: flex; flex: none; }
+.selbox .tagspot i { flex-grow: 0; flex-shrink: 1; min-width: 0; min-height: 0; }
+.selbox .tagspot .tag { position: static; flex: none; }
+/* 2px, not --r-1: at 4px a 10px handle is nearly round, and the round one is the rotate handle (.rot). */
+.handle { position: absolute; width: 10px; height: 10px; background: var(--text); border: 1.5px solid var(--sel); border-radius: 2px; transform: translate(-50%, -50%); pointer-events: auto; }
+/* A handle is 10px: a wider invisible square round it makes it easy to hit. */
+.handle::before { content: ''; position: absolute; inset: -7px; }
+.handle.rot { border-radius: 50%; cursor: grab; }
+.handle.end { width: 12px; height: 12px; border-radius: 50%; background: var(--sel); border-color: var(--text); }
+/* What isn't on screen at the playhead (ghosts on), faint, its cue named. */
+.ghostbox { position: absolute; border: 1.5px dashed color-mix(in srgb, var(--cue) 55%, transparent); pointer-events: none; }
+.ghostbox span { position: absolute; top: 2px; left: 4px; font-size: var(--fs-micro); color: var(--cue); background: color-mix(in srgb, var(--bg) 75%, transparent); padding: 0 4px; border-radius: var(--r-1); white-space: nowrap; }
+.guide { position: absolute; background: var(--guide); pointer-events: none; }
+/* A plugin's stage tool: a bar of buttons beside the parts picked inside an element. */
+.partbar { position: absolute; z-index: 6; width: 76px; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px; padding: 4px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-3); box-shadow: var(--shadow-pop); pointer-events: auto; }
+.partbar button, .partbar .chip { width: 100%; justify-content: center; box-sizing: border-box; }
+/* The transport under a canvas (Stage's, and the library's): every control one 28px pill, the selects select.pill. One
+   line while it fits (at 1280 wide it does). Short of that, the buttons and zoom go under, at the right, and the slider
+   and readout have the line. The buttons and zoom never shrink, so none is squeezed. */
+.transport { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--line); background: var(--panel); }
+.transport > button, .transport > select { flex: none; white-space: nowrap; }
+/* Its select is a select.pill, which sets that height and radius. */
+.transport > button { height: 28px; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; }
+.transport > button.sq { width: 28px; padding: 0; }
+/* Never narrower than this: it once went to 2px when a park's note took the room. Its thumb is the playhead's amber,
+   as every slider's is (input[type='range'], above). */
+.transport input[type='range'] { flex: 1 1 96px; min-width: 72px; }
+/* A time readout (the transport's, Voiceover's player's): tabular, so its digits hold still as it counts. */
+.tc { font-variant-numeric: tabular-nums; color: var(--dim); font-size: var(--fs-sm); white-space: nowrap; }
+.tc-now { white-space: nowrap; }
+/* The transport's is the time only, at one width, so the slider beside it keeps its width however the playhead moves
+   or parks: 14.5ch holds "9:59.9 / 9:59.9". The frame and a park's cue are in its title (and the Cue tab). */
+.transport .tc { flex: none; width: 14.5ch; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+/* The base-mode button: its labels in one cell, the fixed two sizing it unseen. */
+.transport .modebtn { display: inline-grid; }
+.transport .modebtn > span { grid-area: 1 / 1; white-space: nowrap; }
+.transport .modebtn > .sizer { visibility: hidden; font-weight: 700; } /* bold as Recording is, so that doesn't widen it */
+.transport .modebtn > .label { width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Cue strip ---------- */
+
+.cuestrip { position: relative; border-top: 1px solid var(--line); background: var(--panel); max-height: clamp(130px, 19vh, 210px); overflow: auto; padding: 8px 12px; line-height: 2.1; font-size: var(--fs-md); }
+.cuestrip .w { cursor: pointer; padding: 1px 1px; border-radius: var(--r-1); }
+.cuestrip .w:hover { background: var(--hover); }
+.cuestrip .w.now { background: var(--hl); color: var(--text); }
+.cuestrip .w.drop { box-shadow: inset 2px 0 0 var(--cue); }
+.cuestrip .para { margin-bottom: 4px; }
+.cuestrip.picking .w { cursor: crosshair; }
+.cuestrip .shelf.picking { position: sticky; top: -8px; z-index: 1; background: var(--panel); margin-bottom: 4px; }
+.cuestrip .vonote strong { color: var(--text); font-weight: 600; }
+/* The note is italic, so its own italics read upright, as emphasis inside italic text does. */
+.cuestrip .vonote em { font-style: normal; }
+.cuestrip .vonote code { font: var(--fs-xs)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; font-style: normal; background: var(--panel-2); border-radius: var(--r-1); padding: 0 3px; }
+.cuechip { display: inline-flex; align-items: center; gap: 3px; padding: 0 7px; margin: 0 3px; border-radius: var(--r-pill); background: var(--cue-bg); color: var(--cue); border: 1px solid transparent; font-size: var(--fs-xs); font-weight: 700; line-height: 18px; cursor: grab; user-select: none; vertical-align: 1px; }
+.cuechip.active { background: var(--cue); color: var(--cue-on); }
+/* A shelf cue dragged over a cue in the VO: dropped, it merges into that one. */
+.cuechip.drop { box-shadow: 0 0 0 2px var(--cue); }
+.cuechip .f { font-weight: 400; opacity: 0.75; }
+/* A second marker of a name: it times nothing. */
+.cuechip.mark { width: 6px; height: 6px; padding: 0; margin: 0 3px 0 2px; border: none; border-radius: 50%; background: var(--cue); vertical-align: middle; position: relative; top: -0.08em; }
+.cuechip.mark.active { background: var(--text); }
+.cuechip.dup { background: var(--bad-bg); color: var(--bad-ink); border-color: var(--bad); cursor: pointer; }
+/* The word a cue lands on, purple; its cues' names and frames show on hover. */
+.cueword { color: var(--cue); background: var(--cue-bg); border-radius: var(--r-1); box-shadow: 0 0 0 1px var(--cue-bg); position: relative; white-space: nowrap; }
+.cueword.active { background: var(--cue); color: var(--cue-on); box-shadow: 0 0 0 1px var(--cue); }
+/* The line break after cues on a line of their own, inside their word's highlight: their dots sit on the word's line. */
+.cueword .cuebreak { display: none; }
+.cueword:hover::after, .cuechip.mark:hover::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; white-space: pre; padding: 4px 8px; border-radius: var(--r-2); background: var(--cue-on); border: 1px solid var(--cue-edge); color: var(--cue); font-size: var(--fs-xs); font-weight: 700; line-height: 15px; pointer-events: none; }
+/* A cue's dot sits inside its word's highlight: pointed at, only its own tip shows (the word's would cover it). */
+.cueword:has(.cuechip.mark:hover)::after { content: none; }
+/* Cues hidden (Script mode's Cues toggle): no bars, cue words as plain text. A second marker of a name still shows. */
+.cues-hidden .cuechip.mark { display: none; }
+.cues-hidden .cueword { color: inherit; background: none; box-shadow: none; }
+/* A cue picked in Script's Cues list still lights its word with the cues off. */
+.cues-hidden .cueword.active { background: var(--cue); color: var(--cue-on); box-shadow: 0 0 0 1px var(--cue); }
+.cues-hidden .cueword:hover::after { content: none; }
+.shelf { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 4px 0; margin-bottom: 12px; }
+
+/* A cue on a line of time (Stage's cues lane, Voiceover's wave): a line at its frame, its pill on one of two rows
+   (--row), every pill over every line and ringed in the panel's colour, so no line runs through a pill's text. One with
+   no room for "@a…" is a dot, named in its tooltip. A 17px strip round the line, to grab or click it by. */
+.cue-mark { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--cue-edge); }
+.cue-mark::before { content: ''; position: absolute; left: -8px; right: -8px; top: 0; bottom: 0; }
+/* --row: set inline per pill (MultiTrack.tsx, VoiceMode.tsx), the row its label packs to; 0 if unset. */
+.cue-mark .pill { position: absolute; z-index: 3; left: 0; top: calc(4px + var(--row, 0) * 17px); height: 15px; line-height: 15px; padding: 0 7px; font-size: var(--fs-micro); font-weight: 700; white-space: nowrap; border-radius: var(--r-pill); background: var(--cue-bg); color: var(--cue); box-shadow: 0 0 0 1px var(--panel); }
+.cue-mark .pill.flip { left: auto; right: 1px; }
+.cue-mark .pill.dot { width: 9px; height: 9px; padding: 0; margin: 3px 0 0 -4px; background: var(--cue); box-shadow: 0 0 0 1.5px var(--panel); }
+.cue-mark .pill.dot.flip { margin: 3px -4px 0 0; }
+.cue-mark:hover { background: var(--cue); }
+.cue-mark:hover > .pill { box-shadow: 0 0 0 1px var(--cue); }
+
+/* ---------- Script ---------- */
+
+/* Lines no longer than a reader takes in at once (about 100 characters of VO): the column centres in a wide window. */
+.script { overflow: auto; padding: 18px max(28px, calc((100% - 940px) / 2)) 80px; flex: 1; }
+.script .scene-h { display: flex; gap: 8px; align-items: center; margin: 6px 0 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.script .scene-h input { font-size: var(--fs-title); font-weight: 800; background: transparent; border: 1px solid transparent; border-radius: var(--r-3); flex: 1; box-shadow: none; }
+.script .scene-h input:hover { border-color: transparent; background: var(--panel-2); }
+/* Read-only (locked), the title still reads as the scene's title. */
+.script .scene-h input:disabled { opacity: 1; cursor: default; }
+/* A title the scenes can't take (Notes, Open flags), held in the field until it is left. */
+.script .scene-h input.held, .script .scene-h input.held:hover { border-color: var(--accent); outline-color: var(--accent); }
+.script .heading-held { margin: -8px 0 14px; }
+.block { position: relative; margin: 0 0 10px; border-radius: var(--r-3); }
+.block .tools { position: absolute; right: 4px; top: -10px; display: none; gap: 4px; background: var(--panel); border-radius: var(--r-pill); padding: 2px; box-shadow: 0 0 0 1px var(--line-2); }
+/* Shown while focus is in the block, so the keyboard reaches them: Tab from the paragraph or note, ↑ first, ✕ last.
+   On hover only while no block has focus: one block's tools at a time, so one "Split scene here". A click in another
+   block moves the caret there, and its tools with it. */
+.block:focus-within .tools, .script:not(:has(.block:focus-within)) .block:hover .tools { display: flex; }
+.vo { font-size: var(--fs-vo); line-height: 1.75; padding: 6px 10px; min-height: 2.2em; border-radius: var(--r-3); border: 1px solid transparent; white-space: pre-wrap; }
+.vo:hover, .vo:focus { background: var(--panel-2); }
+.vo:empty::before { content: 'Write the VO for this beat…'; color: var(--faint); pointer-events: none; }
+.vo .cuechip { font-size: var(--fs-xs); }
+.vo .newvo { margin-right: 4px; vertical-align: 1px; }
+.vo .newvo b { cursor: pointer; font-weight: 400; padding: 0 2px; }
+.vo .newvo b:hover { color: var(--text); }
+/* The block's tools sit on its top edge, as on a VO paragraph: the ring is the note's, round its edge, not its
+   textarea's inside it, and the words start below the tools. A quiet well with the amber edge, rounded off on the right. */
+.note { border-left: 3px solid var(--accent); background: var(--note-bg); border-radius: 0 var(--r-3) var(--r-3) 0; padding: 8px 10px; color: var(--note-ink); font-size: var(--fs-md); white-space: pre-wrap; }
+.note:has(:focus-visible) { outline: var(--ring); outline-offset: 2px; }
+.note textarea:focus { outline: none; }
+.note textarea, .rawblock textarea { width: 100%; background: transparent; border: none; resize: none; padding: 0; color: inherit; font: inherit; box-shadow: none; }
+/* A note grows to its text as wrapped: its textarea and an unseen copy of the text share one grid cell, which the copy
+   sizes. The space after the copy keeps a last empty line. */
+.note .grow { display: grid; }
+.note .grow::after { content: attr(data-text) ' '; grid-area: 1 / 1; visibility: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
+.note .grow textarea { grid-area: 1 / 1; overflow: hidden; }
+/* Reviewed: a rule either side of the date. */
+.reviewed { display: flex; align-items: center; gap: 10px; color: var(--good); font-size: var(--fs-xs); letter-spacing: 0.6px; padding: 4px 10px; }
+.reviewed::before, .reviewed::after { content: ''; flex: 1; height: 1px; background: var(--good-line); }
+.rawblock { color: var(--dim); font-family: ui-monospace, monospace; font-size: var(--fs-sm); padding: 4px 10px; background: var(--well); border-radius: var(--r-2); }
+.approval { position: absolute; left: 10px; top: -10px; font-size: var(--fs-micro); z-index: 1; }
+/* The usual states, approved and (locked) protected, sit back until the paragraph is pointed at: the ones to act on stand out. */
+.approval.quiet { opacity: 0.7; }
+.block:hover .approval.quiet, .block:focus-within .approval.quiet { opacity: 1; }
+/* Hover-only, on the right, so it never sits over the next paragraph's badge (top left). Tab, which reaches it unseen,
+   shows it too. It sits up against the block above, into its bottom padding, and ends 12px above the next block, clear
+   of the tools that block shows 10px above its top while focus is in it. Above the z-index of those tools all the
+   same, should a wrapped row of them reach it. */
+.addbar { display: flex; gap: 6px; opacity: 0.0; margin: -14px 0 12px; justify-content: flex-end; }
+.block:hover + .addbar, .addbar:hover, .addbar:has(:focus-visible) { opacity: 1; position: relative; z-index: 2; }
+/* Above the first block, clear of its tools and badge, and shown with them. */
+.addbar.top { margin: 0 0 14px; }
+.addbar.top:has(+ .block:hover) { opacity: 1; }
+.syntax { font-size: var(--fs-sm); }
+.syntax th { text-align: left; padding: 12px 6px 4px; font-size: var(--fs-xs); letter-spacing: 1.5px; text-transform: uppercase; color: var(--dim); font-weight: 700; border-bottom: 1px solid var(--line-2); }
+.syntax tbody:first-child th { padding-top: 0; }
+.syntax td { padding: 2px 6px; vertical-align: middle; border-bottom: 1px solid var(--line); }
+.syntax code { color: var(--accent); }
+
+/* ---------- Voiceover ---------- */
+
+.prompter { font-size: var(--fs-prompt); line-height: 1.6; padding: 28px 48px; overflow: auto; flex: 1; max-width: 1100px; margin: 0 auto; }
+.prompter p { margin: 0 0 22px; }
+.prompter .spoken { color: var(--text); }
+.prompter .past { color: var(--faint); }
+/* A cue word keeps its highlight as the take reads past it; its text goes as the words round it go. */
+.prompter .past .cueword { color: var(--faint); }
+.prompter .spoken .cueword { color: var(--text); }
+/* Its dots don't drag here, and the word's tip names them. */
+.prompter .cuechip.mark { width: 8px; height: 8px; cursor: inherit; }
+.prompter .cuechip.mark:hover::after { content: none; }
+.wave { width: 100%; height: 110px; display: block; background: var(--well); border-radius: var(--r-3); cursor: pointer; }
+.takes { display: flex; flex-direction: column; gap: 2px; max-height: 168px; overflow: auto; margin-bottom: 4px; }
+.take { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--r-2); }
+.take.on { background: var(--sel-row); }
+.take .meta { color: var(--faint); font-size: var(--fs-sm); }
+.rec { width: 11px; height: 11px; border-radius: 50%; background: var(--bad); display: inline-block; }
+.rec.live { animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: 0.3; } }
+/* Voiceover's input strip: which microphone, its level against full scale, and its peaks */
+.input-strip { gap: 10px; padding: 4px 12px; min-height: 40px; background: var(--well); }
+.input-strip select { max-width: 220px; }
+.meter { flex: 0 1 360px; min-width: 160px; padding-top: 2px; }
+.meter-bar { position: relative; height: 12px; border-radius: var(--r-pill); overflow: hidden; }
+.meter-bar > div { position: absolute; top: 0; bottom: 0; }
+.meter-off { right: 0; background: var(--well); }
+.meter-dim { background: color-mix(in srgb, var(--well) 50%, transparent); }
+.meter-hold { width: 2px; margin-left: -1px; background: var(--text); }
+.meter-scale { position: relative; height: 11px; font-size: var(--fs-micro); line-height: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.meter-scale span { position: absolute; transform: translateX(-50%); }
+.meter-scale span:last-child { transform: translateX(-100%); }
+.clip-light { font-size: var(--fs-micro); font-weight: 800; letter-spacing: 0.5px; padding: 3px 7px; border-radius: var(--r-pill); color: var(--faint); background: var(--well); }
+.clip-light.on { background: var(--bad); border-color: var(--bad); color: var(--text); }
+button.linkish.peak-read { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.peak-read b { min-width: 58px; }
+.peak-read .meta { color: var(--faint); font-size: var(--fs-sm); }
+.rec-wave-box { border-top: 1px solid var(--line); background: var(--panel); padding: 8px; }
+.wave.rec-wave { height: 90px; cursor: default; }
+/* Voiceover's player: the take's own controls, in the editor's look, over its waveform (which seeks on a click). A round
+   play button, the rates as a segmented group. */
+.take-transport { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.take-transport .play {
+  width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-ink); font-size: var(--fs-sm);
+}
+.take-transport .play:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.take-transport .rates { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--panel-2); }
+.take-transport .rates button { border: none; padding: 2px 9px; font-weight: 500; color: var(--dim); }
+.take-transport .rates button:hover { background: transparent; color: var(--text); }
+.take-transport .rates .on, .take-transport .rates .on:hover { background: var(--panel); color: var(--text); font-weight: 700; border-color: transparent; box-shadow: var(--shadow-raise); }
+
+/* ---------- Video ---------- */
+
+/* The player's play button, round and amber (VideoMode's renderPlayPauseButton). */
+.vplay { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: var(--accent-ink); }
+.vplay svg { margin-left: 1px; }
+.flow { display: flex; gap: 0; align-items: stretch; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; padding: 14px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 140px; }
+/* A fade at the strip's right edge says there is more, at every width. A mask, fixed to the strip's box as it scrolls;
+   the strip's end pads past it, so the last clip is clear once scrolled to. */
+.flow { padding-right: 48px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.clip { min-width: 150px; max-width: 200px; border: 1px solid transparent; border-radius: var(--r-3); background: var(--panel-2); padding: 7px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.clip:hover { background: var(--hover); }
+/* The clip under the playhead: a bar along its foot. The scene picked (what Render scene renders) is marked once, a 2px
+   accent outline. */
+.clip.playing { box-shadow: inset 0 -3px 0 var(--playhead); }
+.clip.active { border-color: transparent; outline: 2px solid var(--accent); outline-offset: -2px; }
+.clip.out { opacity: 0.45; }
+.clip .thumb { aspect-ratio: 16/9; background: var(--letterbox); border-radius: var(--r-2); overflow: hidden; }
+/* Between two clips, level with the middle of their stills: a chip naming the seam, its controls a click away. */
+.seam { position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; width: 64px; flex: none; padding-top: 34px; }
+.seam::before { content: ''; position: absolute; top: 45px; left: 4px; right: 4px; border-top: 1px dashed var(--line-2); }
+.seam-chip { position: relative; z-index: 1; max-width: 60px; padding: 2px 8px; border-radius: var(--r-pill); border: 1px solid var(--line-2); background: var(--panel-2); color: var(--dim); font-size: var(--fs-xs); line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seam-chip:hover, .seam-chip.open { color: var(--text); border-color: var(--faint); }
+/* Set by hand: bright, where the video's default stays grey. */
+.seam-chip.custom { color: var(--text); border-color: var(--text); }
+.seam-chip.warn { border-color: var(--warn); }
+.seam-warn { position: absolute; top: -1px; right: -1px; width: 12px; height: 12px; border-radius: 50%; background: var(--warn); color: var(--accent-ink); font-size: var(--fs-micro); line-height: 12px; font-weight: 800; text-align: center; }
+.seam-none { position: relative; z-index: 1; padding: 0 4px; background: var(--panel); font-size: var(--fs-micro); line-height: 16px; }
+.seam-pop { position: fixed; z-index: 50; transform: translateX(-50%); width: 240px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--panel); box-shadow: var(--shadow-pop); }
+.seam-pop-title { font-size: var(--fs-sm); font-weight: 600; }
+.seam-pop-warn { color: var(--warn); }
+.jobs { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; }
+.job { border-radius: var(--r-3); padding: 8px 10px; background: var(--panel-2); font-size: var(--fs-sm); }
+.bar { height: 4px; background: var(--well); border-radius: var(--r-pill); overflow: hidden; margin-top: 4px; }
+.bar > div { height: 100%; background: var(--accent); border-radius: var(--r-pill); }
+button.danger-fill { background: var(--bad); border-color: var(--bad); color: var(--text); }
+
+/* ---------- Home ---------- */
+/* The homepage: series, videos, and a bar per pipeline step with a segment per scene. */
+
+.home { overflow: auto; padding: 22px 28px 48px; min-height: 0; }
+.homehead { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.homehead h1 { font-size: var(--fs-title); font-weight: 800; margin: 0; }
+.home .legend { margin: 6px 0 14px; display: flex; align-items: center; gap: 5px 6px; flex-wrap: wrap; }
+.home .legend .seg { display: inline-block; flex: none; width: 12px; height: 9px; cursor: default; }
+.lrow .lid .unnumbered { font-style: italic; border-bottom: 1px dashed var(--line-2); }
+.home .unit { margin-top: 26px; }
+.home .unit h2 { font-size: var(--fs-sm); letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; display: flex; gap: 10px; align-items: baseline; }
+.home .unit h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+/* The videos as a flush table: rows split by rules, no box round them. */
+.lgrid { display: grid; grid-template-columns: 52px minmax(200px, 1.4fr) repeat(4, minmax(110px, 1fr)) 90px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line); overflow: hidden; }
+.lrow { display: contents; }
+.lrow > * { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lrow.head > * { border-top: none; font-size: var(--fs-xs); font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.8px; padding-top: 6px; padding-bottom: 6px; }
+.lrow:not(.head):not(.plan):hover > * { background: var(--panel); }
+.lrow.open > *, .lrow.open:hover > * { background: var(--sel-row); }
+.lrow.open > .lid { box-shadow: var(--bar-sel); }
+.lrow .lid { color: var(--faint); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }
+.lrow .ltitle { flex-wrap: nowrap; }
+.lrow .links { display: inline-flex; gap: 8px; font-size: var(--fs-xs); }
+.lrow .links a { color: var(--faint); text-decoration: none; }
+.lrow .links a:hover { color: var(--text); text-decoration: underline; }
+/* Not scripted yet: the row sits back, in --faint. */
+.lrow.plan > *, .lrow.plan > .ltitle .lname { color: var(--faint); }
+.lrow.plan > * { padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-sm); }
+.lrow.plan .planned { grid-column: span 5; gap: 10px; font-size: var(--fs-sm); }
+/* Start script shows on the row pointed at (or tabbed to), not on every outline-only row at once. */
+.lrow.plan:not(:hover):not(:focus-within) .planned button { visibility: hidden; }
+button.linkish { border: none; background: transparent; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-align: left; }
+button.linkish:hover { color: var(--accent); text-decoration: underline; }
+.stepcell .bar { display: flex; gap: 3px; flex: 1; min-width: 40px; }
+/* Not yet, done, a take not aligned (striped, so it doesn't read as done at a glance), out of step (a hollow ring, so it
+   doesn't rest on its colour alone). */
+.seg { position: relative; flex: 1; height: 8px; min-width: 3px; border: none; padding: 0; border-radius: var(--r-pill); cursor: pointer; background: var(--line-3); }
+.seg.done { background: var(--good); }
+.seg.part { background: repeating-linear-gradient(135deg, var(--good) 0 3px, var(--good-line) 3px 6px); }
+.seg.stale { background: transparent; box-shadow: inset 0 0 0 1.5px var(--warn); }
+.seg:hover { outline: 1px solid var(--text); }
+/* A segment is 8px tall: a taller invisible strip makes it easy to hit, short of the next segment. */
+.stepcell .seg::before { content: ''; position: absolute; inset: -8px -1px; }
+.stepcell .count { font-size: var(--fs-xs); color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stepcell .count.all { color: var(--good); }
+.stepcell .count .also { color: var(--warn); }
+.lrow .video { gap: 4px; }
+/* Each whole video's render: a link-style pill that opens the file where there is one, faint text where there isn't. */
+.vstate { font-size: var(--fs-micro); padding: 1px 7px; border-radius: var(--r-pill); border: 1px solid var(--line-2); color: var(--faint); text-decoration: none; }
+.vstate.current { color: var(--good); border-color: var(--good-line); }
+.vstate.stale { color: var(--warn); border-color: var(--warn-line); }
+.vstate.none { border-color: transparent; cursor: default; }
+a.vstate:hover { background: var(--panel-2); text-decoration: underline; }
+
+/* ---------- What floats: dialogs, menus, popovers, the toast, Go to ---------- */
+/* Dialogs round off at --r-4, everything smaller at --r-3; all on --panel, edged in --line-2, under one shadow. */
+
+.menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 220px; max-height: 320px; overflow: auto; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-3); padding: 5px; display: flex; flex-direction: column; box-shadow: var(--shadow-pop); }
+.menu button { display: flex; align-items: center; gap: 8px; min-height: 30px; line-height: 18px; text-align: left; border: none; background: transparent; padding: 6px 9px; border-radius: var(--r-2); white-space: nowrap; }
+.menu button:hover:not(:disabled) { background: var(--hover); }
+/* A "⋯" menu (menu.tsx) opens under its button, flush with its right edge. */
+.menu.end { left: auto; right: 0; min-width: 180px; }
+.more-btn { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; border: none; background: transparent; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); }
+.more-btn:hover, .more-btn[aria-expanded='true'] { background: var(--hover); color: var(--text); }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line-2); padding: 9px 16px; border-radius: var(--r-3); z-index: 100; box-shadow: var(--shadow-pop); }
+.modal-back { position: fixed; inset: 0; background: var(--scrim); z-index: 80; display: flex; align-items: center; justify-content: center; }
+.modal { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-4); box-shadow: var(--shadow-pop); padding: 18px 20px; min-width: 420px; max-width: 720px; max-height: 80vh; overflow: auto; }
+.modal h2 { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: 800; }
+/* A dialog's title row: the × centred on the title, a round ghost button as in the top bar. */
+.modal > .row:first-child { align-items: center; margin-bottom: 12px; }
+.modal > .row:first-child > h2 { margin: 0; }
+.modal > .row:first-child > button.ghost { width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--dim); }
+.modal > .row:first-child > button.ghost:hover { background: var(--hover); color: var(--text); }
+.modal .row:last-child > button { height: 30px; padding: 0 14px; }
+/* A dialog with no text field holds focus itself, so its keys stay its own: no ring round all of it. */
+.modal:focus { outline: none; }
+/* Voiceover's Sound dialog: the chain's stages on the left, presets and the player on the right. */
+.modal.sound { max-width: 1000px; width: min(1000px, 94vw); }
+/* Commit…: the VO lines and files scroll; the message and the Commit button stay in view under them. */
+.modal.commit { display: flex; flex-direction: column; width: min(720px, 94vw); overflow: hidden; }
+.commit-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.commit-body { flex: 1; min-height: 0; overflow: auto; color: var(--dim); line-height: 1.5; }
+.commit-body b { color: var(--text); }
+.commit-body section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.commit-body p { margin: 4px 0 8px; }
+.commit-list { margin: 2px 0 8px; padding-left: 18px; }
+.commit-list.ticks { list-style: none; padding-left: 0; }
+.commit-scene { margin-top: 6px; color: var(--text); font-size: var(--fs-sm); font-weight: 600; }
+.commit-body p.commit-unsaved { color: var(--warn); }
+.commit-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.commit-msg { display: flex; flex-direction: column; gap: 4px; color: var(--dim); margin-bottom: 6px; }
+.commit-msg input { width: 100%; }
+/* What git said when a commit failed (a hook's output, say): kept as it came, to read and copy. A well, not a box. */
+.commit-out { margin: 0 0 8px; padding: 8px 10px; background: var(--well); border-radius: var(--r-2); color: var(--text); font: var(--fs-sm)/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.sound-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: start; }
+.sound-stages { display: flex; flex-direction: column; gap: 6px; }
+.sound-stage { padding: 6px 8px; border-radius: var(--r-3); background: var(--panel-2); }
+.sound-ctl { display: grid; grid-template-columns: 70px 1fr 62px 104px; align-items: center; gap: 6px; margin-top: 4px; }
+.sound-ctl input[type=range] { width: 100%; }
+.sound-ctl .flabel, .sound-side .flabel { color: var(--dim); font-size: var(--fs-sm); }
+.sound-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; }
+.sound-stats { width: 100%; font-size: var(--fs-sm); border-collapse: collapse; margin-top: 6px; }
+.sound-stats th { color: var(--dim); font-weight: 500; text-align: right; padding: 2px 4px; }
+.sound-stats td { padding: 2px 4px; }
+.sound-stats td + td { text-align: right; font-variant-numeric: tabular-nums; }
+.sound-foot { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+@media (max-width: 760px) { .sound-grid { grid-template-columns: 1fr; } .sound-side { position: static; } }
+/* Go to (Ctrl+P): a filter over every place, the best match lit. A big rounded field, the rows as rounded picks. */
+.modal.goto { width: min(620px, 92vw); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.modal.goto h2 { font-size: var(--fs-sm); font-weight: 700; color: var(--dim); margin: 2px 4px 0; }
+.modal.goto input { height: 40px; font-size: var(--fs-lg); padding: 0 12px; border-radius: var(--r-3); }
+.goto-list { display: flex; flex-direction: column; max-height: min(420px, 60vh); overflow: auto; }
+.goto-item { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 7px 10px; border-radius: var(--r-2); cursor: pointer; }
+.goto-item:hover { background: var(--panel-2); }
+.goto-item.at, .goto-item.at:hover { background: var(--sel-row); box-shadow: var(--bar-sel); }
+.goto-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goto-detail { flex: none; font-size: var(--fs-xs); color: var(--faint); }
+.goto-item.scene .goto-detail { color: var(--cue); }
+.goto-item.layout .goto-detail, .goto-item.component .goto-detail { color: var(--accent); }
+.goto-empty { padding: 10px; }
+.goto-foot { font-size: var(--fs-xs); padding: 2px 4px 0; }
+.modal-back:has(> .modal.goto) { align-items: flex-start; padding-top: 12vh; }

@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "id": "cp-rule",
+  "kind": "component",
+  "name": "Rule and exception",
+  "description": "A rule of thumb in white with its exception under it in gold.",
+  "tags": [
+    "callout",
+    "rule"
+  ],
+  "folder": "Callouts",
+  "size": {
+    "w": 1500,
+    "h": 300
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "rule",
+      "kind": "text",
+      "default": "The rule of thumb"
+    },
+    {
+      "name": "except",
+      "kind": "text",
+      "default": "{warn} Unless the exception applies"
+    }
+  ],
+  "elements": [
+    {
+      "id": "plate",
+      "type": "shape",
+      "x": 750,
+      "y": 150,
+      "w": 1492,
+      "h": 292,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 5,
+      "fill": "plate",
+      "fillAlpha": 0.86,
+      "radius": 30
+    },
+    {
+      "id": "rule",
+      "type": "text",
+      "x": 750,
+      "y": 105,
+      "w": 1400,
+      "h": 100,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "The rule of thumb",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "rule",
+      "fit": true
+    },
+    {
+      "id": "except",
+      "type": "text",
+      "x": 750,
+      "y": 212,
+      "w": 1400,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "{warn} Unless the exception applies",
+      "size": 40,
+      "weight": 700,
+      "tone": "accent",
+      "align": "center",
+      "slot": "except",
+      "fit": true
+    }
+  ]
+}

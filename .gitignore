@@ -1,0 +1,19 @@
+node_modules/
+out/
+.cache/
+*.tsbuildinfo
+.DS_Store
+# The package is not a project: a run or a test that makes these here made them by mistake.
+/public/
+/content/
+/scripts/*.md
+# The aligner's environment (several GB).
+aligner/.venv/
+aligner/__pycache__/
+*.mp4
+*.mov
+__pycache__/
+.env*
+*.log
+.idea/
+.vscode/

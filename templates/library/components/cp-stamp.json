@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "cp-stamp",
+  "kind": "component",
+  "name": "Stamp",
+  "description": "The gold stamp that lands a result: a total, an answer, a verdict in a few words. It has no icon and pops in with the instance.",
+  "tags": [
+    "callout",
+    "result",
+    "total"
+  ],
+  "folder": "Callouts",
+  "size": {
+    "w": 1000,
+    "h": 160
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "text",
+      "kind": "text",
+      "default": "TOTAL = 12"
+    }
+  ],
+  "elements": [
+    {
+      "id": "pill",
+      "type": "pill",
+      "x": 500,
+      "y": 80,
+      "w": 1000,
+      "h": 160,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "TOTAL = 12",
+      "tone": "accent",
+      "size": 64,
+      "slot": "text",
+      "enter": {
+        "cue": null,
+        "preset": "pop"
+      }
+    }
+  ]
+}

@@ -1,0 +1,319 @@
+{
+  "version": 1,
+  "id": "ly-grid-2x2",
+  "kind": "layout",
+  "name": "Two by two",
+  "description": "One choice down the side, another across the top, and what each pairing comes to in the four cells, which land on c1 to c4 left to right, top to bottom. Tone a cell's words: {good:+3}, {bad:-2}.",
+  "tags": [
+    "compare",
+    "grid",
+    "matrix"
+  ],
+  "folder": "Compare",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "c1",
+    "c2",
+    "c3",
+    "c4"
+  ],
+  "params": [
+    {
+      "name": "colA",
+      "kind": "text",
+      "default": "Urgent"
+    },
+    {
+      "name": "colB",
+      "kind": "text",
+      "default": "Not urgent"
+    },
+    {
+      "name": "rowA",
+      "kind": "text",
+      "default": "Important"
+    },
+    {
+      "name": "rowB",
+      "kind": "text",
+      "default": "Minor"
+    },
+    {
+      "name": "cell1",
+      "kind": "text",
+      "default": "{good:Do} it now"
+    },
+    {
+      "name": "cell2",
+      "kind": "text",
+      "default": "Plan it"
+    },
+    {
+      "name": "cell3",
+      "kind": "text",
+      "default": "Hand it off"
+    },
+    {
+      "name": "cell4",
+      "kind": "text",
+      "default": "{bad:Drop} it"
+    }
+  ],
+  "elements": [
+    {
+      "id": "colA",
+      "type": "text",
+      "x": 800,
+      "y": 200,
+      "w": 600,
+      "h": 60,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Urgent",
+      "size": 40,
+      "weight": 800,
+      "tone": "accent",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "colA"
+    },
+    {
+      "id": "colB",
+      "type": "text",
+      "x": 1440,
+      "y": 200,
+      "w": 600,
+      "h": 60,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Not urgent",
+      "size": 40,
+      "weight": 800,
+      "tone": "accent",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "colB"
+    },
+    {
+      "id": "rowA",
+      "type": "text",
+      "x": 290,
+      "y": 440,
+      "w": 300,
+      "h": 60,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Important",
+      "size": 40,
+      "weight": 800,
+      "tone": "accent",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "rowA"
+    },
+    {
+      "id": "rowB",
+      "type": "text",
+      "x": 290,
+      "y": 790,
+      "w": 300,
+      "h": 60,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Minor",
+      "size": 40,
+      "weight": 800,
+      "tone": "accent",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "rowB"
+    },
+    {
+      "id": "cell1-plate",
+      "type": "shape",
+      "x": 800,
+      "y": 440,
+      "w": 600,
+      "h": 310,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "dim",
+      "strokeWidth": 3,
+      "fill": "plate",
+      "fillAlpha": 0.7,
+      "radius": 26,
+      "enter": {
+        "cue": "c1",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell1",
+      "type": "text",
+      "x": 800,
+      "y": 440,
+      "w": 540,
+      "h": 250,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "{good:Do} it now",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "cell1",
+      "fit": true,
+      "enter": {
+        "cue": "c1",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell2-plate",
+      "type": "shape",
+      "x": 1440,
+      "y": 440,
+      "w": 600,
+      "h": 310,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "dim",
+      "strokeWidth": 3,
+      "fill": "plate",
+      "fillAlpha": 0.7,
+      "radius": 26,
+      "enter": {
+        "cue": "c2",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell2",
+      "type": "text",
+      "x": 1440,
+      "y": 440,
+      "w": 540,
+      "h": 250,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Plan it",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "cell2",
+      "fit": true,
+      "enter": {
+        "cue": "c2",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell3-plate",
+      "type": "shape",
+      "x": 800,
+      "y": 790,
+      "w": 600,
+      "h": 310,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "dim",
+      "strokeWidth": 3,
+      "fill": "plate",
+      "fillAlpha": 0.7,
+      "radius": 26,
+      "enter": {
+        "cue": "c3",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell3",
+      "type": "text",
+      "x": 800,
+      "y": 790,
+      "w": 540,
+      "h": 250,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Hand it off",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "cell3",
+      "fit": true,
+      "enter": {
+        "cue": "c3",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell4-plate",
+      "type": "shape",
+      "x": 1440,
+      "y": 790,
+      "w": 600,
+      "h": 310,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "dim",
+      "strokeWidth": 3,
+      "fill": "plate",
+      "fillAlpha": 0.7,
+      "radius": 26,
+      "enter": {
+        "cue": "c4",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "cell4",
+      "type": "text",
+      "x": 1440,
+      "y": 790,
+      "w": 540,
+      "h": 250,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "{bad:Drop} it",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "cell4",
+      "fit": true,
+      "enter": {
+        "cue": "c4",
+        "preset": "fade"
+      }
+    }
+  ]
+}

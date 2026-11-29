@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "id": "ly-mistakes",
+  "kind": "layout",
+  "name": "Mistakes",
+  "description": "Four crossed rows, one per cue (x1 to x4): mistakes to avoid, or myths to drop.",
+  "tags": [
+    "list",
+    "mistake"
+  ],
+  "folder": "Lists",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "x1",
+    "x2",
+    "x3",
+    "x4"
+  ],
+  "params": [
+    {
+      "name": "item1",
+      "kind": "text",
+      "default": "The first mistake"
+    },
+    {
+      "name": "item2",
+      "kind": "text",
+      "default": "The second mistake"
+    },
+    {
+      "name": "item3",
+      "kind": "text",
+      "default": "The third mistake"
+    },
+    {
+      "name": "item4",
+      "kind": "text",
+      "default": "The fourth mistake"
+    }
+  ],
+  "elements": [
+    {
+      "id": "row1",
+      "type": "instance",
+      "x": 960,
+      "y": 315,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-cross",
+      "args": {
+        "text": {
+          "$param": "item1"
+        }
+      },
+      "enter": {
+        "cue": "x1",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row2",
+      "type": "instance",
+      "x": 960,
+      "y": 465,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-cross",
+      "args": {
+        "text": {
+          "$param": "item2"
+        }
+      },
+      "enter": {
+        "cue": "x2",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row3",
+      "type": "instance",
+      "x": 960,
+      "y": 615,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-cross",
+      "args": {
+        "text": {
+          "$param": "item3"
+        }
+      },
+      "enter": {
+        "cue": "x3",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row4",
+      "type": "instance",
+      "x": 960,
+      "y": 765,
+      "w": 1500,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-cross",
+      "args": {
+        "text": {
+          "$param": "item4"
+        }
+      },
+      "enter": {
+        "cue": "x4",
+        "preset": "rise"
+      }
+    }
+  ]
+}

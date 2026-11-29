@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "id": "ly-flow",
+  "kind": "layout",
+  "name": "Flow",
+  "description": "Three boxes joined by arrows, each with an optional line under it, on b1 to b3. For the stages of a process, or any this-then-that the video walks through.",
+  "tags": [
+    "sequence",
+    "process",
+    "diagram"
+  ],
+  "folder": "Sequences",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "b1",
+    "b2",
+    "b3"
+  ],
+  "params": [
+    {
+      "name": "box1",
+      "kind": "text",
+      "default": "Plan"
+    },
+    {
+      "name": "sub1",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "name": "box2",
+      "kind": "text",
+      "default": "Make"
+    },
+    {
+      "name": "sub2",
+      "kind": "text",
+      "default": ""
+    },
+    {
+      "name": "box3",
+      "kind": "text",
+      "default": "Share"
+    },
+    {
+      "name": "sub3",
+      "kind": "text",
+      "default": ""
+    }
+  ],
+  "elements": [
+    {
+      "id": "box1",
+      "type": "shape",
+      "x": 380,
+      "y": 470,
+      "w": 460,
+      "h": 260,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 5,
+      "fill": "plate",
+      "fillAlpha": 0.86,
+      "radius": 30,
+      "enter": {
+        "cue": "b1",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "name1",
+      "type": "text",
+      "x": 380,
+      "y": 470,
+      "w": 400,
+      "h": 200,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Plan",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "box1",
+      "fit": true,
+      "enter": {
+        "cue": "b1",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "sub1",
+      "type": "text",
+      "x": 380,
+      "y": 700,
+      "w": 460,
+      "h": 120,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "",
+      "size": 40,
+      "weight": 600,
+      "tone": "dim",
+      "align": "center",
+      "slot": "sub1",
+      "fit": true,
+      "enter": {
+        "cue": "b1",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "arrow1",
+      "type": "shape",
+      "x": 670,
+      "y": 470,
+      "w": 80,
+      "h": 40,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "arrow",
+      "stroke": "accent",
+      "strokeWidth": 7,
+      "enter": {
+        "cue": "b2",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "box2",
+      "type": "shape",
+      "x": 960,
+      "y": 470,
+      "w": 460,
+      "h": 260,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 5,
+      "fill": "plate",
+      "fillAlpha": 0.86,
+      "radius": 30,
+      "enter": {
+        "cue": "b2",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "name2",
+      "type": "text",
+      "x": 960,
+      "y": 470,
+      "w": 400,
+      "h": 200,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Make",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "box2",
+      "fit": true,
+      "enter": {
+        "cue": "b2",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "sub2",
+      "type": "text",
+      "x": 960,
+      "y": 700,
+      "w": 460,
+      "h": 120,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "",
+      "size": 40,
+      "weight": 600,
+      "tone": "dim",
+      "align": "center",
+      "slot": "sub2",
+      "fit": true,
+      "enter": {
+        "cue": "b2",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "arrow2",
+      "type": "shape",
+      "x": 1250,
+      "y": 470,
+      "w": 80,
+      "h": 40,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "arrow",
+      "stroke": "accent",
+      "strokeWidth": 7,
+      "enter": {
+        "cue": "b3",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "box3",
+      "type": "shape",
+      "x": 1540,
+      "y": 470,
+      "w": 460,
+      "h": 260,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 5,
+      "fill": "plate",
+      "fillAlpha": 0.86,
+      "radius": 30,
+      "enter": {
+        "cue": "b3",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "name3",
+      "type": "text",
+      "x": 1540,
+      "y": 470,
+      "w": 400,
+      "h": 200,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Share",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "box3",
+      "fit": true,
+      "enter": {
+        "cue": "b3",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "sub3",
+      "type": "text",
+      "x": 1540,
+      "y": 700,
+      "w": 460,
+      "h": 120,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "",
+      "size": 40,
+      "weight": 600,
+      "tone": "dim",
+      "align": "center",
+      "slot": "sub3",
+      "fit": true,
+      "enter": {
+        "cue": "b3",
+        "preset": "fade"
+      }
+    }
+  ]
+}

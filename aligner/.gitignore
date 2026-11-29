@@ -1,0 +1,29 @@
+# uv environment
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Model caches, if HF_HOME / TORCH_HOME / NLTK_DATA ever point in here
+.cache/
+models/
+hf_cache/
+nltk_data/
+*.safetensors
+*.pth
+*.bin
+
+# Test and scratch audio, and outputs from trial runs
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.opus
+*.words.json
+
+# Partial output from an interrupted write
+.*.tmp

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "tp-title",
+  "kind": "template",
+  "name": "Title, then the plan",
+  "description": "A video's opening: the title card, then a note on plan with what the viewer will get from it.",
+  "cues": [
+    "plan"
+  ],
+  "camera": [],
+  "elements": [
+    {
+      "id": "title",
+      "type": "instance",
+      "x": 960,
+      "y": 540,
+      "w": 1920,
+      "h": 1080,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "ly-title-card",
+      "args": {},
+      "name": "Title card"
+    },
+    {
+      "id": "plan",
+      "type": "instance",
+      "x": 960,
+      "y": 850,
+      "w": 1000,
+      "h": 270,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-note",
+      "args": {
+        "head": "In this video",
+        "body": "What you will be able to do by the end"
+      },
+      "name": "The plan",
+      "enter": {
+        "cue": "plan",
+        "preset": "rise"
+      }
+    }
+  ]
+}

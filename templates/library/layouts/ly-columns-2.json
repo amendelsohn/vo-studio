@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "id": "ly-columns-2",
+  "kind": "layout",
+  "name": "Two columns",
+  "description": "Two columns of short lines under a heading each: pros and cons, before and after, theirs and yours. Column A lands on a, its lines on a1 to a3; column B on b, b1 to b3. Space for four lines a column.",
+  "tags": [
+    "compare",
+    "columns",
+    "list"
+  ],
+  "folder": "Compare",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "a",
+    "a1",
+    "a2",
+    "a3",
+    "b",
+    "b1",
+    "b2",
+    "b3"
+  ],
+  "params": [
+    {
+      "name": "colA",
+      "kind": "text",
+      "default": "Pros"
+    },
+    {
+      "name": "colA1",
+      "kind": "text",
+      "default": "Quick to set up"
+    },
+    {
+      "name": "colA2",
+      "kind": "text",
+      "default": "Easy to change"
+    },
+    {
+      "name": "colA3",
+      "kind": "text",
+      "default": "Free to try"
+    },
+    {
+      "name": "colB",
+      "kind": "text",
+      "default": "Cons"
+    },
+    {
+      "name": "colB1",
+      "kind": "text",
+      "default": "Takes practice"
+    },
+    {
+      "name": "colB2",
+      "kind": "text",
+      "default": "Easy to overuse"
+    },
+    {
+      "name": "colB3",
+      "kind": "text",
+      "default": "Needs upkeep"
+    }
+  ],
+  "elements": [
+    {
+      "id": "colA-plate",
+      "type": "shape",
+      "x": 510,
+      "y": 540,
+      "w": 800,
+      "h": 900,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "dim",
+      "strokeWidth": 2,
+      "fill": "plate",
+      "fillAlpha": 0.45,
+      "radius": 30,
+      "enter": {
+        "cue": "a",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "colA-head",
+      "type": "text",
+      "x": 510,
+      "y": 170,
+      "w": 720,
+      "h": 90,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Pros",
+      "size": 56,
+      "weight": 800,
+      "tone": "good",
+      "align": "center",
+      "slot": "colA",
+      "fit": true,
+      "enter": {
+        "cue": "a",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "colA-1",
+      "type": "text",
+      "x": 510,
+      "y": 330,
+      "w": 700,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Quick to set up",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "center",
+      "slot": "colA1",
+      "fit": true,
+      "enter": {
+        "cue": "a1",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "colA-2",
+      "type": "text",
+      "x": 510,
+      "y": 470,
+      "w": 700,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Easy to change",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "center",
+      "slot": "colA2",
+      "fit": true,
+      "enter": {
+        "cue": "a2",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "colA-3",
+      "type": "text",
+      "x": 510,
+      "y": 610,
+      "w": 700,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Free to try",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "center",
+      "slot": "colA3",
+      "fit": true,
+      "enter": {
+        "cue": "a3",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "colB-plate",
+      "type": "shape",
+      "x": 1410,
+      "y": 540,
+      "w": 800,
+      "h": 900,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "dim",
+      "strokeWidth": 2,
+      "fill": "plate",
+      "fillAlpha": 0.45,
+      "radius": 30,
+      "enter": {
+        "cue": "b",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "colB-head",
+      "type": "text",
+      "x": 1410,
+      "y": 170,
+      "w": 720,
+      "h": 90,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Cons",
+      "size": 56,
+      "weight": 800,
+      "tone": "bad",
+      "align": "center",
+      "slot": "colB",
+      "fit": true,
+      "enter": {
+        "cue": "b",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "colB-1",
+      "type": "text",
+      "x": 1410,
+      "y": 330,
+      "w": 700,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Takes practice",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "center",
+      "slot": "colB1",
+      "fit": true,
+      "enter": {
+        "cue": "b1",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "colB-2",
+      "type": "text",
+      "x": 1410,
+      "y": 470,
+      "w": 700,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Easy to overuse",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "center",
+      "slot": "colB2",
+      "fit": true,
+      "enter": {
+        "cue": "b2",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "colB-3",
+      "type": "text",
+      "x": 1410,
+      "y": 610,
+      "w": 700,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Needs upkeep",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "center",
+      "slot": "colB3",
+      "fit": true,
+      "enter": {
+        "cue": "b3",
+        "preset": "rise"
+      }
+    }
+  ]
+}

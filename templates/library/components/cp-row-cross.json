@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "cp-row-cross",
+  "kind": "component",
+  "name": "Row: cross",
+  "description": "A cross and a line of text: one thing to avoid.",
+  "tags": [
+    "list",
+    "row",
+    "mistake"
+  ],
+  "folder": "Lists",
+  "size": {
+    "w": 1500,
+    "h": 110
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "text",
+      "kind": "text",
+      "default": "A mistake to avoid"
+    }
+  ],
+  "elements": [
+    {
+      "id": "mark",
+      "type": "icon",
+      "x": 55,
+      "y": 55,
+      "w": 76,
+      "h": 76,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "icon": "cross",
+      "tone": "bad"
+    },
+    {
+      "id": "text",
+      "type": "text",
+      "x": 810,
+      "y": 55,
+      "w": 1360,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "A mistake to avoid",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "left",
+      "slot": "text",
+      "fit": true
+    }
+  ]
+}

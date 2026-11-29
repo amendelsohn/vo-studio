@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "id": "ly-key-idea",
+  "kind": "layout",
+  "name": "Key idea",
+  "description": "One idea in big type with a line under it on cue s: the video's thesis, or a rule to remember. Gold marks the words to hold on to: *three*.",
+  "tags": [
+    "text",
+    "thesis",
+    "quote"
+  ],
+  "folder": "Text",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "s"
+  ],
+  "params": [
+    {
+      "name": "idea",
+      "kind": "text",
+      "default": "One idea, with the words that matter in *gold*"
+    },
+    {
+      "name": "support",
+      "kind": "text",
+      "default": "And a line under it that says why"
+    }
+  ],
+  "elements": [
+    {
+      "id": "idea",
+      "type": "text",
+      "x": 960,
+      "y": 450,
+      "w": 1500,
+      "h": 260,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "One idea, with the words that matter in *gold*",
+      "size": 96,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "idea",
+      "fit": true
+    },
+    {
+      "id": "support",
+      "type": "text",
+      "x": 960,
+      "y": 680,
+      "w": 1400,
+      "h": 90,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "And a line under it that says why",
+      "size": 44,
+      "weight": 600,
+      "tone": "dim",
+      "align": "center",
+      "slot": "support",
+      "fit": true,
+      "enter": {
+        "cue": "s",
+        "preset": "fade"
+      }
+    }
+  ]
+}

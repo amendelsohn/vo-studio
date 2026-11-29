@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "cp-verdict-bad",
+  "kind": "component",
+  "name": "Verdict: bad",
+  "description": "A cross and a one-word verdict on the worse option: BAD, or a short phrase. Pops in with the instance.",
+  "tags": [
+    "callout",
+    "verdict"
+  ],
+  "folder": "Callouts",
+  "size": {
+    "w": 700,
+    "h": 150
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "text",
+      "kind": "text",
+      "default": "BAD"
+    }
+  ],
+  "elements": [
+    {
+      "id": "pill",
+      "type": "pill",
+      "x": 350,
+      "y": 75,
+      "w": 700,
+      "h": 150,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "BAD",
+      "tone": "bad",
+      "size": 56,
+      "icon": "cross",
+      "slot": "text",
+      "enter": {
+        "cue": null,
+        "preset": "pop"
+      }
+    }
+  ]
+}

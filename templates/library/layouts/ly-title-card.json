@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "id": "ly-title-card",
+  "kind": "layout",
+  "name": "Title card",
+  "description": "A video's opening frame: the series and the part on top, the video's title under it in gold.",
+  "tags": [
+    "title",
+    "opening"
+  ],
+  "folder": "Text",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "title",
+      "kind": "text",
+      "default": "My Series\nPart One"
+    },
+    {
+      "name": "subtitle",
+      "kind": "text",
+      "default": "The Title Of This Video"
+    }
+  ],
+  "elements": [
+    {
+      "id": "te5gzq7i",
+      "type": "text",
+      "x": 960,
+      "y": 240,
+      "w": 815,
+      "h": 211,
+      "rotation": 0,
+      "scale": 1.76,
+      "opacity": 1,
+      "text": "My Series\nPart One",
+      "size": 48,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "uppercase": false,
+      "plate": false,
+      "letterSpacing": 1,
+      "slot": "title",
+      "fit": true
+    },
+    {
+      "id": "te6lzdn9",
+      "type": "text",
+      "x": 960,
+      "y": 540,
+      "w": 700,
+      "h": 90,
+      "rotation": 0,
+      "scale": 2.47,
+      "opacity": 1,
+      "text": "The Title Of This Video",
+      "size": 56,
+      "weight": 800,
+      "tone": "accent",
+      "align": "center",
+      "slot": "subtitle",
+      "fit": true
+    }
+  ]
+}

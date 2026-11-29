@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "cp-row-check",
+  "kind": "component",
+  "name": "Row: check",
+  "description": "A check and a line of text: one point of a recap, or one thing done.",
+  "tags": [
+    "list",
+    "row",
+    "recap"
+  ],
+  "folder": "Lists",
+  "size": {
+    "w": 1500,
+    "h": 110
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "text",
+      "kind": "text",
+      "default": "A point to remember"
+    }
+  ],
+  "elements": [
+    {
+      "id": "mark",
+      "type": "icon",
+      "x": 55,
+      "y": 55,
+      "w": 76,
+      "h": 76,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "icon": "check",
+      "tone": "good"
+    },
+    {
+      "id": "text",
+      "type": "text",
+      "x": 810,
+      "y": 55,
+      "w": 1360,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "A point to remember",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "left",
+      "slot": "text",
+      "fit": true
+    }
+  ]
+}

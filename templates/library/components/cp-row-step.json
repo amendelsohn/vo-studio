@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "cp-row-step",
+  "kind": "component",
+  "name": "Row: numbered",
+  "description": "A numbered disc and a line of text: one step of a sequence, or one item of a ranked list.",
+  "tags": [
+    "list",
+    "row",
+    "step"
+  ],
+  "folder": "Lists",
+  "size": {
+    "w": 1500,
+    "h": 130
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "n",
+      "kind": "text",
+      "default": "1"
+    },
+    {
+      "name": "text",
+      "kind": "text",
+      "default": "What to do in this step"
+    }
+  ],
+  "elements": [
+    {
+      "id": "n",
+      "type": "instance",
+      "x": 65,
+      "y": 65,
+      "w": 110,
+      "h": 110,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-step",
+      "args": {
+        "n": {
+          "$param": "n"
+        }
+      }
+    },
+    {
+      "id": "text",
+      "type": "text",
+      "x": 820,
+      "y": 65,
+      "w": 1340,
+      "h": 130,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "What to do in this step",
+      "size": 44,
+      "weight": 700,
+      "tone": "text",
+      "align": "left",
+      "slot": "text",
+      "fit": true
+    }
+  ]
+}

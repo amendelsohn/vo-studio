@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "tp-steps",
+  "kind": "template",
+  "name": "Steps, one by one",
+  "description": "A heading and five numbered steps, each landing as it is said: first, second, third, fourth, fifth. Fill the rows in the Steps instance.",
+  "cues": [
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth"
+  ],
+  "camera": [],
+  "elements": [
+    {
+      "id": "heading",
+      "type": "text",
+      "x": 975,
+      "y": 115,
+      "w": 1500,
+      "h": 60,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "How to do it",
+      "size": 34,
+      "weight": 800,
+      "tone": "accent",
+      "align": "left",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true
+    },
+    {
+      "id": "steps",
+      "type": "instance",
+      "x": 960,
+      "y": 540,
+      "w": 1920,
+      "h": 1080,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "ly-steps",
+      "args": {},
+      "name": "Steps",
+      "cueMap": {
+        "s1": "first",
+        "s2": "second",
+        "s3": "third",
+        "s4": "fourth",
+        "s5": "fifth"
+      }
+    }
+  ]
+}

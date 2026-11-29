@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "cp-step",
+  "kind": "component",
+  "name": "Step number",
+  "description": "A numbered disc for a step or a ranked item. It pairs with a row or a picture.",
+  "tags": [
+    "label",
+    "number",
+    "step"
+  ],
+  "folder": "Labels",
+  "size": {
+    "w": 130,
+    "h": 130
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "n",
+      "kind": "text",
+      "default": "1"
+    }
+  ],
+  "elements": [
+    {
+      "id": "disc",
+      "type": "shape",
+      "x": 65,
+      "y": 65,
+      "w": 120,
+      "h": 120,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "accent",
+      "strokeWidth": 6,
+      "fill": "plate",
+      "fillAlpha": 0.9
+    },
+    {
+      "id": "n",
+      "type": "text",
+      "x": 65,
+      "y": 67,
+      "w": 110,
+      "h": 100,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "1",
+      "size": 64,
+      "weight": 800,
+      "tone": "accent",
+      "align": "center",
+      "slot": "n"
+    }
+  ]
+}

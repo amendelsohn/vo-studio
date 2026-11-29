@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "cp-big-number",
+  "kind": "component",
+  "name": "Big number",
+  "description": "One number that is the point, in a disc, with a label under it: a total, a score, a count. A value set lower at a cue ticks down in the component itself, or once detached: a placed one holds one value for the whole scene.",
+  "tags": [
+    "number",
+    "counter",
+    "total"
+  ],
+  "folder": "Numbers",
+  "size": {
+    "w": 460,
+    "h": 400
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "value",
+      "kind": "number",
+      "default": 12
+    },
+    {
+      "name": "label",
+      "kind": "text",
+      "default": "Total"
+    }
+  ],
+  "elements": [
+    {
+      "id": "disc",
+      "type": "counter",
+      "x": 230,
+      "y": 150,
+      "w": 128,
+      "h": 128,
+      "rotation": 0,
+      "scale": 2.1,
+      "opacity": 1,
+      "value": 12,
+      "label": "",
+      "tone": "accent",
+      "slot": "value"
+    },
+    {
+      "id": "label",
+      "type": "text",
+      "x": 230,
+      "y": 352,
+      "w": 440,
+      "h": 60,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Total",
+      "size": 40,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "label"
+    }
+  ]
+}

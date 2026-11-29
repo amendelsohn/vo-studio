@@ -1,0 +1,116 @@
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { installProject, manifestDefs, plugins, projectConfig } from '../../src/plugin/registry';
+import type { ProjectPaths, ServerExtension } from '../../src/plugin/server';
+import type { ProjectConfig } from '../../src/plugin/types';
+import { CONFIG_FILE, CONTENT, OUT, PROJECT, PUBLIC, SCRIPTS_DIR, configurePaths } from './paths';
+
+/**
+ * The project under Node: its config read and installed, its plugins' server
+ * halves loaded. The editor's server and every command go through
+ * `loadProject()` before they touch a document, since reading one runs the
+ * plugins' migrations and checking one asks their element definitions.
+ */
+
+export interface LoadedProject {
+  config: ProjectConfig;
+  /** Each plugin's server extension, by the plugin's name. */
+  server: Map<string, ServerExtension>;
+}
+
+type Importer = (file: string) => Promise<Record<string, unknown>>;
+
+/** How a module is imported. Under tsx a plain `import()` reads TypeScript; the editor's dev server hands in Vite's loader. */
+let importer: Importer = (file) => import(/* @vite-ignore */ pathToFileURL(file).href);
+
+/** Use `fn` to import the project's modules (the editor's server passes Vite's SSR loader, so edits reload). */
+export const setImporter = (fn: Importer) => {
+  importer = fn;
+};
+
+/** A module specifier a plugin gave (`my-plugin/server`, `./plugins/x/server.ts`), as a file: resolved from the project. */
+export const resolveFromProject = (spec: string): string => {
+  if (spec.startsWith('.') || spec.startsWith('/')) return resolve(PROJECT, spec);
+  const req = createRequire(join(PROJECT, 'package.json'));
+  try {
+    return req.resolve(spec);
+  } catch {
+    // An ESM-only package: its `exports` have no `require` condition. import.meta.resolve knows them.
+    return new URL(import.meta.resolve(spec, pathToFileURL(join(PROJECT, 'package.json')).href)).pathname;
+  }
+};
+
+export const projectPaths = (plugin: string): ProjectPaths => ({
+  root: PROJECT,
+  public: PUBLIC,
+  content: CONTENT,
+  scripts: SCRIPTS_DIR,
+  out: OUT,
+  cache: join(PROJECT, '.cache', plugin),
+  cwd: process.env.VO_STUDIO_CWD || PROJECT,
+});
+
+/**
+ * Read the manifests the plugins keep (an asset library's index) from disk. Run on load, and again whenever one may
+ * have changed: after a download, and after a commit that dropped entries.
+ */
+export const readManifests = () => {
+  for (const m of manifestDefs()) {
+    const file = join(PUBLIC, m.path);
+    try {
+      m.reset?.();
+      if (existsSync(file)) m.load(JSON.parse(readFileSync(file, 'utf8')));
+    } catch (e) {
+      console.error(`vo-studio: public/${m.path} could not be read (${(e as Error).message}); its assets are unknown until it can`);
+    }
+  }
+};
+
+let loaded: Promise<LoadedProject> | null = null;
+let now: LoadedProject | null = null;
+
+/** The project if it has finished loading, for code that can't wait (it runs inside a request, after `loadProject`). */
+export const loadedProject = (): LoadedProject | null => now;
+
+const load = async (): Promise<LoadedProject> => {
+  const mod = CONFIG_FILE ? await importer(CONFIG_FILE) : { default: {} };
+  const config = ((mod.default ?? mod) as ProjectConfig) ?? {};
+  installProject(config);
+  configurePaths(config as { scripts?: string; scriptPattern?: string });
+  readManifests();
+  const server = new Map<string, ServerExtension>();
+  for (const p of plugins()) {
+    if (!p.server) continue;
+    const m = await importer(resolveFromProject(p.server));
+    const ext = (m.default ?? m) as ServerExtension;
+    server.set(p.name, ext);
+    await ext.init?.(projectPaths(p.name));
+  }
+  return (now = { config, server });
+};
+
+/** The project, loaded once. A second call waits for the first. */
+export const loadProject = (): Promise<LoadedProject> => (loaded ??= load());
+
+/** Load it again: the config file changed while the editor was open. */
+export const reloadProject = (): Promise<LoadedProject> => (loaded = load());
+
+/** The folders a project keeps its documents in, made if missing: a bundle fails on a folder that isn't there. */
+export const ensureProjectDirs = () => {
+  for (const d of [join(CONTENT, 'videos'), join(CONTENT, 'library', 'components'), join(CONTENT, 'library', 'layouts'), join(CONTENT, 'library', 'templates'), PUBLIC, SCRIPTS_DIR]) mkdirSync(d, { recursive: true });
+};
+
+/** The asset library of a kind, from whichever plugin's server half has it. */
+export const assetLibrary = async (kind: string) => {
+  const { server } = await loadProject();
+  for (const [name, ext] of server) if (ext.assets?.[kind]) return { name, lib: ext.assets[kind] };
+  return undefined;
+};
+
+/** Every importer and exporter the plugins offer, with the plugin that has it. */
+export const importers = async () => [...(await loadProject()).server].flatMap(([name, ext]) => (ext.importers ?? []).map((imp) => ({ plugin: name, imp })));
+export const pluginExporters = async () => [...(await loadProject()).server].flatMap(([name, ext]) => (ext.exporters ?? []).map((exp) => ({ plugin: name, exp })));
+
+export { projectConfig };

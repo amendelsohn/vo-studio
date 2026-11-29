@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "id": "ly-steps",
+  "kind": "layout",
+  "name": "Numbered steps",
+  "description": "Five numbered rows, one per cue (s1 to s5): the steps of a process, or a ranked list.",
+  "tags": [
+    "list",
+    "step",
+    "sequence"
+  ],
+  "folder": "Lists",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5"
+  ],
+  "params": [
+    {
+      "name": "item1",
+      "kind": "text",
+      "default": "Step one"
+    },
+    {
+      "name": "item2",
+      "kind": "text",
+      "default": "Step two"
+    },
+    {
+      "name": "item3",
+      "kind": "text",
+      "default": "Step three"
+    },
+    {
+      "name": "item4",
+      "kind": "text",
+      "default": "Step four"
+    },
+    {
+      "name": "item5",
+      "kind": "text",
+      "default": "Step five"
+    }
+  ],
+  "elements": [
+    {
+      "id": "row1",
+      "type": "instance",
+      "x": 960,
+      "y": 240,
+      "w": 1500,
+      "h": 130,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-step",
+      "args": {
+        "text": {
+          "$param": "item1"
+        },
+        "n": "1"
+      },
+      "enter": {
+        "cue": "s1",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row2",
+      "type": "instance",
+      "x": 960,
+      "y": 390,
+      "w": 1500,
+      "h": 130,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-step",
+      "args": {
+        "text": {
+          "$param": "item2"
+        },
+        "n": "2"
+      },
+      "enter": {
+        "cue": "s2",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row3",
+      "type": "instance",
+      "x": 960,
+      "y": 540,
+      "w": 1500,
+      "h": 130,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-step",
+      "args": {
+        "text": {
+          "$param": "item3"
+        },
+        "n": "3"
+      },
+      "enter": {
+        "cue": "s3",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row4",
+      "type": "instance",
+      "x": 960,
+      "y": 690,
+      "w": 1500,
+      "h": 130,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-step",
+      "args": {
+        "text": {
+          "$param": "item4"
+        },
+        "n": "4"
+      },
+      "enter": {
+        "cue": "s4",
+        "preset": "rise"
+      }
+    },
+    {
+      "id": "row5",
+      "type": "instance",
+      "x": 960,
+      "y": 840,
+      "w": 1500,
+      "h": 130,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "ref": "cp-row-step",
+      "args": {
+        "text": {
+          "$param": "item5"
+        },
+        "n": "5"
+      },
+      "enter": {
+        "cue": "s5",
+        "preset": "rise"
+      }
+    }
+  ]
+}

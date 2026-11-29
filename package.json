@@ -1,0 +1,53 @@
+{
+  "name": "vo-studio",
+  "version": "0.1.0",
+  "description": "Script-first video editor: pin animation to the words of a narration, record it, and every cue lands where its word is spoken.",
+  "license": "MIT",
+  "repository": "github:amendelsohn/vo-studio",
+  "homepage": "https://github.com/amendelsohn/vo-studio#readme",
+  "bugs": "https://github.com/amendelsohn/vo-studio/issues",
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "bin": {
+    "vo-studio": "bin/vo-studio.mjs"
+  },
+  "exports": {
+    ".": "./src/plugin/index.ts",
+    "./plugin": "./src/plugin/index.ts",
+    "./doc": "./src/doc/types.ts",
+    "./editor": "./editor/src/sdk.ts",
+    "./server": "./editor/server/sdk.ts",
+    "./testing": "./editor/src/testing.ts",
+    "./package.json": "./package.json",
+    "./*": "./*"
+  },
+  "files": ["bin", "src", "editor", "scripts", "aligner", "assets", "templates", "docs", "remotion.config.ts", "render-settings.ts", "tsconfig.json", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.test.mts", "!scripts/test.mjs", "!editor/src/actions-fixtures.ts", "!editor/server/test-scratch.ts", "!aligner/test_align.py"],
+  "scripts": {
+    "editor": "node bin/vo-studio.mjs editor",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p editor/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
+    "test": "node scripts/test.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.536",
+    "@remotion/cli": "4.0.536",
+    "@remotion/media-utils": "4.0.536",
+    "@remotion/player": "4.0.536",
+    "@remotion/renderer": "4.0.536",
+    "@remotion/transitions": "4.0.536",
+    "@vitejs/plugin-react": "^6.1.2",
+    "immer": "^11.1.21",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "4.0.536",
+    "tsx": "^4.23.15",
+    "vite": "^8.3.3",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.5.0"
+  },
+  "packageManager": "pnpm@11.26.0"
+}

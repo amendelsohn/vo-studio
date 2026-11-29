@@ -1,0 +1,709 @@
+{
+  "version": 3,
+  "id": "welcome",
+  "title": "Welcome",
+  "script": "scripts/welcome.md",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "wpm": 150,
+  "scenes": {
+    "the-idea": {
+      "title": "S1 · The idea",
+      "background": {
+        "kind": "color"
+      },
+      "camera": [],
+      "cues": {
+        "write": {},
+        "mark": {},
+        "stage": {},
+        "record": {}
+      },
+      "elements": [
+        {
+          "id": "st01",
+          "x": 960,
+          "y": 190,
+          "w": 1400,
+          "h": 120,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Script first",
+          "size": 96,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": null,
+            "preset": "fade"
+          },
+          "name": "Title"
+        },
+        {
+          "id": "st02",
+          "x": 330,
+          "y": 470,
+          "w": 150,
+          "h": 150,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "counter",
+          "value": 1,
+          "label": "STEP",
+          "tone": "accent",
+          "enter": {
+            "cue": "write",
+            "preset": "pop"
+          },
+          "name": "Step 1"
+        },
+        {
+          "id": "st03",
+          "x": 330,
+          "y": 640,
+          "w": 380,
+          "h": 90,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Write",
+          "size": 64,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": "write",
+            "preset": "rise"
+          },
+          "name": "Write"
+        },
+        {
+          "id": "st04",
+          "x": 330,
+          "y": 720,
+          "w": 380,
+          "h": 60,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "the script",
+          "size": 36,
+          "weight": 600,
+          "tone": "dim",
+          "align": "center",
+          "enter": {
+            "cue": "write",
+            "preset": "rise",
+            "delay": 4
+          },
+          "name": "Write note"
+        },
+        {
+          "id": "st05",
+          "x": 750,
+          "y": 470,
+          "w": 150,
+          "h": 150,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "counter",
+          "value": 2,
+          "label": "STEP",
+          "tone": "accent",
+          "enter": {
+            "cue": "mark",
+            "preset": "pop"
+          },
+          "name": "Step 2"
+        },
+        {
+          "id": "st06",
+          "x": 750,
+          "y": 640,
+          "w": 380,
+          "h": 90,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Mark",
+          "size": 64,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": "mark",
+            "preset": "rise"
+          },
+          "name": "Mark"
+        },
+        {
+          "id": "st07",
+          "x": 750,
+          "y": 720,
+          "w": 380,
+          "h": 60,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "the words",
+          "size": 36,
+          "weight": 600,
+          "tone": "dim",
+          "align": "center",
+          "enter": {
+            "cue": "mark",
+            "preset": "rise",
+            "delay": 4
+          },
+          "name": "Mark note"
+        },
+        {
+          "id": "st08",
+          "x": 540,
+          "y": 470,
+          "w": 150,
+          "h": 40,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "shape",
+          "shape": "arrow",
+          "stroke": "dim",
+          "strokeWidth": 6,
+          "fill": "none",
+          "enter": {
+            "cue": "mark",
+            "preset": "fade"
+          },
+          "name": "Arrow 1"
+        },
+        {
+          "id": "st09",
+          "x": 1170,
+          "y": 470,
+          "w": 150,
+          "h": 150,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "counter",
+          "value": 3,
+          "label": "STEP",
+          "tone": "accent",
+          "enter": {
+            "cue": "stage",
+            "preset": "pop"
+          },
+          "name": "Step 3"
+        },
+        {
+          "id": "st10",
+          "x": 1170,
+          "y": 640,
+          "w": 380,
+          "h": 90,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Stage",
+          "size": 64,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": "stage",
+            "preset": "rise"
+          },
+          "name": "Stage"
+        },
+        {
+          "id": "st11",
+          "x": 1170,
+          "y": 720,
+          "w": 380,
+          "h": 60,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "each scene",
+          "size": 36,
+          "weight": 600,
+          "tone": "dim",
+          "align": "center",
+          "enter": {
+            "cue": "stage",
+            "preset": "rise",
+            "delay": 4
+          },
+          "name": "Stage note"
+        },
+        {
+          "id": "st12",
+          "x": 960,
+          "y": 470,
+          "w": 150,
+          "h": 40,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "shape",
+          "shape": "arrow",
+          "stroke": "dim",
+          "strokeWidth": 6,
+          "fill": "none",
+          "enter": {
+            "cue": "stage",
+            "preset": "fade"
+          },
+          "name": "Arrow 2"
+        },
+        {
+          "id": "st13",
+          "x": 1590,
+          "y": 470,
+          "w": 150,
+          "h": 150,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "counter",
+          "value": 4,
+          "label": "STEP",
+          "tone": "accent",
+          "enter": {
+            "cue": "record",
+            "preset": "pop"
+          },
+          "name": "Step 4"
+        },
+        {
+          "id": "st14",
+          "x": 1590,
+          "y": 640,
+          "w": 380,
+          "h": 90,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Record",
+          "size": 64,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": "record",
+            "preset": "rise"
+          },
+          "name": "Record"
+        },
+        {
+          "id": "st15",
+          "x": 1590,
+          "y": 720,
+          "w": 380,
+          "h": 60,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "your voice",
+          "size": 36,
+          "weight": 600,
+          "tone": "dim",
+          "align": "center",
+          "enter": {
+            "cue": "record",
+            "preset": "rise",
+            "delay": 4
+          },
+          "name": "Record note"
+        },
+        {
+          "id": "st16",
+          "x": 1380,
+          "y": 470,
+          "w": 150,
+          "h": 40,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "shape",
+          "shape": "arrow",
+          "stroke": "dim",
+          "strokeWidth": 6,
+          "fill": "none",
+          "enter": {
+            "cue": "record",
+            "preset": "fade"
+          },
+          "name": "Arrow 3"
+        }
+      ],
+      "timing": {
+        "source": "clock",
+        "frames": {
+          "write": 0,
+          "mark": 48,
+          "stage": 180,
+          "record": 264
+        },
+        "end": 474,
+        "words": 37,
+        "wordFrames": [
+          0,
+          12,
+          24,
+          36,
+          48,
+          60,
+          72,
+          84,
+          96,
+          108,
+          120,
+          132,
+          144,
+          156,
+          168,
+          180,
+          192,
+          204,
+          216,
+          228,
+          240,
+          252,
+          264,
+          276,
+          288,
+          300,
+          312,
+          324,
+          336,
+          348,
+          360,
+          372,
+          384,
+          396,
+          408,
+          420,
+          432
+        ],
+        "lead": 0
+      }
+    },
+    "timed-to-words": {
+      "title": "S2 · Timed to words",
+      "background": {
+        "kind": "color"
+      },
+      "camera": [],
+      "cues": {
+        "first": {},
+        "second": {},
+        "third": {},
+        "point": {}
+      },
+      "elements": [
+        {
+          "id": "st17",
+          "x": 960,
+          "y": 150,
+          "w": 1500,
+          "h": 100,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Changes on screen in one video",
+          "size": 60,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": null,
+            "preset": "fade"
+          },
+          "name": "Title"
+        },
+        {
+          "id": "st18",
+          "x": 960,
+          "y": 520,
+          "w": 1200,
+          "h": 440,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "barchart.bars",
+          "rows": [
+            {
+              "label": "Typical",
+              "value": 40,
+              "cue": "first"
+            },
+            {
+              "label": "Long",
+              "value": 65,
+              "cue": "second"
+            },
+            {
+              "label": "Dense",
+              "value": 90,
+              "cue": "third",
+              "tone": "accent"
+            }
+          ],
+          "name": "Chart"
+        },
+        {
+          "id": "st19",
+          "x": 960,
+          "y": 900,
+          "w": 1300,
+          "h": 90,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Change one sentence and {bad:every one} moves",
+          "size": 44,
+          "weight": 700,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": "point",
+            "preset": "rise"
+          },
+          "plate": true,
+          "name": "Caption"
+        }
+      ],
+      "timing": {
+        "source": "clock",
+        "frames": {
+          "first": 132,
+          "second": 216,
+          "third": 288,
+          "point": 324
+        },
+        "end": 534,
+        "words": 40,
+        "wordFrames": [
+          24,
+          36,
+          48,
+          60,
+          72,
+          84,
+          96,
+          108,
+          120,
+          132,
+          144,
+          156,
+          168,
+          180,
+          192,
+          204,
+          216,
+          228,
+          240,
+          252,
+          264,
+          276,
+          288,
+          300,
+          312,
+          324,
+          336,
+          348,
+          360,
+          372,
+          384,
+          396,
+          408,
+          420,
+          432,
+          444,
+          456,
+          468,
+          480,
+          492
+        ],
+        "lead": 24
+      }
+    },
+    "your-turn": {
+      "title": "S3 · Your turn",
+      "background": {
+        "kind": "color"
+      },
+      "camera": [],
+      "cues": {
+        "try": {},
+        "shortcut": {},
+        "voice": {}
+      },
+      "elements": [
+        {
+          "id": "st20",
+          "x": 960,
+          "y": 190,
+          "w": 1400,
+          "h": 120,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "text",
+          "text": "Your turn",
+          "size": 96,
+          "weight": 800,
+          "tone": "text",
+          "align": "center",
+          "enter": {
+            "cue": null,
+            "preset": "fade"
+          },
+          "name": "Title"
+        },
+        {
+          "id": "st21",
+          "x": 960,
+          "y": 560,
+          "w": 1200,
+          "h": 330,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "table",
+          "rows": [
+            {
+              "cells": [
+                "Stage",
+                "Move something"
+              ],
+              "cue": "try"
+            },
+            {
+              "cells": [
+                "Ctrl K",
+                "Put a cue on a word"
+              ],
+              "cue": "shortcut"
+            },
+            {
+              "cells": [
+                "Voiceover",
+                "Record a take"
+              ],
+              "cue": "voice",
+              "mark": true
+            }
+          ],
+          "size": 44,
+          "cols": [
+            {
+              "w": 1
+            },
+            {
+              "w": 2,
+              "align": "left"
+            }
+          ],
+          "name": "What to try"
+        },
+        {
+          "id": "st22",
+          "x": 1640,
+          "y": 656,
+          "w": 100,
+          "h": 100,
+          "rotation": 0,
+          "scale": 1,
+          "opacity": 1,
+          "type": "icon",
+          "icon": "check",
+          "tone": "good",
+          "ring": true,
+          "enter": {
+            "cue": "voice",
+            "preset": "pop",
+            "delay": 12
+          },
+          "name": "Done"
+        }
+      ],
+      "timing": {
+        "source": "clock",
+        "frames": {
+          "try": 24,
+          "shortcut": 120,
+          "voice": 240
+        },
+        "end": 414,
+        "words": 30,
+        "wordFrames": [
+          24,
+          36,
+          48,
+          60,
+          72,
+          84,
+          96,
+          108,
+          120,
+          132,
+          144,
+          156,
+          168,
+          180,
+          192,
+          204,
+          216,
+          228,
+          240,
+          252,
+          264,
+          276,
+          288,
+          300,
+          312,
+          324,
+          336,
+          348,
+          360,
+          372
+        ],
+        "lead": 24
+      }
+    }
+  },
+  "order": [
+    "the-idea",
+    "timed-to-words",
+    "your-turn"
+  ],
+  "video": {
+    "defaultTransition": {
+      "kind": "dip",
+      "dur": 24
+    },
+    "transitions": {},
+    "exclude": [],
+    "outro": null,
+    "inserts": [],
+    "endsFade": 12
+  }
+}

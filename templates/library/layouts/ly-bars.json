@@ -1,0 +1,353 @@
+{
+  "version": 1,
+  "id": "ly-bars",
+  "kind": "layout",
+  "name": "Bar chart",
+  "description": "Four bars on a baseline, each with its number over it and its name under it, on b1 to b4: sales by week, or scores by round. Each bar is as tall as its number makes it: the largest stands as tall as the tallest bar, the rest in proportion, and the number rides on top.",
+  "tags": [
+    "chart",
+    "bars",
+    "numbers"
+  ],
+  "folder": "Charts",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "b1",
+    "b2",
+    "b3",
+    "b4"
+  ],
+  "params": [
+    {
+      "name": "value1",
+      "kind": "text",
+      "default": "4"
+    },
+    {
+      "name": "label1",
+      "kind": "text",
+      "default": "Week 1"
+    },
+    {
+      "name": "value2",
+      "kind": "text",
+      "default": "7"
+    },
+    {
+      "name": "label2",
+      "kind": "text",
+      "default": "Week 2"
+    },
+    {
+      "name": "value3",
+      "kind": "text",
+      "default": "11"
+    },
+    {
+      "name": "label3",
+      "kind": "text",
+      "default": "Week 3"
+    },
+    {
+      "name": "value4",
+      "kind": "text",
+      "default": "6"
+    },
+    {
+      "name": "label4",
+      "kind": "text",
+      "default": "Week 4"
+    }
+  ],
+  "elements": [
+    {
+      "id": "axis",
+      "type": "shape",
+      "x": 960,
+      "y": 824,
+      "w": 1400,
+      "h": 10,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "line",
+      "stroke": "dim",
+      "strokeWidth": 6
+    },
+    {
+      "id": "bar1",
+      "type": "shape",
+      "x": 480,
+      "y": 718.2,
+      "w": 200,
+      "h": 203.6,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 0,
+      "fill": "tone",
+      "fillAlpha": 0.9,
+      "radius": 12,
+      "enter": {
+        "cue": "b1",
+        "preset": "rise"
+      },
+      "heightOf": "value1"
+    },
+    {
+      "id": "value1",
+      "type": "text",
+      "x": 480,
+      "y": 566.4,
+      "w": 260,
+      "h": 80,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "4",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "value1",
+      "fit": true,
+      "enter": {
+        "cue": "b1",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "label1",
+      "type": "text",
+      "x": 480,
+      "y": 880,
+      "w": 300,
+      "h": 54,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Week 1",
+      "size": 36,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "label1",
+      "enter": {
+        "cue": "b1",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "bar2",
+      "type": "shape",
+      "x": 800,
+      "y": 641.8,
+      "w": 200,
+      "h": 356.4,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 0,
+      "fill": "tone",
+      "fillAlpha": 0.9,
+      "radius": 12,
+      "enter": {
+        "cue": "b2",
+        "preset": "rise"
+      },
+      "heightOf": "value2"
+    },
+    {
+      "id": "value2",
+      "type": "text",
+      "x": 800,
+      "y": 413.6,
+      "w": 260,
+      "h": 80,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "7",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "value2",
+      "fit": true,
+      "enter": {
+        "cue": "b2",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "label2",
+      "type": "text",
+      "x": 800,
+      "y": 880,
+      "w": 300,
+      "h": 54,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Week 2",
+      "size": 36,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "label2",
+      "enter": {
+        "cue": "b2",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "bar3",
+      "type": "shape",
+      "x": 1120,
+      "y": 540,
+      "w": 200,
+      "h": 560,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 0,
+      "fill": "tone",
+      "fillAlpha": 0.9,
+      "radius": 12,
+      "enter": {
+        "cue": "b3",
+        "preset": "rise"
+      },
+      "heightOf": "value3"
+    },
+    {
+      "id": "value3",
+      "type": "text",
+      "x": 1120,
+      "y": 210,
+      "w": 260,
+      "h": 80,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "11",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "value3",
+      "fit": true,
+      "enter": {
+        "cue": "b3",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "label3",
+      "type": "text",
+      "x": 1120,
+      "y": 880,
+      "w": 300,
+      "h": 54,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Week 3",
+      "size": 36,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "label3",
+      "enter": {
+        "cue": "b3",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "bar4",
+      "type": "shape",
+      "x": 1440,
+      "y": 667.25,
+      "w": 200,
+      "h": 305.5,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "rect",
+      "stroke": "accent",
+      "strokeWidth": 0,
+      "fill": "tone",
+      "fillAlpha": 0.9,
+      "radius": 12,
+      "enter": {
+        "cue": "b4",
+        "preset": "rise"
+      },
+      "heightOf": "value4"
+    },
+    {
+      "id": "value4",
+      "type": "text",
+      "x": 1440,
+      "y": 464.5,
+      "w": 260,
+      "h": 80,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "6",
+      "size": 56,
+      "weight": 800,
+      "tone": "text",
+      "align": "center",
+      "slot": "value4",
+      "fit": true,
+      "enter": {
+        "cue": "b4",
+        "preset": "fade"
+      }
+    },
+    {
+      "id": "label4",
+      "type": "text",
+      "x": 1440,
+      "y": 880,
+      "w": 300,
+      "h": 54,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Week 4",
+      "size": 36,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "uppercase": true,
+      "letterSpacing": 3,
+      "fit": true,
+      "slot": "label4",
+      "enter": {
+        "cue": "b4",
+        "preset": "fade"
+      }
+    }
+  ]
+}

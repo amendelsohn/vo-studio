@@ -1,0 +1,27 @@
+[project]
+name = "vo-studio-aligner"
+version = "0.1.0"
+description = "Forced alignment of a recorded voiceover against its script text, for VO Studio's cue timings."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch==2.8.0",
+    "torchaudio==2.8.0",
+    "torchvision==0.23.0",
+    "qwen-asr==0.0.6",
+    "whisperx==3.8.6",
+]
+
+[tool.uv]
+package = false
+
+# torch from the CUDA 12.8 wheel index: it runs on the CPU too, and recent NVIDIA cards need a cu128 or newer build.
+# On macOS these wheels do not exist: remove the three sources below (torch then comes from PyPI) and run `uv lock`.
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

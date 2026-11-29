@@ -1,0 +1,539 @@
+{
+  "version": 1,
+  "id": "ly-rail",
+  "kind": "layout",
+  "name": "Step rail",
+  "description": "Up to six steps on a rail, lit gold one at a time on s1 to s6; a step turns green once it is past. A plate under the rail says what happens, on d. For the stages of a process, or any fixed order.",
+  "tags": [
+    "sequence",
+    "process",
+    "timeline"
+  ],
+  "folder": "Sequences",
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "cues": [
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5",
+    "s6",
+    "d"
+  ],
+  "params": [
+    {
+      "name": "step1",
+      "kind": "text",
+      "default": "Plan"
+    },
+    {
+      "name": "step2",
+      "kind": "text",
+      "default": "Draft"
+    },
+    {
+      "name": "step3",
+      "kind": "text",
+      "default": "Review"
+    },
+    {
+      "name": "step4",
+      "kind": "text",
+      "default": "Revise"
+    },
+    {
+      "name": "step5",
+      "kind": "text",
+      "default": "Publish"
+    },
+    {
+      "name": "step6",
+      "kind": "text",
+      "default": "Share"
+    },
+    {
+      "name": "detail",
+      "kind": "text",
+      "default": "What happens in this step"
+    }
+  ],
+  "elements": [
+    {
+      "id": "rail",
+      "type": "shape",
+      "x": 960,
+      "y": 470,
+      "w": 1400,
+      "h": 12,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "line",
+      "stroke": "dim",
+      "strokeWidth": 6
+    },
+    {
+      "id": "dot1",
+      "type": "shape",
+      "x": 260,
+      "y": 470,
+      "w": 70,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "dim",
+      "strokeWidth": 7,
+      "fill": "plate",
+      "fillAlpha": 1,
+      "steps": [
+        {
+          "id": "dot1-on",
+          "cue": "s1",
+          "set": {
+            "scale": 1.25
+          },
+          "props": {
+            "stroke": "accent",
+            "fill": "tone"
+          }
+        },
+        {
+          "id": "dot1-off",
+          "cue": "s2",
+          "set": {
+            "scale": 1
+          },
+          "props": {
+            "stroke": "good",
+            "fill": "plate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step1",
+      "type": "text",
+      "x": 260,
+      "y": 580,
+      "w": 260,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Plan",
+      "size": 40,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "slot": "step1",
+      "fit": true,
+      "steps": [
+        {
+          "id": "step1-on",
+          "cue": "s1",
+          "set": {},
+          "props": {
+            "tone": "accent"
+          }
+        },
+        {
+          "id": "step1-off",
+          "cue": "s2",
+          "set": {},
+          "props": {
+            "tone": "text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dot2",
+      "type": "shape",
+      "x": 540,
+      "y": 470,
+      "w": 70,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "dim",
+      "strokeWidth": 7,
+      "fill": "plate",
+      "fillAlpha": 1,
+      "steps": [
+        {
+          "id": "dot2-on",
+          "cue": "s2",
+          "set": {
+            "scale": 1.25
+          },
+          "props": {
+            "stroke": "accent",
+            "fill": "tone"
+          }
+        },
+        {
+          "id": "dot2-off",
+          "cue": "s3",
+          "set": {
+            "scale": 1
+          },
+          "props": {
+            "stroke": "good",
+            "fill": "plate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step2",
+      "type": "text",
+      "x": 540,
+      "y": 580,
+      "w": 260,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Draft",
+      "size": 40,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "slot": "step2",
+      "fit": true,
+      "steps": [
+        {
+          "id": "step2-on",
+          "cue": "s2",
+          "set": {},
+          "props": {
+            "tone": "accent"
+          }
+        },
+        {
+          "id": "step2-off",
+          "cue": "s3",
+          "set": {},
+          "props": {
+            "tone": "text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dot3",
+      "type": "shape",
+      "x": 820,
+      "y": 470,
+      "w": 70,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "dim",
+      "strokeWidth": 7,
+      "fill": "plate",
+      "fillAlpha": 1,
+      "steps": [
+        {
+          "id": "dot3-on",
+          "cue": "s3",
+          "set": {
+            "scale": 1.25
+          },
+          "props": {
+            "stroke": "accent",
+            "fill": "tone"
+          }
+        },
+        {
+          "id": "dot3-off",
+          "cue": "s4",
+          "set": {
+            "scale": 1
+          },
+          "props": {
+            "stroke": "good",
+            "fill": "plate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step3",
+      "type": "text",
+      "x": 820,
+      "y": 580,
+      "w": 260,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Review",
+      "size": 40,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "slot": "step3",
+      "fit": true,
+      "steps": [
+        {
+          "id": "step3-on",
+          "cue": "s3",
+          "set": {},
+          "props": {
+            "tone": "accent"
+          }
+        },
+        {
+          "id": "step3-off",
+          "cue": "s4",
+          "set": {},
+          "props": {
+            "tone": "text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dot4",
+      "type": "shape",
+      "x": 1100,
+      "y": 470,
+      "w": 70,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "dim",
+      "strokeWidth": 7,
+      "fill": "plate",
+      "fillAlpha": 1,
+      "steps": [
+        {
+          "id": "dot4-on",
+          "cue": "s4",
+          "set": {
+            "scale": 1.25
+          },
+          "props": {
+            "stroke": "accent",
+            "fill": "tone"
+          }
+        },
+        {
+          "id": "dot4-off",
+          "cue": "s5",
+          "set": {
+            "scale": 1
+          },
+          "props": {
+            "stroke": "good",
+            "fill": "plate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step4",
+      "type": "text",
+      "x": 1100,
+      "y": 580,
+      "w": 260,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Revise",
+      "size": 40,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "slot": "step4",
+      "fit": true,
+      "steps": [
+        {
+          "id": "step4-on",
+          "cue": "s4",
+          "set": {},
+          "props": {
+            "tone": "accent"
+          }
+        },
+        {
+          "id": "step4-off",
+          "cue": "s5",
+          "set": {},
+          "props": {
+            "tone": "text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dot5",
+      "type": "shape",
+      "x": 1380,
+      "y": 470,
+      "w": 70,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "dim",
+      "strokeWidth": 7,
+      "fill": "plate",
+      "fillAlpha": 1,
+      "steps": [
+        {
+          "id": "dot5-on",
+          "cue": "s5",
+          "set": {
+            "scale": 1.25
+          },
+          "props": {
+            "stroke": "accent",
+            "fill": "tone"
+          }
+        },
+        {
+          "id": "dot5-off",
+          "cue": "s6",
+          "set": {
+            "scale": 1
+          },
+          "props": {
+            "stroke": "good",
+            "fill": "plate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step5",
+      "type": "text",
+      "x": 1380,
+      "y": 580,
+      "w": 260,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Publish",
+      "size": 40,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "slot": "step5",
+      "fit": true,
+      "steps": [
+        {
+          "id": "step5-on",
+          "cue": "s5",
+          "set": {},
+          "props": {
+            "tone": "accent"
+          }
+        },
+        {
+          "id": "step5-off",
+          "cue": "s6",
+          "set": {},
+          "props": {
+            "tone": "text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dot6",
+      "type": "shape",
+      "x": 1660,
+      "y": 470,
+      "w": 70,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "shape": "ellipse",
+      "stroke": "dim",
+      "strokeWidth": 7,
+      "fill": "plate",
+      "fillAlpha": 1,
+      "steps": [
+        {
+          "id": "dot6-on",
+          "cue": "s6",
+          "set": {
+            "scale": 1.25
+          },
+          "props": {
+            "stroke": "accent",
+            "fill": "tone"
+          }
+        }
+      ]
+    },
+    {
+      "id": "step6",
+      "type": "text",
+      "x": 1660,
+      "y": 580,
+      "w": 260,
+      "h": 70,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "Share",
+      "size": 40,
+      "weight": 800,
+      "tone": "dim",
+      "align": "center",
+      "slot": "step6",
+      "fit": true,
+      "steps": [
+        {
+          "id": "step6-on",
+          "cue": "s6",
+          "set": {},
+          "props": {
+            "tone": "accent"
+          }
+        }
+      ]
+    },
+    {
+      "id": "detail",
+      "type": "text",
+      "x": 960,
+      "y": 820,
+      "w": 1500,
+      "h": 160,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "What happens in this step",
+      "size": 44,
+      "weight": 600,
+      "tone": "text",
+      "align": "center",
+      "slot": "detail",
+      "plate": true,
+      "fit": true,
+      "enter": {
+        "cue": "d",
+        "preset": "fade"
+      }
+    }
+  ]
+}

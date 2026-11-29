@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "cp-pause",
+  "kind": "component",
+  "name": "Pause and think",
+  "description": "A pause mark and a question, for the beat where the viewer stops the video and works it out. Pops in with the instance.",
+  "tags": [
+    "callout",
+    "question",
+    "quiz"
+  ],
+  "folder": "Callouts",
+  "size": {
+    "w": 1400,
+    "h": 150
+  },
+  "cues": [],
+  "params": [
+    {
+      "name": "question",
+      "kind": "text",
+      "default": "What would you do?"
+    }
+  ],
+  "elements": [
+    {
+      "id": "pill",
+      "type": "pill",
+      "x": 700,
+      "y": 75,
+      "w": 1400,
+      "h": 150,
+      "rotation": 0,
+      "scale": 1,
+      "opacity": 1,
+      "text": "What would you do?",
+      "tone": "accent",
+      "size": 52,
+      "icon": "pause",
+      "slot": "question",
+      "enter": {
+        "cue": null,
+        "preset": "pop"
+      }
+    }
+  ]
+}

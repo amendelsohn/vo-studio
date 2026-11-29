@@ -1,0 +1,116 @@
+/* The modes beside Stage (Script, Voiceover, Video, Home, the library): what only one of them has. Imported last
+   (main.tsx). Anything that restated or overrode a styles.css rule is folded into that rule there; what is
+   left here adds to it. */
+
+/* Every pane that scrolls in these modes: a thin scrollbar, and the fade at its foot where the rest runs under
+   (--fade-foot: a line of the pane's text, at least 28px). A pane with it has room under its last row (its own
+   padding-bottom), so scrolled to the end nothing stays faded. */
+:is(.mode-layouts, .mode-components) :is(.tree, .palette-body, .layerspart),
+.mode-voice .prompter {
+  scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
+  -webkit-mask-image: var(--fade-foot); mask-image: var(--fade-foot);
+}
+
+/* ---------- Script ---------- */
+
+/* An approved or (locked) protected paragraph: a small mark in the gutter left of it, not a badge over it. */
+.approval.gutter {
+  left: -22px; top: 9px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--fs-xs); line-height: 1; color: var(--faint); opacity: 0.7; cursor: default;
+}
+.approval.gutter.ok { color: var(--good); }
+.block:hover .approval.gutter, .block:focus-within .approval.gutter { opacity: 1; }
+
+/* The heading starts where the VO's words do (a paragraph's 10px padding and its 1px edge in). Its number, S3, is a
+   quiet tag there; unnumbered, the # that numbers it sits out in the gutter, showing when the heading is pointed at or
+   tabbed to, so the title holds the same edge. */
+.script .scene-h { position: relative; padding-left: 2px; }
+.script .scene-h .num-btn { height: 26px; min-width: 34px; margin-left: 9px; padding: 0 8px; border: none; border-radius: var(--r-2); background: var(--panel-2); color: var(--dim); font-weight: 700; }
+.script .scene-h .num-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.script .scene-h .num-btn.unnumbered { position: absolute; left: -28px; top: 0; bottom: 12px; margin: auto 0; min-width: 24px; width: 24px; padding: 0; background: transparent; color: var(--faint); opacity: 0; }
+.script .scene-h:hover .num-btn.unnumbered, .script .scene-h .num-btn.unnumbered:focus-visible { opacity: 1; }
+
+/* ---------- Voiceover ---------- */
+
+/* The prompter's last line scrolls clear of the take panel under it. */
+.mode-voice .prompter { padding-bottom: calc(1.6em + 28px); }
+
+/* The take's cues over the wave: .cue-mark (styles.css), as on Stage's cues lane. Cues on one word share a pill
+   ("@attack +1"). Each line runs down into the gap above the wave, which draws it on. */
+.wave-box { position: relative; }
+.wave-cues { position: relative; height: 38px; cursor: pointer; }
+.wave-cue { bottom: -2px; }
+.take > button.linkish { display: inline-flex; align-items: center; gap: 6px; }
+.take > button.linkish:hover { text-decoration: none; }
+.take .take-chev { flex: none; color: var(--faint); transition: transform 0.12s; }
+.take .take-chev.open { transform: rotate(90deg); color: var(--accent); }
+
+/* One row at 1280: the toolbar's controls don't wrap, and the auto-align box keeps to its label. */
+.mode-voice .center > .toolbar:first-child { flex-wrap: nowrap; }
+.mode-voice .toolbar > :not(.spacer) { flex: none; }
+.mode-voice .toolbar .auto-align { display: inline-flex; align-items: center; white-space: nowrap; }
+.mode-voice .toolbar .fx-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* Under 1366px the toolbar is short of room for the mic's chip: Effects is its sliders alone, its title naming it. */
+@media (max-width: 1365px) { .mode-voice .toolbar .fx-btn { width: 32px; padding: 0; justify-content: center; } .mode-voice .toolbar .fx-label { display: none; } }
+/* The mic on but not to be had: one chip, its reason in its title. */
+.mode-voice button.toggle.mic.failed { display: inline-flex; align-items: center; gap: 6px; height: 28px; color: var(--dim); background: var(--panel-2); }
+.mode-voice button.toggle.mic.failed svg { color: var(--accent); }
+
+/* ---------- Video ---------- */
+
+/* Render: the 1440p master is the one primary; the rest one line each, secondary, cut with … (the title says it whole). */
+.mode-video .panel.right .section > button { height: 30px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.mode-video .panel.right .section > button:not(.primary) { background: var(--panel-2); color: var(--text); border-color: transparent; }
+.mode-video .panel.right .section > button:not(.primary):hover:not(:disabled) { background: var(--hover); }
+.mode-video .panel.right .section > button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+.clip label.row { gap: 4px; font-size: var(--fs-xs); }
+/* "Insert [clip] before [scene] [+]": one phrase, its words dim between the pickers. */
+.insert-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--dim); font-weight: 600; }
+/* Each picker as wide as what it shows: the clip's name whole ("Turn cycle, fast (cold open)"), the scene's up to 200px,
+   where it is cut with … (its options name it whole). */
+.insert-group > select { field-sizing: content; max-width: 200px; color: var(--text); }
+.insert-group > select.clip-pick { flex: none; max-width: none; }
+.insert-group > button.icon-add { width: 28px; height: 28px; min-width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------- Home ---------- */
+
+/* A title is one line, cut with an ellipsis, so its outline/script links hold their column at 1280. */
+.lrow .ltitle .lname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lrow .ltitle > .links, .lrow .ltitle > .chip { flex: none; }
+.home .legend .seg:not(:first-child) { margin-left: 8px; }
+
+/* ---------- Layouts and Components ---------- */
+
+/* The left column: the tree as tall as its rows, the open doc's row (Duplicate, Delete) right under it, then the
+   Library disclosure. Folded, the column is only as tall as that (.libcol:not(.open)) and Layers comes right after it,
+   taking the rest of the panel down to its foot, so nothing leaves a band of blank between the two; a Layers height
+   dragged by hand stays, and the panel's foot is what is left. Open, the browser takes the room between the disclosure
+   and Layers, which keeps to its rows, up to a third of the column, at the foot. A tree taller than the room scrolls.
+   The tree, the doc row, the disclosure and the browser are one pane (.scrollpart) that Layers' bar sizes against.
+   One 1px --line between each part: the tree's and the doc row's own bottom edges, then Layers' top. */
+.libcol { display: flex; flex-direction: column; overflow: hidden; }
+.panel > .libcol:not(.open) { flex: 0 1 auto; min-height: 0; }
+.libcol > .treepart { flex: 0 1 auto; min-height: 96px; max-height: none; }
+.libcol > .treepart > .tree { padding-bottom: 28px; }
+.libcol > .section { flex: none; }
+.libcol > .lib-head { flex: none; }
+.libcol > .libpart { flex: 1.25 1 0; min-height: 160px; display: flex; flex-direction: column; }
+:is(.mode-layouts, .mode-components) .palette-body { padding-bottom: 28px; }
+:is(.mode-layouts, .mode-components) .panel > .layerspart:not([style*='height']) { max-height: 30%; }
+:is(.mode-layouts, .mode-components) .panel:has(> .libcol:not(.open)) > .layerspart:not([style*='height']) { flex: 1 1 0; max-height: none; min-height: 30%; }
+:is(.mode-layouts, .mode-components) .panel > .layerspart { padding-bottom: 16px; }
+
+/* The doc's own cues over the canvas: violet pills, as cues are everywhere. */
+.toolbar > .cue-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.cue-pills > button.cue-pill { height: 22px; min-height: 22px; padding: 0 9px; border: none; border-radius: var(--r-pill); background: var(--cue-bg); color: var(--cue); font-size: var(--fs-xs); font-weight: 700; }
+.cue-pills > button.cue-pill:hover { box-shadow: 0 0 0 1px var(--cue); background: var(--cue-bg); }
+/* Where it is used: a neutral pill, not a warning. */
+.menuwrap > button.uses { height: 24px; padding: 0 10px; border: none; border-radius: var(--r-pill); background: var(--panel-2); color: var(--dim); font-size: var(--fs-xs); font-weight: 600; }
+.menuwrap > button.uses:hover, .menuwrap > button.uses[aria-expanded='true'] { background: var(--hover); color: var(--text); }
+
+/* The inspector's About: grows with what is written, in whole lines, up to eight. */
+:is(.mode-layouts, .mode-components) .panel.right textarea { field-sizing: content; min-height: calc(3lh + 10px); max-height: calc(8lh + 10px); resize: none; }
+/* Its header is the doc's kind as Inspector.tsx writes it, lower case ("layout"): shown in sentence case here until
+   that string is fixed there. */
+:is(.mode-layouts, .mode-components) .panel.right > .section:first-child > h3:first-child { text-transform: capitalize; }
