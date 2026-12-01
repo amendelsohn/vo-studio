@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "vo-studio": "github:amendelsohn/vo-studio"
+    "vo-studio": "^0.1.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

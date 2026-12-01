@@ -1,7 +1,8 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { onInstall, projectConfig } from '../../src/plugin/registry';
 
@@ -39,6 +40,19 @@ export const PUBLIC = join(PROJECT, 'public');
 export const OUT = join(PROJECT, 'out');
 /** The aligner's folder: this package's, or one named by `VO_STUDIO_ALIGNER` (a copy kept outside `node_modules`, so its multi-GB environment survives a reinstall). */
 export const ALIGNER = process.env.VO_STUDIO_ALIGNER ? resolve(process.env.VO_STUDIO_ALIGNER) : join(PKG, 'aligner');
+/**
+ * The aligner's Python environment, several GB, made by `vo-studio aligner install`. The package's aligner keeps it in
+ * the user's cache folder, not in the package: a reinstall of the package leaves it in place, and every project shares
+ * it. A folder named by `VO_STUDIO_ALIGNER` keeps its own, in its `.venv`, as uv would.
+ */
+export const ALIGNER_ENV = process.env.VO_STUDIO_ALIGNER
+  ? join(ALIGNER, '.venv')
+  : join(process.env.XDG_CACHE_HOME && isAbsolute(process.env.XDG_CACHE_HOME) ? process.env.XDG_CACHE_HOME : join(homedir(), '.cache'), 'vo-studio', 'aligner');
+/** What a `uv` run needs in its environment to use that one. */
+export const ALIGNER_UV_ENV = { UV_PROJECT_ENVIRONMENT: ALIGNER_ENV };
+/** Installed means the environment is made (several GB, never done on a click). */
+export const alignerInstalled = () =>
+  existsSync(join(ALIGNER, 'align.py')) && (existsSync(join(ALIGNER_ENV, 'bin', 'python')) || existsSync(join(ALIGNER_ENV, 'Scripts', 'python.exe')));
 const pkgRequire = createRequire(join(PKG, 'package.json'));
 /** tsx's loader (to run a script of this package as TypeScript) and Remotion's command line, by file: a child process's folder isn't this one. */
 export const TSX = pathToFileURL(join(dirname(pkgRequire.resolve('tsx/package.json')), 'dist/loader.mjs')).href;

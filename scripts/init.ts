@@ -27,7 +27,9 @@ if (!had.has('package.json') && existsSync(pkgFile)) {
   const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { name: string; dependencies: Record<string, string> };
   pkg.name = basename(PROJECT).toLowerCase().replace(/[^a-z0-9-]+/g, '-') || 'my-channel';
   // Run from a checkout of this package (not from a project's node_modules): the project links to that checkout.
-  if (!PKG.includes('node_modules')) pkg.dependencies["vo-studio"] = `file:${relative(PROJECT, PKG) || '.'}`;
+  // Otherwise it depends on the release that made it, and its patches.
+  const { version } = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8')) as { version: string };
+  pkg.dependencies['vo-studio'] = PKG.includes('node_modules') ? `^${version}` : `file:${relative(PROJECT, PKG) || '.'}`;
   writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
 }
 const where = relative(process.env.VO_STUDIO_CWD ?? process.cwd(), PROJECT) || '.';

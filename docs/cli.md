@@ -16,7 +16,7 @@ npx vo-studio list --project ../other-channel
 
 A video is named by its id: the code at the start of its script's file name (`E12`), or the title as a slug (`how-bond-yields-work`). `vo-studio list` prints the ids.
 
-Exit status is 0 on success, 1 when something is wrong with the project (a check failed, a video does not exist), and 2 for a mistake on the command line.
+Exit status is 0 on success. It is 1 when something is wrong with the project: a check failed, or `render` or `export` was given a video that does not exist. It is 2 for a mistake on the command line, including a video that does not exist given to `list`, `check` or `sync`.
 
 ## init
 
@@ -27,17 +27,15 @@ vo-studio init [dir]
 Starts a project in `dir`, or in the current folder. It copies the starter: a config file, a sample script with its staging, an example plugin, a `.gitignore`, and the docs of the starter library into `content/library/`. Files that already exist are left as they are, so it is safe to run in a folder that has things in it. The project's `package.json` is named after the folder.
 
 ```sh
-npx vo-studio init my-channel
+npx vo-studio@latest init my-channel
 ```
 
-Then run `npm install` in the new folder. Until VO Studio is on npm, run init as `npx github:amendelsohn/vo-studio init my-channel`.
-
-The new `package.json` depends on VO Studio from its GitHub repository. Run from a checkout of VO Studio instead (`node bin/vo-studio.mjs init ../my-channel`), init writes the dependency as `file:` and the path to that checkout, which both npm and pnpm install.
+Then run `npm install` in the new folder. The new `package.json` depends on the release of VO Studio that made it, as `^0.1.0`, so the project takes that release's fixes and moves to a newer one only when you change it. Run from a checkout of VO Studio instead (`node bin/vo-studio.mjs init ../my-channel`), init writes the dependency as `file:` and the path to that checkout, which both npm and pnpm install.
 
 ## editor
 
 ```sh
-vo-studio editor [--port n] [--locked]
+vo-studio editor [--port n] [--locked] [--host [address]] [--allow-host name] [--cert file --key file]
 ```
 
 Starts the editor on this project and prints its address, http://localhost:5180 by default. It runs until you stop it with Ctrl+C.
@@ -46,14 +44,17 @@ Starts the editor on this project and prints its address, http://localhost:5180 
 |---|---|
 | `--port n` | Serve on another port. If the port is taken, the editor stops instead of picking another. |
 | `--locked` | The locked editor, on port 5181 unless `--port` says otherwise. It will not change approved lines and does not commit. See [Review](review.md). |
+| `--host [address]` | Listen on the network: on every address of this machine, localhost too, or only on the one named. See [Self-hosting](self-hosting.md). |
+| `--allow-host name` | Another host name for the editor to answer to, such as a DNS name or a proxy's. Give it more than once, or a comma-separated list. |
+| `--cert file`, `--key file` | Serve https, with this certificate and its private key (PEM files). A browser on another machine lets the editor use the microphone only over https. |
 
-Other flags are passed to the Vite dev server that hosts the editor, so `--open` opens a browser tab. `--host` is refused: the editor reads and writes your project's files and is for this machine only.
+Other flags are passed to the Vite dev server that hosts the editor, so `--open` opens a browser tab.
 
 ```sh
 npx vo-studio editor --port 5200
 ```
 
-The editor's server only answers the editor page on localhost. It is a local tool, not something to expose on a network.
+Without `--host`, the editor listens on localhost only. With it, anyone who can reach the machine can use the editor: there are no accounts. Use it on a network you trust; [Self-hosting](self-hosting.md) has the details.
 
 ## list
 
@@ -132,7 +133,7 @@ Renders a video to an MP4 in `out/`.
 npx vo-studio render welcome --master
 ```
 
-A whole-video render is made in chunks: each transition, and each stretch of a scene up to 30 seconds. The chunks are kept in `out/.chunks/`, so the next render redraws only what changed and joins the rest. A chunk that fails is tried again, up to three times, with fewer browser tabs. Changing a file in `public/` other than a take redraws every chunk. So does a change to the config file, or to the folder of a plugin that names an editor or server half.
+A whole-video render is made in chunks: each transition, and each stretch of a scene up to 30 seconds. The chunks are kept in `out/.chunks/`, so the next render redraws only what changed and joins the rest. A chunk that fails is tried up to three times in all, each time with fewer browser tabs. Changing a file in `public/` other than a take redraws every chunk. So does a change to the config file, or to the folder of a plugin that names an editor or server half.
 
 Use `--fresh` when you replaced a file in `public/` with another of the same size and timestamp: that is the one change the comparison cannot see.
 
@@ -226,6 +227,18 @@ vo-studio plugins
 ```
 
 Lists the project's plugins and what each one adds: element types, asset libraries, symbols, tones, backgrounds, clips, checks, importers, exporters, commands and library packs.
+
+## aligner
+
+```sh
+vo-studio aligner [install]
+```
+
+Prints where the aligner and its environment are, and whether it is installed. `install` makes the environment with [uv](https://docs.astral.sh/uv/): about 7.5 GB, kept in `~/.cache/vo-studio/aligner` and shared by every project. Run again, it brings the environment up to date with the aligner's lockfile. See [Aligner](aligner.md#install).
+
+```sh
+npx vo-studio aligner install
+```
 
 ## A plugin's own commands
 

@@ -992,7 +992,7 @@ A route is a function `(req, paths) => Promise<unknown>`. It is served at `/api/
 
 From the editor half, call it with `api.plugin<T>(plugin, route, body?, query?)`. Without a body it is a GET, with one a POST.
 
-The editor's API answers only the editor page: a request needs the `X-Vo-Studio-Editor` header and has to come from the page on localhost. `api` and `apiFetch` add the header.
+The editor's API answers only the editor page: a request needs the `X-Vo-Studio-Editor` header and has to come from the page, opened on localhost or by a name the editor answers to ([Self-hosting](self-hosting.md)). `api` and `apiFetch` add the header.
 
 ### Importers
 
@@ -1296,7 +1296,6 @@ Rules the core enforces when it loads a project:
 Things that will surprise you:
 
 - A changed server half is loaded again only when the config file is saved or the editor restarts. An editor half added to the config needs a restart.
-- `ServerExtension.check` is in the types and nothing calls it yet. Use a `CheckDef`, whose `ctx.hasFile` covers the common case.
 - VO Studio ships as TypeScript source with no declaration files. Your `tsc` typechecks the parts of the core you import, under your `tsconfig.json`.
 
 What a plugin cannot do yet:

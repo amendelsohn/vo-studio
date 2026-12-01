@@ -6,21 +6,21 @@ This page takes you from an empty folder to a rendered sample video in about ten
 
 - Node 22.15 or newer.
 - ffmpeg on your PATH. VO Studio uses it to process voiceover takes and to join a rendered video. You can look around the editor without it.
-- git. The package installs from its GitHub repository, which needs git. Committing from the editor and the [review workflow](review.md) use it too, and those are optional.
-- Python and [uv](https://docs.astral.sh/uv/), only if you install the [aligner](aligner.md). Skip it for now.
+- git, if you want to commit from the editor or use the [review workflow](review.md). Both are optional.
+- [uv](https://docs.astral.sh/uv/), only if you install the [aligner](aligner.md). Skip it for now.
 
 ## Create a project
 
 A project is a folder. `vo-studio init` makes one with a config file, a sample script and its staging, a starter library of layouts and components, and a small example plugin.
 
 ```sh
-npx github:amendelsohn/vo-studio init my-channel
+npx vo-studio@latest init my-channel
 cd my-channel
 npm install
 npx vo-studio editor
 ```
 
-VO Studio is not on npm yet, so these commands install it from its GitHub repository. Once it is published, `npx vo-studio init my-channel` does the same.
+`npm install` may warn about vulnerabilities reported in Remotion's dependencies, and about an install script it blocked for esbuild. Neither stops the editor or a render.
 
 The last command starts the editor and prints its address. Open http://localhost:5180 in a browser. Leave the terminal running; the editor stops when you stop the command.
 
@@ -81,7 +81,7 @@ Add something:
 
 Because you were parked on `@watch`, the new text comes on at that cue.
 
-The **Components** and **Layouts** tabs beside Elements hold the starter library: ready-made notes, lists, a bar chart and more. Click one to place it, then fill in its words under **Slots** in the element editor. See [Library](library.md).
+Inside **Library**, the **Components** and **Layouts** tabs beside **Elements** hold the starter library: ready-made notes, lists, a bar chart and more. Click one to place it, then fill in its words under **Slots** in the element editor. See [Library](library.md).
 
 ### Voiceover
 

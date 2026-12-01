@@ -7,15 +7,17 @@ The full guide, including what works without it and how the editor uses it, is i
 ## Setup
 
 ```sh
-uv sync --project aligner
+npx vo-studio aligner install
 ```
 
-From a project that has VO Studio installed, the path is `node_modules/vo-studio/aligner`. This creates `aligner/.venv` with Python 3.12, PyTorch 2.8 (CUDA 12.8 builds), qwen-asr and whisperx. The environment is about 7.5 GB. Models, about 2.2 GB, download on first use into your home folder's caches.
+From a checkout of VO Studio, run `node bin/vo-studio.mjs aligner install`. Either makes an environment in `~/.cache/vo-studio/aligner` with Python 3.12, PyTorch 2.8 (CUDA 12.8 builds; CPU builds on macOS), qwen-asr and whisperx. The environment is about 7.5 GB. Models, about 2.2 GB, download on first use into your home folder's caches.
+
+On a Mac it needs Apple silicon; see [docs/aligner.md](../docs/aligner.md#on-macos).
 
 ## Usage
 
 ```sh
-uv run --project aligner python aligner/align.py \
+UV_PROJECT_ENVIRONMENT=~/.cache/vo-studio/aligner uv run --frozen --project aligner python aligner/align.py \
   --audio take.wav --text vo.txt --out words.json \
   [--engine auto|qwen|whisperx] [--language English] [--device auto|cuda|cpu]
 ```

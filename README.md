@@ -1,42 +1,51 @@
 # VO Studio
 
-VO Studio is an editor for narrated explainer videos (VO is short for voiceover). You write the script first, mark the words where something should
-happen on screen, and stage each scene against those marks. When you record the voiceover, a forced-alignment model
-finds where you said each word and every mark moves to it. Change a sentence, record that scene again, and the
-animation follows without you touching a timeline.
+VO Studio is an editor for narrated explainer videos (VO is short for voiceover). You write the script first, mark
+the words where something should happen on screen, and stage each scene against those marks. When you record the
+voiceover, a forced-alignment model (an optional install) finds where you said each word and every mark moves to it.
+Change a sentence, record that scene again, and the animation follows without you touching a timeline.
 
-![The Stage step: a scene's voiceover along the bottom, its cues on the words, the frame above](docs/img/stage.png)
+![The Stage step: the frame, the scene's script and cues, and the timeline where each element comes on at its cue](docs/img/stage.png)
 
 It runs on your machine: a local web editor, plain files in a folder you can keep in git, and renders through
-[Remotion](https://www.remotion.dev).
+[Remotion](https://www.remotion.dev). It suits videos where the voice leads: tutorials, lessons, explainers, video
+essays. If a video has no narration, a timeline editor fits it better.
 
 ## How a video is made
 
-1. **Script.** A video is one Markdown file. Each `##` heading is a scene, and the text under it is what you say.
+1. **Script.** A video is one Markdown file. Each `##` heading is a scene, and the text under it is what you say. The
+   editor tags each heading with a `%%scene:id%%` marker that ties it to its staging.
 2. **Cues.** A cue is a marker in the voiceover, written `%%cue:name%%`. It lands on the word after it.
 3. **Stage.** In the editor you place text, pictures, clips, tables and shapes on the frame, and pin each entrance and
    move to a cue. Until there is a recording, a word clock (150 words a minute by default) stands in for your voice.
-4. **Voiceover.** Record or upload a take per scene. The aligner times every word, the scene takes the length of the
-   take, and each cue sits on its word as spoken.
+4. **Voiceover.** Record or upload a take per scene. The scene takes the length of the take, and the aligner times every
+   word, so each cue sits on its word as spoken.
 5. **Video.** Scenes are stitched with a transition at each seam and rendered to MP4. Subtitles, a transcript and
    chapter times come out of the same alignment.
 
+A scene from the sample video every new project starts with:
+
 ```markdown
-## Why the sky is blue %%scene:why-blue%%
+## S2 · Timed to words %%scene:timed-to-words%%
 
-> The sun on the left, a ray crossing to the right.
+> A bar chart. Each bar grows as its number is said.
 
-Sunlight looks white, %%cue:split%%but it is every colour at once. %%cue:scatter%%Air scatters the blue end of it
-about ten times more than the red.
+Here is why that matters. A typical explainer needs %%cue:first%%forty changes on screen, a long one
+%%cue:second%%sixty five, and a dense one %%cue:third%%ninety or more. %%cue:point%%Re-timing all of them by hand
+after one changed sentence is the part nobody enjoys.
 ```
+
+Its storyboard, one still per cue with the words said while it is on screen:
+
+![Four stills from the sample video: a bar for 40 appears on "forty", a bar for 65 on "sixty five", a bar for 90 on "ninety", and a caption on the last sentence](docs/img/storyboard.png)
 
 ## Quick start
 
-You need Node 22.15 or newer, git, and ffmpeg on your PATH. It is developed and tested on Linux. macOS should work.
-Windows is untested.
+You need Node 22.15 or newer. Takes and renders also need ffmpeg on your PATH. It is developed and tested on Linux.
+macOS should work. Windows is untested.
 
 ```bash
-npx github:amendelsohn/vo-studio init my-channel
+npx vo-studio@latest init my-channel
 ```
 
 ```bash
@@ -101,7 +110,7 @@ const badge = defineElement<BadgeEl>({
 export default definePlugin({ name: 'demo', elements: [badge] });
 ```
 
-List it in `vo-studio.config.ts` and the element shows up in the palette, takes cues, and renders.
+Add it to `plugins` in `vo-studio.config.ts` and the element shows up in the palette, takes cues, and renders.
 [docs/plugins.md](docs/plugins.md) is the guide. Two plugins to read:
 
 - [`templates/starter/plugins/barchart.tsx`](templates/starter/plugins/barchart.tsx): one element, about a hundred
@@ -110,24 +119,23 @@ List it in `vo-studio.config.ts` and the element shows up in the palette, takes 
   nearly every hook of an element definition with neutral elements: a poster, a rack of posters, a gauge, a form with
   one field of every kind.
 
-The plugin interface was extracted against a full plugin for a card game, which is not public.
-
 ## Status
 
 Version 0.1. VO Studio was built as one channel's private tool, then split into a generic core and a plugin. The
-editing model has had real use on real videos. The plugin interface has had one real customer. Expect the
-plugin interface to change before 1.0. Known rough edges:
+editing model has had real use on real videos. The plugin interface has had one real customer, a plugin for a
+card game that is not public. Expect the plugin interface to change before 1.0. Known rough edges:
 
 - You run it from a terminal. There is no packaged app.
 - The aligner is a Python install of several gigabytes, and a GPU helps on long takes. VO Studio works without it: cues
   are spread evenly over the length of each take, which is close enough to stage against and not close enough to
-  publish.
+  publish. On a Mac the aligner needs Apple silicon and is untested; see [docs/aligner.md](docs/aligner.md#on-macos).
 - Alignment is per scene, one take per scene. One long recording split across scenes is not done yet.
 
 [docs/roadmap.md](docs/roadmap.md) has the list of what is planned and what is deliberately left to plugins.
 [docs/research/focus-group.md](docs/research/focus-group.md) is where much of that list came from: a simulated focus
 group of eight AI personas, each playing a creator with a different kind of channel. It found the obvious objections
-early. It is no substitute for real users.
+early. It is no substitute for real users. If something stopped you, [open an
+issue](https://github.com/amendelsohn/vo-studio/issues).
 
 ## Documentation
 
@@ -144,27 +152,21 @@ early. It is no substitute for real users.
 | [Saving](docs/saving.md) | Autosave, merging, undo and committing |
 | [Design system](docs/design-system.md) | Theme tokens, tones and the text markup |
 | [Aligner](docs/aligner.md) | Installing and running forced alignment |
+| [Self-hosting](docs/self-hosting.md) | Running the editor on one machine and using it from others on your network |
 | [Writing a plugin](docs/plugins.md) | The plugin interface, with examples |
 | [Review mode](docs/review.md) | Approved lines and the locked editor |
 | [Scope](docs/scope.md) | What belongs in the core, what is a plugin, and why |
 | [Roadmap](docs/roadmap.md) | What is planned and what is left to plugins |
 
-## Development
+## Contributing
 
-```bash
-git clone https://github.com/amendelsohn/vo-studio && cd vo-studio && pnpm install
-```
-
-```bash
-node bin/vo-studio.mjs init ../sandbox && node bin/vo-studio.mjs editor --project ../sandbox
-```
-
-`pnpm typecheck` and `pnpm test` are the checks. The editor is in `editor/`, the renderer and document model in
-`src/doc/`, the plugin interface in `src/plugin/`, and the command-line scripts in `scripts/`.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup for working on VO Studio itself, the checks, and what kind of change
+belongs in the core.
 
 ## Licence
 
 VO Studio is MIT licensed. It renders with Remotion, which has
 [its own licence](https://www.remotion.dev/docs/license): free for individuals and small teams, paid for larger
-companies. Read it before you use VO Studio commercially. The bundled typefaces (Inter and Shantell Sans for videos, Figtree for
-the editor's own interface) are under the SIL Open Font License; each folder of fonts carries its licence text.
+companies. Read it before you use VO Studio commercially. The bundled typefaces (Inter and Shantell Sans for videos,
+Figtree for the editor's own interface) are under the SIL Open Font License; each folder of fonts carries its licence
+text.

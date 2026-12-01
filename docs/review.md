@@ -31,7 +31,7 @@ Everything else is a draft of some kind. The Script step shows the state of each
 
 | Badge | Meaning |
 |---|---|
-| ✓ in the margin | Approved. |
+| ✓ approved | Approved. |
 | ✎ AI draft | Last changed in an AI-assisted commit, or tagged NEW VO. |
 | ● uncommitted | Changed since the last commit. Nobody has signed for it yet. |
 | ⚠ changed since review | Above a reviewed marker, but changed by an AI-assisted commit made after the marker went in. |
