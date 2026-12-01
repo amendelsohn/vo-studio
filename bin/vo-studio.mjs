@@ -29,7 +29,8 @@ const HELP = `vo-studio: script-first video editor
   vo-studio init [dir]            start a project in dir (default: here)
   vo-studio editor [--port n]     open the editor on this project (http://localhost:5180)
   vo-studio editor --locked       the agents' editor (port 5181): it won't change approved lines, and doesn't commit
-  vo-studio list                  the project's videos, their scenes and lengths
+  vo-studio editor --host         open to other machines on your network: see docs/self-hosting.md
+  vo-studio list [video]          the project's videos, their scenes and lengths
   vo-studio check [video]         is each video's staging in step with its script? is anything missing?
   vo-studio sync [video]          re-time staging after a script changed outside the editor
   vo-studio render <video>        render the video (preview); --master for the publish render; --scene <id> for one scene
@@ -39,6 +40,7 @@ const HELP = `vo-studio: script-first video editor
   vo-studio specimens             render every library doc to out/specimens
   vo-studio library add <pack>    copy a pack of layouts into the project (core, or a plugin's name)
   vo-studio plugins               the project's plugins and what each adds
+  vo-studio aligner [install]     is the aligner installed? install installs it (about 7.5 GB)
   vo-studio <plugin> <command>    a plugin's own command
 
   --project <dir>               the project folder, when it isn't the current one
@@ -69,6 +71,31 @@ const flag = (args, name) => {
   args.splice(i, 2);
   return v;
 };
+/** Every value of a flag given more than once, each of which may be a comma-separated list. */
+const flags = (args, name) => {
+  const out = [];
+  for (let i; (i = args.indexOf(name)) >= 0; ) {
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith('-')) usage(`${name} needs a value`);
+    out.push(...v.split(',').map((x) => x.trim()).filter(Boolean));
+    args.splice(i, 2);
+  }
+  return out;
+};
+/** `--host` (every address), `--host <address>` or `--host=<address>`: 'true' for every address, or the address. */
+const hostFlag = (args) => {
+  const i = args.findIndex((x) => x === '--host' || x.startsWith('--host='));
+  if (i < 0) return undefined;
+  if (args[i].startsWith('--host=')) return args.splice(i, 1)[0].slice('--host='.length) || 'true';
+  const next = args[i + 1];
+  if (next !== undefined && !next.startsWith('-')) return args.splice(i, 2)[1];
+  args.splice(i, 1);
+  return 'true';
+};
+const usage = (problem) => {
+  console.error(`vo-studio: ${problem}`);
+  process.exit(2);
+};
 const has = (args, name) => {
   const i = args.indexOf(name);
   if (i < 0) return false;
@@ -92,11 +119,36 @@ switch (cmd) {
     const args = [...rest];
     const port = flag(args, '--port');
     const locked = has(args, '--locked');
-    if (args.some((x) => x === '--host' || x.startsWith('--host='))) {
-      console.error('vo-studio: the editor reads and writes your project and runs on this machine only: --host is not supported.');
-      process.exit(2);
+    // On the network: see docs/self-hosting.md. The names it answers to beyond localhost, and https.
+    const host = hostFlag(args);
+    const allow = flags(args, '--allow-host');
+    const cert = flag(args, '--cert');
+    const key = flag(args, '--key');
+    if (!cert !== !key) usage('--cert and --key go together: a certificate and its private key');
+    for (const f of [cert, key]) if (f && !existsSync(resolve(f))) usage(`no such file: ${f}`);
+    // `--host 127.0.0.1` is still this machine only: for a proxy on it (docs/self-hosting.md).
+    if (host && !['localhost', '127.0.0.1', '::1', '[::1]'].includes(host.toLowerCase())) {
+      const where = `port ${port ?? (locked ? 5181 : 5180)}`;
+      console.log(`The editor is open to your network. Anyone who can reach this machine on ${where} can read and change this project,
+record and delete takes, render and commit. Use it on a network you trust; see docs/self-hosting.md.${cert ? '' : `
+Over http, other machines can edit and upload takes but not record: a browser allows the microphone only over https
+or on localhost. --cert and --key serve https.`}
+`);
     }
-    code = await run(VITE, ['--config', join(PKG, 'editor/vite.config.ts'), ...args], { ...(port ? { VO_STUDIO_PORT: port } : {}), ...(locked ? { VO_STUDIO_LOCKED: '1' } : {}) });
+    // Stopped (Ctrl+C, or SIGTERM from a service manager such as systemd) is how the editor ends, not a failure.
+    let stopped = false;
+    for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (stopped = true));
+    // VITE_CONFIG_NATIVE_IGNORE_WARNING: Vite's note on the package's own config file is for this package's
+    // maintainers, not for the person starting the editor.
+    code = await run(VITE, ['--config', join(PKG, 'editor/vite.config.ts'), ...args], {
+      VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true',
+      ...(port ? { VO_STUDIO_PORT: port } : {}),
+      ...(locked ? { VO_STUDIO_LOCKED: '1' } : {}),
+      ...(host ? { VO_STUDIO_HOST: host } : {}),
+      ...(allow.length ? { VO_STUDIO_ALLOWED_HOSTS: allow.join(',') } : {}),
+      ...(cert ? { VO_STUDIO_CERT: resolve(cert), VO_STUDIO_KEY: resolve(key) } : {}),
+    });
+    if (stopped) code = 0;
     break;
   }
   case 'check':
@@ -120,6 +172,9 @@ switch (cmd) {
   case 'vo':
     needsProject();
     code = await run('scripts/vo.ts', rest);
+    break;
+  case 'aligner':
+    code = await run('scripts/aligner.ts', rest);
     break;
   case 'export':
   case 'library':

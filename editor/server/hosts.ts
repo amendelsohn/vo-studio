@@ -1,0 +1,71 @@
+/**
+ * The names the editor answers to. Always localhost. Listening on the network (`vo-studio editor --host`), also any IP
+ * address, this machine's name and its `.local` name. And whatever `--allow-host` named: a DNS name for the machine, or
+ * the name of a proxy in front of it.
+ *
+ * A request naming any other host is refused. That is what stops DNS rebinding: a web page whose own name was pointed
+ * at this machine reaches the editor as same-origin, but under that name.
+ */
+import { isIP } from 'node:net';
+import { hostname } from 'node:os';
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+export type Hosts = {
+  /** Listening on the network, not on localhost alone. */
+  network: boolean;
+  /** Names beyond localhost and IP addresses, for Vite's `server.allowedHosts` (Vite lets those two through itself). */
+  names: string[];
+  /** `name` is a host name as a Host header or a URL has it: lower case, an IPv6 address in brackets. */
+  allowed: (name: string) => boolean;
+};
+
+export const isLoopback = (name: string) => LOOPBACK.has(name);
+
+export const makeHosts = (opts: { network: boolean; extra: string[]; machine: string }): Hosts => {
+  const machine = opts.machine.toLowerCase();
+  const names = [...new Set([...(opts.network && machine ? [machine, `${machine}.local`] : []), ...opts.extra.map((h) => h.trim().toLowerCase()).filter(Boolean)])];
+  return {
+    network: opts.network,
+    names,
+    allowed: (name) => isLoopback(name) || names.includes(name) || (opts.network && isIP(name.replace(/^\[(.*)\]$/, '$1')) !== 0),
+  };
+};
+
+/** An address `--host` may name that is still this machine only: for a proxy on it to reach. */
+export const isLoopbackAddress = (address: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(address.toLowerCase());
+
+/** As `vo-studio editor` started this server: `--host` sets VO_STUDIO_HOST, `--allow-host` VO_STUDIO_ALLOWED_HOSTS. */
+export const HOSTS = makeHosts({
+  network: !!process.env.VO_STUDIO_HOST && !isLoopbackAddress(process.env.VO_STUDIO_HOST),
+  extra: (process.env.VO_STUDIO_ALLOWED_HOSTS ?? '').split(','),
+  machine: hostname(),
+});
+
+/** A Host header's name and port: `box.local:5180`, `[::1]:5180`, `10.0.0.2`. Null if it is not one. */
+export const parseHost = (header: string): { name: string; port?: number } | null => {
+  const m = /^(\[[0-9a-fA-F:.]+\]|[^\s:/[\]@]+)(?::(\d{1,5}))?$/.exec(header);
+  return m ? { name: m[1].toLowerCase(), ...(m[2] ? { port: Number(m[2]) } : {}) } : null;
+};
+
+/**
+ * Whether a request to the API comes from the editor page, as the API's guard asks it. The Host must be one the editor
+ * answers to, and so must an Origin, if the request names one. On a localhost name the port must be this server's too,
+ * so another program on this machine is not taken for the editor. Under another name it may differ: a proxy in front
+ * (https on 443, say) listens on its own port.
+ */
+export const fromEditor = (hosts: Hosts, req: { host?: string; origin?: string; port: number }): boolean => {
+  const host = parseHost(req.host ?? '');
+  if (!host || !hosts.allowed(host.name) || (isLoopback(host.name) && host.port !== undefined && host.port !== req.port)) return false;
+  if (req.origin === undefined) return true;
+  let o: URL;
+  try {
+    o = new URL(req.origin);
+  } catch {
+    return false;
+  }
+  if (o.protocol !== 'http:' && o.protocol !== 'https:') return false;
+  const name = o.hostname.toLowerCase();
+  const port = Number(o.port) || (o.protocol === 'https:' ? 443 : 80);
+  return hosts.allowed(name) && (!isLoopback(name) || port === req.port);
+};

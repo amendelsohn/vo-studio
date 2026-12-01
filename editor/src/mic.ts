@@ -135,6 +135,10 @@ export type Input = {
 
 /** Open a microphone (`device`, or the system's when empty) and start its meter. */
 export const openInput = async (device: string): Promise<Input> => {
+  // A browser gives a page a microphone only over https or on localhost: elsewhere it has no `mediaDevices` at all.
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw Object.assign(new Error('no microphone for this page'), { name: globalThis.isSecureContext === false ? 'InsecureContextError' : 'NotSupportedError' });
+  }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(device ? { deviceId: { ideal: device } } : {}) },
   });
@@ -210,6 +214,8 @@ export const micProblem = (e: unknown) => {
   const name = (e as { name?: string })?.name;
   if (name === 'NotAllowedError') return 'The browser blocked the microphone. Allow it for this page from the address bar.';
   if (name === 'NotFoundError') return 'No microphone found.';
+  if (name === 'InsecureContextError') return 'The browser allows the microphone only over https or on localhost. Upload takes recorded elsewhere, or serve the editor over https (docs/self-hosting.md).';
+  if (name === 'NotSupportedError') return 'This browser cannot record from a microphone.';
   if (name === 'NotReadableError') return 'The microphone is in use by another program, or the system blocked it.';
   return `Microphone: ${(e as Error)?.message ?? String(e)}`;
 };

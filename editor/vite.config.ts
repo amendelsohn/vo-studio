@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { aliases, configFile, singlePackages } from '../scripts/lib/bundler';
 import type { ProjectConfig } from '../src/plugin/types';
+import { HOSTS, parseHost } from './server/hosts';
 import { PKG, PROJECT, PUBLIC } from './server/paths';
 import { resolveFromProject } from './server/project';
 
@@ -23,6 +25,15 @@ import { resolveFromProject } from './server/project';
 const api = (): Plugin => ({
   name: 'vo-studio-editor-api',
   configureServer(server) {
+    // Every request names a host the editor answers to (server/hosts.ts). Vite checks too, but reads only HTTP/1's Host
+    // header: over https the server speaks HTTP/2, where the name comes as `:authority`, and Vite lets that through.
+    server.middlewares.use((req, res, next) => {
+      const name = parseHost(String(req.headers.host ?? req.headers[':authority'] ?? ''))?.name;
+      if (name && HOSTS.allowed(name)) return next();
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.end(`The editor does not answer to the name ${JSON.stringify(name ?? '')}. To open it by that name, start it with --allow-host (docs/self-hosting.md).`);
+    });
     server.middlewares.use(async (req, res, next) => {
       try {
         const project = await server.ssrLoadModule(resolve(__dirname, 'server/project.ts'));
@@ -124,6 +135,13 @@ export default defineConfig({
     // The editor is 5180; the locked one agents run (VO_STUDIO_LOCKED=1) is 5181, so the two never meet.
     port: Number(process.env.VO_STUDIO_PORT) || (LOCKED ? 5181 : 5180),
     strictPort: true,
+    // localhost unless `vo-studio editor --host` asked for the network: every address (`--host` alone) or one.
+    host: process.env.VO_STUDIO_HOST === 'true' ? true : process.env.VO_STUDIO_HOST || 'localhost',
+    // The names beyond localhost and IP addresses that a page may be opened by (server/hosts.ts).
+    allowedHosts: HOSTS.names,
+    // https with the certificate `--cert` and `--key` named: a browser lets a page on another machine use the
+    // microphone only over https.
+    https: process.env.VO_STUDIO_CERT && process.env.VO_STUDIO_KEY ? { cert: readFileSync(process.env.VO_STUDIO_CERT), key: readFileSync(process.env.VO_STUDIO_KEY) } : undefined,
     // No cross-origin access at all: the API is for this page only (server/api.ts `trusted`).
     cors: false,
     fs: { allow: [PKG, PROJECT] },

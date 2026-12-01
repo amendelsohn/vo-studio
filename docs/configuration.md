@@ -134,7 +134,7 @@ obsidianVault: { name: 'My Vault', root: 'notes' },
 | `VO_STUDIO_BROWSER` | renders, storyboard, specimens | Path to a `chrome-headless-shell` binary already on the machine. Unset, Remotion downloads its own the first time. Set it only on a machine that cannot download one. |
 | `VO_STUDIO_CONCURRENCY` | renders | How many browser tabs draw frames at once. Default: half the CPU cores, at most 6. Lower it if renders fail with Chrome running out of memory. |
 | `VO_STUDIO_COMMIT_TIMEOUT_MS` | the editor's Commit | How long, in milliseconds, a git command started by **Commit…** may run before it is stopped. Default 120000. Raise it if a slow commit hook needs longer. |
-| `VO_STUDIO_ALIGNER` | the editor's Align | The aligner's folder, when it is not the one inside the package. Point it at a copy kept outside `node_modules`, so the aligner's environment survives a reinstall of the package. See [Aligner](aligner.md#install). |
+| `VO_STUDIO_ALIGNER` | the editor's Align, `vo-studio aligner` | The aligner's folder, when it is not the one inside the package: a copy you changed. Its environment is then its own `.venv`. See [Aligner](aligner.md#your-own-copy). |
 
 The launcher also sets `VO_STUDIO_PKG` and `VO_STUDIO_CWD` for its own scripts. Do not set those yourself.
 

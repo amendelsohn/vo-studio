@@ -14,12 +14,12 @@ dependencies = [
 [tool.uv]
 package = false
 
-# torch from the CUDA 12.8 wheel index: it runs on the CPU too, and recent NVIDIA cards need a cu128 or newer build.
-# On macOS these wheels do not exist: remove the three sources below (torch then comes from PyPI) and run `uv lock`.
+# torch from the CUDA 12.8 wheel index on Linux and Windows: it runs on the CPU too, and recent NVIDIA cards need a cu128
+# or newer build. There are no CUDA builds for macOS, so there torch comes from PyPI and runs on the CPU.
 [tool.uv.sources]
-torch = { index = "pytorch-cu128" }
-torchaudio = { index = "pytorch-cu128" }
-torchvision = { index = "pytorch-cu128" }
+torch = { index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }
+torchaudio = { index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }
+torchvision = { index = "pytorch-cu128", marker = "sys_platform != 'darwin'" }
 
 [[tool.uv.index]]
 name = "pytorch-cu128"

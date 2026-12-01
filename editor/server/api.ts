@@ -32,7 +32,8 @@ import type { Rekey } from '../src/rekey';
 import { compScenes, madeFrom, overview, publishChecks, recordRender, renderInputs } from './overview';
 import { lessonInStep } from './storyboard';
 import { chainHash, lessonTakes, markTake, processTake, readSound, recordingLevel, recordingOf, remakeTakes, soundStats, writeSound } from './vo-chain';
-import { ALIGNER, CONTENT, GIT_ROOT, LESSONS_DIR, LIBRARY_DIR, OUT, PKG, PROJECT, PUBLIC, NODE_TS, REMOTION, REPO, SCRIPTS_DIR, isScriptName, projectRel, fromRepo, inside, jsonText, listJson, newScriptDir, readJson, repoRel, writeAtomic, writeJson } from './paths';
+import { HOSTS, fromEditor } from './hosts';
+import { ALIGNER, ALIGNER_UV_ENV, CONTENT, GIT_ROOT, LESSONS_DIR, LIBRARY_DIR, OUT, PKG, PROJECT, PUBLIC, NODE_TS, REMOTION, REPO, SCRIPTS_DIR, alignerInstalled, isScriptName, projectRel, fromRepo, inside, jsonText, listJson, newScriptDir, readJson, repoRel, writeAtomic, writeJson } from './paths';
 
 /**
  * The editor's local API. Vite loads this through `ssrLoadModule` on every
@@ -116,6 +117,8 @@ const runJob = (
     tmp?: string;
     /** Where that directory goes: the system's tmp unless given. */
     tmpIn?: string;
+    /** More environment for the run. */
+    env?: Record<string, string>;
   },
 ): Job => {
   g.__voStudioJobSeq = (g.__voStudioJobSeq ?? 0) + 1;
@@ -129,7 +132,7 @@ const runJob = (
   let finished = false;
   if (opts.tmp && opts.tmpIn) mkdirSync(opts.tmpIn, { recursive: true });
   const own = opts.tmp ? mkdtempSync(join(opts.tmpIn ?? tmpdir(), `${opts.tmp}-`)) : undefined;
-  const child = spawn(cmd, typeof args === 'function' ? args(job.id) : args, { cwd: opts.cwd, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, FORCE_COLOR: '0', ...(own ? { TMPDIR: own } : {}) } });
+  const child = spawn(cmd, typeof args === 'function' ? args(job.id) : args, { cwd: opts.cwd, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, FORCE_COLOR: '0', ...opts.env, ...(own ? { TMPDIR: own } : {}) } });
   // What it starts, noted as it runs: a browser it leaves running when it ends is killed then (watchTree).
   const tree = watchTree(child.pid);
   const onData = (d: Buffer) => {
@@ -1151,16 +1154,13 @@ const applySound = async (lesson: string) => {
   }
 };
 
-/** Set up means installed: `uv sync` in the aligner's folder has made its env (several GB, not done on a click). */
-const alignerReady = () => existsSync(join(ALIGNER, 'align.py')) && (existsSync(join(ALIGNER, '.venv', 'bin', 'python')) || existsSync(join(ALIGNER, '.venv', 'Scripts', 'python.exe')));
-
 /**
  * Align a take (the take in use when `take` is omitted). The take file is aligned, not <scene>.m4a, so
  * putting another take in use meanwhile can't mix them up; the result reaches the scene only if the
  * take is still in use when it finishes.
  */
 const startAlign = (lesson: string, scene: string, text: string, take?: string) => {
-  if (!alignerReady()) throw new HttpError(503, `The aligner is not installed: run \`uv sync --project "${ALIGNER}"\` once (a few GB). Timing stays on the take length until then.`);
+  if (!alignerInstalled()) throw new HttpError(503, 'The aligner is not installed: run `npx vo-studio aligner install` once (about 7.5 GB). Timing stays on the take length until then.');
   sceneOk(scene);
   // No take named (a scene timed before takes were kept): the take that matches the file in use, so its alignment is kept too.
   // The same when the take named is gone (takes/ was cleaned, or a fresh clone: takes are gitignored) but the scene's file
@@ -1173,6 +1173,9 @@ const startAlign = (lesson: string, scene: string, text: string, take?: string) 
   const out = take ? takePath(lesson, scene, take, 'words.json') : inUse(lesson, scene, 'words.json');
   return runJob('align', `Align ${lesson} / ${scene}`, 'uv', ['run', '--frozen', '--project', ALIGNER, 'python', join(ALIGNER, 'align.py'), '--audio', audio, '--text', txt, '--out', out, ...(projectConfig().language ? ['--language', projectConfig().language as string] : [])], {
     cwd: REPO,
+    // The environment `vo-studio aligner install` made. After an update that changed the aligner's lockfile, uv brings it
+    // up to date before this run.
+    env: ALIGNER_UV_ENV,
     // Words the aligner couldn't find in the take (left out of the file), and the like.
     warning: (l) => /^align: warning: (.+)$/.exec(l)?.[1] ?? null,
     onDone: () => {
@@ -2280,7 +2283,7 @@ const routes: [string, RegExp, Handler][] = [
   ],
   ['POST', /^\/api\/sound\/preview$/, async (_q, _s, _p, body) => previewSound(await json(body))],
   ['POST', /^\/api\/sound\/([^/]+)\/apply$/, (_q, _s, [lesson]) => applySound(lesson)],
-  ['GET', /^\/api\/info$/, () => ({ locked: LOCKED, alignerReady: alignerReady() })],
+  ['GET', /^\/api\/info$/, () => ({ locked: LOCKED, alignerReady: alignerInstalled() })],
   [
     'GET',
     /^\/api\/status\/([^/]+)$/,
@@ -2384,19 +2387,14 @@ const serveStatic = (req: IncomingMessage, res: ServerResponse, url: string): bo
 /**
  * The API writes into the project, so only the editor page may call it. A request
  * must carry `X-Vo-Studio-Editor` (a cross-site page can't add a custom header
- * without a CORS preflight, which this server never grants), come from a
- * localhost Host (no DNS rebinding), and, if it names an Origin, come from here.
+ * without a CORS preflight, which this server never grants), name a host the
+ * editor answers to (no DNS rebinding), and, if it names an Origin, come from
+ * one of those too (hosts.ts).
  */
-const trusted = (req: IncomingMessage): boolean => {
-  const port = req.socket.localPort;
-  const host = String(req.headers.host ?? '');
-  const m = /^(localhost|127\.0\.0\.1|\[::1\])(?::(\d+))?$/.exec(host);
-  if (!m || (m[2] && Number(m[2]) !== port)) return false;
-  // The page itself, not another local app: same host and the same port (Vite's CORS is off, see vite.config.ts).
-  const origin = req.headers.origin;
-  if (origin && !new RegExp(`^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}$`).test(origin)) return false;
-  return req.headers['x-vo-studio-editor'] === '1';
-};
+const trusted = (req: IncomingMessage): boolean =>
+  // Over https the server speaks HTTP/2, where the Host comes as `:authority`.
+  fromEditor(HOSTS, { host: req.headers.host ?? (req.headers[':authority'] as string | undefined), origin: req.headers.origin, port: req.socket.localPort ?? 0 }) &&
+  req.headers['x-vo-studio-editor'] === '1';
 
 export const handle = async (req: IncomingMessage, res: ServerResponse): Promise<boolean> => {
   const url = req.url ?? '/';
@@ -2405,7 +2403,7 @@ export const handle = async (req: IncomingMessage, res: ServerResponse): Promise
   if (url.startsWith('/api/') && !trusted(req)) {
     res.statusCode = 403;
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ error: 'The editor API only answers the editor page (X-Vo-Studio-Editor header, localhost).' }));
+    res.end(JSON.stringify({ error: 'The editor API only answers the editor page (X-Vo-Studio-Editor header, a host the editor answers to).' }));
     return true;
   }
   if (!url.startsWith('/api/')) return req.method === 'GET' || req.method === 'HEAD' ? serveStatic(req, res, url) : false;

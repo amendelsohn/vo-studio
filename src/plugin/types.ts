@@ -403,7 +403,7 @@ export interface ThemeTokens {
   plateRgb: string;
   /** CSS font-family for everything. The core loads Inter; another face has to be loaded by `fonts`. */
   font: string;
-  /** The handwritten face (`font: 'hand'` on a text). */
+  /** The handwritten face (`font: 'chalk'` on a text). */
   fontHand: string;
 }
 

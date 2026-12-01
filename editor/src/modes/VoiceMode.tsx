@@ -595,7 +595,7 @@ export const VoiceMode: React.FC = () => {
   const named = () => (here() ? '' : ` (${sec.heading})`);
 
   const align = async (take = scene.audio?.take) => {
-    if (!s.alignerReady) return s.flash('The aligner is not set up: see docs/aligner.md.');
+    if (!s.alignerReady) return s.flash('The aligner is not installed: run `npx vo-studio aligner install`, then reload this page. See docs/aligner.md.');
     const end = begin('Aligning…');
     try {
       const job = await api.align(lessonId, sceneId, text, take);
@@ -904,7 +904,7 @@ export const VoiceMode: React.FC = () => {
             disabled={!scene.audio || !!busy || recording || !s.alignerReady || alignHides}
             title={
               !s.alignerReady
-                ? 'The aligner is not set up (docs/aligner.md)'
+                ? 'The aligner is not installed: npx vo-studio aligner install (docs/aligner.md)'
                 : alignHides
                   ? "The take in use has words the script doesn't (a line moved out of the scene): aligning it again would only hide them. Record the scene again, or put the line back."
                   : 'Run the forced aligner on the take in use'

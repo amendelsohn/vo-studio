@@ -96,6 +96,8 @@ out/
 .cache/
 public/vo/*/takes/
 .DS_Store
+.env*
+*.log
 ```
 
 The take in use (`public/vo/<video>/<scene>.m4a`) and its word timings are committed; the other takes and the original recordings are not. That keeps the repository to one audio file per scene. It also means that on a fresh clone you cannot switch back to an older take or reprocess takes with new sound settings, because the recordings are not there.

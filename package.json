@@ -2,6 +2,7 @@
   "name": "vo-studio",
   "version": "0.1.0",
   "description": "Script-first video editor: pin animation to the words of a narration, record it, and every cue lands where its word is spoken.",
+  "keywords": ["video", "voiceover", "narration", "explainer", "remotion", "forced-alignment", "animation", "editor"],
   "license": "MIT",
   "repository": "github:amendelsohn/vo-studio",
   "homepage": "https://github.com/amendelsohn/vo-studio#readme",
@@ -21,11 +22,12 @@
     "./package.json": "./package.json",
     "./*": "./*"
   },
-  "files": ["bin", "src", "editor", "scripts", "aligner", "assets", "templates", "docs", "remotion.config.ts", "render-settings.ts", "tsconfig.json", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.test.mts", "!scripts/test.mjs", "!editor/src/actions-fixtures.ts", "!editor/server/test-scratch.ts", "!aligner/test_align.py"],
+  "files": ["bin", "src", "editor", "scripts", "aligner", "assets", "templates", "docs", "!docs/img", "remotion.config.ts", "render-settings.ts", "tsconfig.json", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.test.mts", "!scripts/test.mjs", "!editor/src/actions-fixtures.ts", "!editor/server/test-scratch.ts", "!aligner/test_align.py"],
   "scripts": {
     "editor": "node bin/vo-studio.mjs editor",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p editor/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
-    "test": "node scripts/test.mjs"
+    "test": "node scripts/test.mjs",
+    "prepublishOnly": "npm run typecheck && npm test"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.536",
