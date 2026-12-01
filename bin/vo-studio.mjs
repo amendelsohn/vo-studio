@@ -64,24 +64,25 @@ const needsProject = () => {
   process.exit(2);
 };
 
-const flag = (args, name) => {
-  const i = args.indexOf(name);
-  if (i < 0) return undefined;
-  const v = args[i + 1];
-  args.splice(i, 2);
-  return v;
-};
-/** Every value of a flag given more than once, each of which may be a comma-separated list. */
-const flags = (args, name) => {
+/** Every value of a flag, given as `--name value` or `--name=value`, as many times as it is given. */
+const values = (args, name) => {
   const out = [];
-  for (let i; (i = args.indexOf(name)) >= 0; ) {
-    const v = args[i + 1];
-    if (v === undefined || v.startsWith('-')) usage(`${name} needs a value`);
-    out.push(...v.split(',').map((x) => x.trim()).filter(Boolean));
-    args.splice(i, 2);
+  for (let i; (i = args.findIndex((x) => x === name || x.startsWith(`${name}=`))) >= 0; ) {
+    const joined = args[i] !== name;
+    const v = joined ? args[i].slice(name.length + 1) : args[i + 1];
+    if (!v || (!joined && v.startsWith('-'))) usage(`${name} needs a value`);
+    out.push(v);
+    args.splice(i, joined ? 1 : 2);
   }
   return out;
 };
+const flag = (args, name) => {
+  const v = values(args, name);
+  if (v.length > 1) usage(`${name} is given more than once`);
+  return v[0];
+};
+/** Every value of a flag given more than once, each of which may be a comma-separated list. */
+const flags = (args, name) => values(args, name).flatMap((v) => v.split(',').map((x) => x.trim()).filter(Boolean));
 /** `--host` (every address), `--host <address>` or `--host=<address>`: 'true' for every address, or the address. */
 const hostFlag = (args) => {
   const i = args.findIndex((x) => x === '--host' || x.startsWith('--host='));
@@ -121,6 +122,7 @@ switch (cmd) {
     const locked = has(args, '--locked');
     // On the network: see docs/self-hosting.md. The names it answers to beyond localhost, and https.
     const host = hostFlag(args);
+    if (hostFlag(args) !== undefined) usage('--host is given more than once');
     const allow = flags(args, '--allow-host');
     const cert = flag(args, '--cert');
     const key = flag(args, '--key');

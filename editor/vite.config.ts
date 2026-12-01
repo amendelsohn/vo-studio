@@ -137,8 +137,9 @@ export default defineConfig({
     strictPort: true,
     // localhost unless `vo-studio editor --host` asked for the network: every address (`--host` alone) or one.
     host: process.env.VO_STUDIO_HOST === 'true' ? true : process.env.VO_STUDIO_HOST || 'localhost',
-    // The names beyond localhost and IP addresses that a page may be opened by (server/hosts.ts).
-    allowedHosts: HOSTS.names,
+    // The names beyond localhost and IP addresses that a page may be opened by (server/hosts.ts). A copy: Vite adds
+    // to the array it is given, and the host check above must answer as the API's does.
+    allowedHosts: [...HOSTS.names],
     // https with the certificate `--cert` and `--key` named: a browser lets a page on another machine use the
     // microphone only over https.
     https: process.env.VO_STUDIO_CERT && process.env.VO_STUDIO_KEY ? { cert: readFileSync(process.env.VO_STUDIO_CERT), key: readFileSync(process.env.VO_STUDIO_KEY) } : undefined,

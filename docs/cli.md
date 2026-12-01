@@ -44,7 +44,7 @@ Starts the editor on this project and prints its address, http://localhost:5180 
 |---|---|
 | `--port n` | Serve on another port. If the port is taken, the editor stops instead of picking another. |
 | `--locked` | The locked editor, on port 5181 unless `--port` says otherwise. It will not change approved lines and does not commit. See [Review](review.md). |
-| `--host [address]` | Listen on the network too: on every address of this machine, or on the one named. See [Self-hosting](self-hosting.md). |
+| `--host [address]` | Listen on the network: on every address of this machine, localhost too, or only on the one named. See [Self-hosting](self-hosting.md). |
 | `--allow-host name` | Another host name for the editor to answer to, such as a DNS name or a proxy's. Give it more than once, or a comma-separated list. |
 | `--cert file`, `--key file` | Serve https, with this certificate and its private key (PEM files). A browser on another machine lets the editor use the microphone only over https. |
 

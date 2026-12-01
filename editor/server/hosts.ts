@@ -23,8 +23,10 @@ export type Hosts = {
 export const isLoopback = (name: string) => LOOPBACK.has(name);
 
 export const makeHosts = (opts: { network: boolean; extra: string[]; machine: string }): Hosts => {
+  // As os.hostname() has it: `box`, or `box.lan` on some Linux machines, `Box.local` on a Mac. mDNS uses the first part.
   const machine = opts.machine.toLowerCase();
-  const names = [...new Set([...(opts.network && machine ? [machine, `${machine}.local`] : []), ...opts.extra.map((h) => h.trim().toLowerCase()).filter(Boolean)])];
+  const short = machine.split('.')[0];
+  const names = [...new Set([...(opts.network && machine ? [machine, short, `${short}.local`] : []), ...opts.extra.map((h) => h.trim().toLowerCase()).filter(Boolean)])];
   return {
     network: opts.network,
     names,
@@ -36,9 +38,11 @@ export const makeHosts = (opts: { network: boolean; extra: string[]; machine: st
 export const isLoopbackAddress = (address: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(address.toLowerCase());
 
 /** As `vo-studio editor` started this server: `--host` sets VO_STUDIO_HOST, `--allow-host` VO_STUDIO_ALLOWED_HOSTS. */
+const listen = process.env.VO_STUDIO_HOST;
 export const HOSTS = makeHosts({
-  network: !!process.env.VO_STUDIO_HOST && !isLoopbackAddress(process.env.VO_STUDIO_HOST),
-  extra: (process.env.VO_STUDIO_ALLOWED_HOSTS ?? '').split(','),
+  network: !!listen && !isLoopbackAddress(listen),
+  // `--host box` listens on the address `box` resolves to, and answers to that name.
+  extra: [...(process.env.VO_STUDIO_ALLOWED_HOSTS ?? '').split(','), ...(listen && listen !== 'true' && !isLoopbackAddress(listen) && !isIP(listen) ? [listen] : [])],
   machine: hostname(),
 });
 
@@ -51,8 +55,9 @@ export const parseHost = (header: string): { name: string; port?: number } | nul
 /**
  * Whether a request to the API comes from the editor page, as the API's guard asks it. The Host must be one the editor
  * answers to, and so must an Origin, if the request names one. On a localhost name the port must be this server's too,
- * so another program on this machine is not taken for the editor. Under another name it may differ: a proxy in front
- * (https on 443, say) listens on its own port.
+ * so a page another program serves on localhost is not taken for the editor. Under another name the port is not
+ * checked, as a proxy in front (https on 443, say) listens on its own: there, a page on another port is stopped by the
+ * header the API requires, which another origin cannot send without a preflight the API refuses.
  */
 export const fromEditor = (hosts: Hosts, req: { host?: string; origin?: string; port: number }): boolean => {
   const host = parseHost(req.host ?? '');

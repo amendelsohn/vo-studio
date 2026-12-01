@@ -30,6 +30,14 @@ test("on the network, IP addresses and the machine's own names are answered too,
   assert.deepEqual(lan.names, ['box', 'box.local']);
 });
 
+test("the machine's first name is answered too, whatever form os.hostname() gives", () => {
+  const mac = makeHosts({ network: true, extra: [], machine: 'Box.local' });
+  const fqdn = makeHosts({ network: true, extra: [], machine: 'box.lan' });
+  for (const n of ['box', 'box.local']) assert.ok(mac.allowed(n), n);
+  for (const n of ['box', 'box.lan', 'box.local']) assert.ok(fqdn.allowed(n), n);
+  assert.ok(!fqdn.allowed('box.evil'));
+});
+
 test('names added with --allow-host are answered without listening on the network', () => {
   assert.ok(proxied.allowed('box.tail1234.ts.net'));
   assert.ok(!proxied.allowed('100.64.0.1'));
