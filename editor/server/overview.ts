@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { compName, edPrefix, lessonOfComp, sceneComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLesson } from '../../src/doc/migrate';
 import { flowOf } from '../../src/doc/flow';
@@ -10,7 +10,7 @@ import { lessonOrder, parseScript, sNumber, sceneVO, scenesOf, type SceneSection
 import { projectConfig } from '../../src/plugin/registry';
 import { staleTake, startsAt, waitsOn } from '../shared/sync';
 import { listLessons, sha, sidecarPath, type LessonMeta } from './lessons';
-import { OUT, PUBLIC, SCRIPTS_DIR, fromRepo, readJson, repoRel, writeAtomic } from './paths';
+import { LESSONS_DIR, OUT, PUBLIC, SCRIPTS_DIR, fromRepo, listJson, readJson, repoRel, writeAtomic } from './paths';
 
 /**
  * The homepage: every video in the project, and for each video
@@ -295,7 +295,7 @@ const lessonStatus = (meta: LessonMeta, lib: Library): Pick<LessonStatus, 'scene
  * a folder is a series, and the scripts at the top are on their own. `vault`: the Obsidian vault the project names, for
  * the links that open a script there.
  */
-export const overview = (lib: Library): { vault: string | null; units: UnitStatus[] } => {
+export const overview = (lib: Library): { vault: string | null; units: UnitStatus[]; left: LeftBehind[] } => {
   const metas = listLessons();
   const scripts = repoRel(SCRIPTS_DIR);
   const dirOf = (m: LessonMeta) => {
@@ -312,5 +312,27 @@ export const overview = (lib: Library): { vault: string | null; units: UnitStatu
       lessons: ms.sort((a, b) => lessonOrder(a.id, b.id)).map((m) => ({ id: m.id, title: m.title, script: m.script, dir, ...lessonStatus(m, lib) })),
     }));
   const v = projectConfig().obsidianVault;
-  return { vault: v ? (typeof v === 'string' ? v : v.name) : null, units };
+  return { vault: v ? (typeof v === 'string' ? v : v.name) : null, units, left: leftBehind(metas) };
+};
+
+/** Staging no script claims, with the script it was made for and whether takes were left with it. */
+export type LeftBehind = { id: string; script?: string; takes: boolean };
+
+/**
+ * Sidecars whose script was renamed to another id, or deleted: Home lists only scripts, so their staging and takes
+ * would look gone. `vo-studio check` warns of the same.
+ */
+const leftBehind = (metas: LessonMeta[]): LeftBehind[] => {
+  const ids = new Set(metas.map((m) => m.id));
+  return listJson(LESSONS_DIR).flatMap((f) => {
+    const id = basename(f, '.json');
+    if (ids.has(id)) return [];
+    let script: string | undefined;
+    try {
+      script = readJson<{ script?: string }>(f).script;
+    } catch {
+      // Unreadable: still left behind, the script it was for unknown.
+    }
+    return [{ id, ...(script ? { script } : {}), takes: existsSync(join(PUBLIC, 'vo', id)) }];
+  });
 };

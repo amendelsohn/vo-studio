@@ -102,6 +102,19 @@ describe('the videos, by the folder each script is in', () => {
   });
 });
 
+describe('staging left behind', () => {
+  test("a sidecar no script claims is named, with the script it was made for and whether its takes are there; a claimed one isn't", () => {
+    assert.deepEqual(overview(LIB).left, []);
+    // The script renamed to a name that gives another id: T1's staging and takes stay under T1.
+    rmSync(join(ROOT, REL));
+    write('scripts/How Yields Work.md', SCRIPT);
+    mkdirSync(join(ROOT, 'public/vo/T1'), { recursive: true });
+    assert.deepEqual(overview(LIB).left, [{ id: 'T1', script: REL, takes: true }]);
+    rmSync(join(ROOT, 'public/vo'), { recursive: true, force: true });
+    assert.deepEqual(overview(LIB).left, [{ id: 'T1', script: REL, takes: false }]);
+  });
+});
+
 describe("the homepage's Rendered column", () => {
   test('a scene the master shows as it is stays rendered when another scene changes; the master is out of date', () => {
     render(MASTER);

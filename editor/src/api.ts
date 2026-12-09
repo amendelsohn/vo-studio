@@ -1,7 +1,7 @@
 import type { LessonDoc, Library, LibraryDoc, SceneTemplateDoc } from '../../src/doc/types';
 import type { AssetItem } from '../../src/plugin/types';
 import type { ScriptDoc } from '../shared/script-md';
-import type { UnitStatus } from '../server/overview';
+import type { LeftBehind, UnitStatus } from '../server/overview';
 import type { TakeInfo } from '../server/api';
 import type { RekeyLesson } from '../server/rekey';
 import type { Rekey } from './rekey';
@@ -216,7 +216,7 @@ export const api = {
     call<{ ok: true; hash: string | null }>('PUT', `/api/library/${kind}/${doc.id}${base !== undefined ? `?base=${base ?? 'none'}` : ''}`, doc, undefined, true),
   deleteLibraryDoc: (kind: 'component' | 'layout' | 'template', id: string, base?: string | null) =>
     call<{ ok: true; hash: string | null }>('DELETE', `/api/library/${kind}/${id}?force=1${base !== undefined ? `&base=${base ?? 'none'}` : ''}`, undefined, undefined, true),
-  overview: () => call<{ vault: string | null; units: UnitStatus[] }>('GET', '/api/overview'),
+  overview: () => call<{ vault: string | null; units: UnitStatus[]; left: LeftBehind[] }>('GET', '/api/overview'),
   libraryUsage: (ref: string) => call<{ uses: LibraryUse[] }>('GET', `/api/library/usage/${encodeURIComponent(ref)}`),
   /**
    * A library doc's slot or internal cue renamed or removed in every saved video but `skip` (the one open here, which
