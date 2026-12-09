@@ -64,9 +64,9 @@ try {
       const doc = comp.props.doc;
       const frame = comp.durationInFrames - 1;
       try {
-        await renderStill({ composition: comp, serveUrl, output: join(outDir, `${doc.id}.png`), frame, puppeteerInstance: browser, overwrite: true });
+        await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: join(outDir, `${doc.id}.png`), frame, puppeteerInstance: browser, overwrite: true });
         const thumb = join(outDir, `.${doc.id}.jpeg`);
-        await renderStill({ composition: comp, serveUrl, output: thumb, frame, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
+        await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: thumb, frame, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
         drawn[i] = thumb;
         console.log(`  ${doc.id}`);
       } catch (e) {

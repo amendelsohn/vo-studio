@@ -16,13 +16,13 @@ const bare = (s) => !s.startsWith('.') && !s.startsWith('/') && !/^[a-z][a-z0-9+
 /**
  * `specifier` resolved from this package, for a require() (a project whose files are CommonJS): it resolves from the file
  * that made it, whatever parentURL says. That comes back through this hook, from here. If it isn't found here either,
- * the error is the one the project's file got.
+ * the error is the one the project's file got, or else this package's.
  */
 const fromHere = (specifier, e) => {
   try {
     return { url: pathToFileURL(createRequire(here).resolve(specifier)).href, shortCircuit: true };
-  } catch {
-    throw e;
+  } catch (mine) {
+    throw e ?? mine;
   }
 };
 
@@ -36,7 +36,7 @@ registerHooks({
         return fromHere(specifier, e);
       }
       // A require() finds the project's own install, if it has one.
-      return r.url.startsWith(pathToFileURL(PKG + '/').href) ? r : fromHere(specifier, null);
+      return r.url.startsWith(pathToFileURL(PKG + '/').href) ? r : fromHere(specifier);
     }
     try {
       return nextResolve(specifier, context);

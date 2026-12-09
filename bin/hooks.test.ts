@@ -54,3 +54,16 @@ test('a package neither the project nor the running package has fails as the pro
   assert.match(r.stderr, /Cannot find module 'no-such-package'/);
   assert.match(r.stderr, /probe\.ts/);
 });
+
+test("a file only the project's own vo-studio has fails naming it, from a CommonJS project", () => {
+  const project = join(DIR, 'only-installed');
+  const installed = join(project, 'node_modules/vo-studio');
+  mkdirSync(installed, { recursive: true });
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'project', type: 'commonjs' }));
+  writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'vo-studio', exports: { './*': './*' } }));
+  writeFileSync(join(installed, 'extra.js'), 'exports.extra = true;\n');
+  writeFileSync(join(project, 'probe.ts'), "import 'vo-studio/extra.js';\n");
+  const r = spawnSync(process.execPath, ['--import', TSX, '--import', HOOKS, join(project, 'probe.ts')], { cwd: project, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /extra\.js/);
+});

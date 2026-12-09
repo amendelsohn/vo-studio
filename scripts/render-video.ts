@@ -215,6 +215,7 @@ const renderScene = async (comp: string, out: string) => {
     let encoded = 0;
     mkdirSync(dirname(out), { recursive: true });
     await renderMedia({
+      ...browserOptions(),
       composition,
       serveUrl,
       codec: 'h264',
@@ -370,6 +371,7 @@ const main = async () => {
           for (let attempt = 1; ; attempt++) {
             try {
               await renderMedia({
+                ...browserOptions(),
                 composition,
                 serveUrl,
                 codec: ENCODE.codec,

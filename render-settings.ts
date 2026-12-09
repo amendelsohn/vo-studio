@@ -29,6 +29,11 @@ const BROWSER: string | undefined = process.env.VO_STUDIO_BROWSER || undefined;
  * apart from the default's. Whether it works, and how much faster, depends on the machine's GPU and its driver.
  */
 export const GL: string | undefined = process.env.VO_STUDIO_GL || undefined;
+const GLS = ['swangle', 'angle', 'egl', 'swiftshader', 'vulkan', 'angle-egl'];
+if (GL && !GLS.includes(GL)) throw Object.assign(new Error(`VO_STUDIO_GL=${GL} is not one of ${GLS.join(', ')}`), { vo: true });
 
-/** How every render, storyboard and specimen sheet opens its browser. */
+/**
+ * How every render, storyboard and specimen sheet opens its browser. Passed to each render call too: Remotion opens
+ * a browser of its own, with the call's options, to replace one that crashed.
+ */
 export const browserOptions = () => ({ browserExecutable: BROWSER ?? null, chromiumOptions: GL ? { gl: GL as ChromiumOptions['gl'] } : {} });

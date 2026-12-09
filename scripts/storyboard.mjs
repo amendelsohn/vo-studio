@@ -174,6 +174,7 @@ try {
   const draw = async () => {
     for (let p; (p = todo[drawing++]); )
       await renderFrames({
+        ...browserOptions(),
         composition: p.comp,
         serveUrl,
         inputProps: {},
