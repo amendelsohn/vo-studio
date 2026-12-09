@@ -5,7 +5,7 @@
  * the plugin registry. And a package the project's file imports that the project doesn't have (react, remotion: this
  * package's own dependencies) is found here instead, so a plugin file needs no install of its own.
  */
-import { registerHooks } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -15,7 +15,13 @@ const bare = (s) => !s.startsWith('.') && !s.startsWith('/') && !/^[a-z][a-z0-9+
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === 'vo-studio' || specifier.startsWith('vo-studio/')) return nextResolve(specifier, { ...context, parentURL: here });
+    if (specifier === 'vo-studio' || specifier.startsWith('vo-studio/')) {
+      const r = nextResolve(specifier, { ...context, parentURL: here });
+      // A require() (a project whose files are CommonJS) resolves from the file that made it, whatever parentURL says,
+      // so it finds the project's own install: resolved from here instead (that comes back through this hook, from here).
+      if (r.url.startsWith(pathToFileURL(PKG + '/').href)) return r;
+      return { url: pathToFileURL(createRequire(here).resolve(specifier)).href, shortCircuit: true };
+    }
     try {
       return nextResolve(specifier, context);
     } catch (e) {
