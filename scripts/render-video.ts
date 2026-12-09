@@ -9,6 +9,7 @@
  * The editor's Render runs this for a whole video; a scene's own composition still renders with `remotion render`.
  * Writes out/<comp>.mp4 unless told where. Chunks are kept in out/.chunks/<comp>/, by key:
  *
+ * - Parallel: BROWSERS browsers (render-settings.ts) draw chunks at once, each taking the next one to draw.
  * - Fault tolerant: a chunk that fails renders again with a new browser, up to three tries, before the render fails.
  *   The chunks it finished are kept, so the next render starts where it stopped.
  * - Incremental: a chunk whose key is already there isn't rendered again. An edit to one scene renders that scene's
@@ -27,12 +28,12 @@
  * `remotion render` prints them. Runs under tsx, as CommonJS.
  */
 import { bundle } from '@remotion/bundler';
-import { openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
+import { makeCancelSignal, openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { BROWSER, CONCURRENCY } from '../render-settings';
+import { BROWSER, BROWSERS, CONCURRENCY } from '../render-settings';
 import { lessonOfComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
@@ -51,6 +52,8 @@ import { runDir } from './lib/run-dir.mjs';
  * at 6 tabs within seconds while 3 render on. The render keeps the fewer tabs after that.
  */
 const TRIES = 3;
+
+type Browser = Awaited<ReturnType<typeof openBrowser>>;
 
 /**
  * The project's own code a render draws with, so a change to any of it renders every chunk again: the project folder
@@ -242,7 +245,7 @@ const main = async () => {
   }
   const run = runDir('render-video');
   process.env.TMPDIR = run.dir;
-  let browser: Awaited<ReturnType<typeof openBrowser>> | null = null;
+  let browser: Browser | null = null;
   try {
     const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
     browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
@@ -263,63 +266,88 @@ const main = async () => {
       `${chunks.length} chunks: ${chunks.length - todo.length} kept from earlier renders (${done} frames), ${todo.length} to render (${total - done} frames).`,
     );
     console.log(`Rendered ${done}/${total}`);
+    // Each chunk to draw once, however many times the video shows its frames (the same frames of the same clips).
+    const queue = [...new Map(todo.map((c) => [c.key, c])).values()];
+    const frames = new Map<string, number>();
+    for (const c of todo) frames.set(c.key, (frames.get(c.key) ?? 0) + c.to - c.from);
+    // Frames drawn of the chunk each browser is on.
+    const drawing = new Map<number, number>();
     let said = 0;
-    let tabs = CONCURRENCY;
-    for (const [n, c] of todo.entries()) {
-      const name = `Chunk ${n + 1} of ${todo.length} (${c.label})`;
-      // Drawn already this render: a chunk with the same frames of the same clips as one before it.
-      if (have(c)) {
-        done += c.to - c.from;
-        console.log(`Rendered ${done}/${total}`);
-        continue;
-      }
-      for (let attempt = 1; ; attempt++) {
-        const ts = partial(c.key, 'ts');
-        const wav = partial(c.key, 'wav');
-        try {
-          await renderMedia({
-            composition,
-            serveUrl,
-            codec: ENCODE.codec,
-            frameRange: [c.from, c.to - 1],
-            outputLocation: ts,
-            separateAudioTo: wav,
-            enforceAudioTrack: true,
-            sampleRate: ENCODE.sampleRate,
-            concurrency: tabs,
-            puppeteerInstance: browser!,
-            overwrite: true,
-            logLevel: 'warn',
-            onProgress: ({ renderedFrames }) => {
-              if (Date.now() - said < 250) return;
-              said = Date.now();
-              console.log(`Rendered ${done + Math.min(renderedFrames, c.to - c.from)}/${total}`);
-            },
-          });
-          const samples = wavSamples(wav);
-          if (Number.isInteger(perFrame) && samples !== (c.to - c.from) * perFrame)
-            throw new Error(`its sound is ${samples} samples, not ${(c.to - c.from) * perFrame}: it would put the sound after it out of step`);
-          const moved = c.scenes.map((id) => lesson.scenes[id]?.audio?.src).filter((src): src is string => !!src && takeStat(src) !== takeStats[src]);
-          if (moved.length) throw Object.assign(new Error(`public/${moved[0]} changed while it rendered: render again`), { final: true });
-          renameSync(wav, join(dir, `${c.key}.wav`));
-          renameSync(ts, join(dir, `${c.key}.ts`));
-          break;
-        } catch (e) {
-          rmSync(ts, { force: true });
-          rmSync(wav, { force: true });
-          const why = (e as Error).message.split('\n')[0].replace(/\.+$/, '');
-          if (attempt >= TRIES || (e as { final?: boolean }).final) throw new Error(`${name} failed ${attempt === 1 ? 'once' : `${attempt} times`}: ${why}`);
-          tabs = Math.max(1, Math.floor(tabs / 2));
-          console.log(`${name} failed: ${why}. Trying it again with a new browser and ${tabs} ${tabs === 1 ? 'tab' : 'tabs'} (try ${attempt + 1} of ${TRIES}).`);
-          await browser?.close({ silent: true }).catch(() => {});
-          browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+    const say = (now = false) => {
+      if (!now && Date.now() - said < 250) return;
+      said = Date.now();
+      console.log(`Rendered ${done + [...drawing.values()].reduce((a, b) => a + b, 0)}/${total}`);
+    };
+    // The first chunk to fail for good stops the others: a render that fails leaves the chunks it finished.
+    const { cancelSignal, cancel } = makeCancelSignal();
+    let failure: Error | null = null;
+    const draw = async (w: number, mine: Browser) => {
+      let tabs = CONCURRENCY;
+      try {
+        for (let c: Chunk | undefined; !failure && (c = queue.shift()); ) {
+          const name = `Chunk ${todo.indexOf(c) + 1} of ${todo.length} (${c.label})`;
+          for (let attempt = 1; ; attempt++) {
+            const ts = partial(c.key, 'ts');
+            const wav = partial(c.key, 'wav');
+            try {
+              await renderMedia({
+                composition,
+                serveUrl,
+                codec: ENCODE.codec,
+                frameRange: [c.from, c.to - 1],
+                outputLocation: ts,
+                separateAudioTo: wav,
+                enforceAudioTrack: true,
+                sampleRate: ENCODE.sampleRate,
+                concurrency: tabs,
+                puppeteerInstance: mine,
+                overwrite: true,
+                logLevel: 'warn',
+                cancelSignal,
+                onProgress: ({ renderedFrames }) => {
+                  drawing.set(w, Math.min(renderedFrames, c!.to - c!.from));
+                  say();
+                },
+              });
+              const samples = wavSamples(wav);
+              if (Number.isInteger(perFrame) && samples !== (c.to - c.from) * perFrame)
+                throw new Error(`its sound is ${samples} samples, not ${(c.to - c.from) * perFrame}: it would put the sound after it out of step`);
+              const moved = c.scenes.map((id) => lesson.scenes[id]?.audio?.src).filter((src): src is string => !!src && takeStat(src) !== takeStats[src]);
+              if (moved.length) throw Object.assign(new Error(`public/${moved[0]} changed while it rendered: render again`), { final: true });
+              renameSync(wav, join(dir, `${c.key}.wav`));
+              renameSync(ts, join(dir, `${c.key}.ts`));
+              break;
+            } catch (e) {
+              rmSync(ts, { force: true });
+              rmSync(wav, { force: true });
+              drawing.delete(w);
+              // Stopped because another chunk failed.
+              if (failure) return;
+              const why = (e as Error).message.split('\n')[0].replace(/\.+$/, '');
+              if (attempt >= TRIES || (e as { final?: boolean }).final) throw new Error(`${name} failed ${attempt === 1 ? 'once' : `${attempt} times`}: ${why}`);
+              tabs = Math.max(1, Math.floor(tabs / 2));
+              console.log(`${name} failed: ${why}. Trying it again with a new browser and ${tabs} ${tabs === 1 ? 'tab' : 'tabs'} (try ${attempt + 1} of ${TRIES}).`);
+              await mine.close({ silent: true }).catch(() => {});
+              mine = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+            }
+          }
+          drawing.delete(w);
+          done += frames.get(c.key)!;
+          say(true);
         }
+      } catch (e) {
+        if (!failure) failure = e as Error;
+        cancel();
+      } finally {
+        await mine.close({ silent: true }).catch(() => {});
       }
-      done += c.to - c.from;
-      console.log(`Rendered ${done}/${total}`);
-    }
-    await browser.close({ silent: true }).catch(() => {});
+    };
+    // Several browsers when the machine has the cores: one hands back only so many frames a second, however many tabs it has.
+    const first = browser;
     browser = null;
+    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', { browserExecutable: BROWSER ?? null })));
+    await Promise.all([first, ...others].map((b, w) => draw(w, b)));
+    if (failure) throw failure;
 
     const after = assetStamps(PUBLIC);
     const moved = changedAssets(stamps, after);

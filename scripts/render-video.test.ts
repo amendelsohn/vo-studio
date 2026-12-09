@@ -59,6 +59,7 @@ const note = (o) => fs.appendFileSync(${JSON.stringify(CALLS)}, JSON.stringify(o
 const tries = {};
 exports.bundle = async ({ outDir }) => (fs.mkdirSync(outDir, { recursive: true }), outDir);
 exports.openBrowser = async () => (note({ browser: true }), { close: async () => {} });
+exports.makeCancelSignal = () => ({ cancelSignal: () => {}, cancel: () => {} });
 exports.selectComposition = async ({ id }) => {
   const lesson = JSON.parse(fs.readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));
   const { videoDuration } = require(${JSON.stringify(join(PKG, 'src/doc/flow.ts'))});
@@ -114,8 +115,8 @@ const run = (args: string[] = [], env: Record<string, string> = {}, stop = false
     rmSync(CALLS, { force: true });
     rmSync(HUNG, { force: true });
     const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render-video.ts'), COMP, ...args];
-    // Six tabs to start with, whatever this machine's cores would give it.
-    const child = spawn(process.execPath, argv, { cwd: PKG, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6', ...env } });
+    // One browser of six tabs to start with, whatever this machine's cores would give it.
+    const child = spawn(process.execPath, argv, { cwd: PKG, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6', VO_STUDIO_BROWSERS: '1', ...env } });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -244,6 +245,29 @@ describe('a chunked render', () => {
       [[chunks[0].from, 6], [chunks[1].from, 6], ...chunks.slice(1).map((c) => [c.from, 3])],
     );
     assert.equal(r.calls.browsers, 2);
+    assert.equal(probe(MP4).frames, plan().total);
+  });
+
+  test('with two browsers, draws every chunk once between them and joins them in order', async () => {
+    const r = await run([], { VO_STUDIO_BROWSERS: '2' });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.calls.browsers, 2);
+    assert.deepEqual(r.calls.chunks.map((c) => c.from).sort((a, b) => a - b), plan().chunks.map((c) => c.from));
+    assert.equal(probe(MP4).frames, plan().total);
+    assert.match(r.out, new RegExp(`^Rendered ${plan().total}/${plan().total}$`, 'm'));
+  });
+
+  test('with two browsers, a chunk that fails for good fails the render, keeping what the other finished', async () => {
+    const { chunks } = plan();
+    const r = await run([], { VO_STUDIO_BROWSERS: '2', FAKE_FAIL: `${chunks[1].from}:3` });
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, new RegExp(`^Error: Chunk 2 of ${chunks.length} \\(${chunks[1].label}\\) failed 3 times`, 'm'));
+    assert.equal(existsSync(MP4), false);
+    assert.deepEqual(leftovers(), []);
+    const kept0 = r.calls.chunks.map((c) => c.from).filter((f) => f !== chunks[1].from);
+    const again = await run([], { VO_STUDIO_BROWSERS: '2' });
+    assert.equal(again.code, 0, again.out);
+    assert.ok(!again.calls.chunks.some((c) => kept0.includes(c.from)), 'a chunk the failed render finished was drawn again');
     assert.equal(probe(MP4).frames, plan().total);
   });
 
@@ -378,7 +402,7 @@ describe('a chunked render', () => {
     await run();
     rmSync(CALLS, { force: true });
     const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render-video.ts'), master];
-    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6' } });
+    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6', VO_STUDIO_BROWSERS: '1' } });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     // None of the preview's chunks is the master's: the frame size is in every key.
     assert.equal(calls().chunks.length, plan().chunks.length);
