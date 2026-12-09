@@ -161,8 +161,16 @@ const call = async <T>(method: string, url: string, body?: unknown, raw?: { data
       ...(keepalive ? { keepalive: true } : {}),
     });
     const text = await res.text();
-    const data = text ? JSON.parse(text) : {};
-    if (!res.ok) throw new ApiError(res.status, data.error ?? `${res.status} ${res.statusText}`, data);
+    let data: Record<string, unknown>;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (e) {
+      // Not the editor's answer: the error page of a proxy in front of it. nginx refuses a body over 1 MB, a take's size.
+      if (!res.ok)
+        throw new ApiError(res.status, res.status === 413 ? 'A proxy in front of the editor refused the upload as too large: raise its body size limit (docs/self-hosting.md).' : `${res.status} ${res.statusText}`, {});
+      throw e;
+    }
+    if (!res.ok) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : `${res.status} ${res.statusText}`, data);
     return data as T;
   } finally {
     if (keepalive) keptBytes -= size;

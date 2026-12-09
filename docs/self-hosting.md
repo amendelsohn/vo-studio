@@ -77,6 +77,8 @@ npx vo-studio editor --host 127.0.0.1 --allow-host studio.example.lan
 
 Point the proxy at `http://127.0.0.1:5180`, and let WebSocket connections through (Caddy and Tailscale Serve do so by default). Name the address the proxy is reached by with `--allow-host`. It does not matter whether the proxy passes the Host header on or replaces it. `--host 127.0.0.1` keeps the editor off the network, and it does not print the warning.
 
+Let the proxy pass large request bodies: a take is uploaded in one request, and a minute of one is about 11 MB. nginx refuses anything over 1 MB unless told otherwise (`client_max_body_size 0;` in the `location`). Caddy and Tailscale Serve have no limit by default.
+
 ### An SSH tunnel
 
 From one computer, an SSH tunnel needs no certificate. Start the editor on the machine without `--host`, and on your computer run:
