@@ -206,6 +206,8 @@ vo-studio specimens [--only id,id] [--width 640]
 
 Renders every doc in the library with its default slot values and writes `out/specimens/index.html`, a contact sheet grouped by folder, plus one full-size PNG per doc. With `--only`, it renders just those docs and writes `out/specimens/partial.html`, leaving the full sheet alone. `--width` is the width of the stills on the sheet, 64 to 1920.
 
+Stills are kept in `out/.specimens/`, so the next run draws only the docs that changed and those that draw them. A change to a file in `public/`, or to code the render draws with, draws them all again. Delete `out/.specimens/` to draw every doc again.
+
 ```sh
 npx vo-studio specimens --only cp-note,ly-steps
 ```

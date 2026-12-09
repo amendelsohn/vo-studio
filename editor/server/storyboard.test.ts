@@ -993,3 +993,70 @@ export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
     rmSync(join(ROOT, 'public/images'), { recursive: true });
   });
 });
+
+/**
+ * The specimen sheet with Remotion stubbed: each doc of LIB (a JSON file the test edits) is a composition, and
+ * renderStill writes a still naming its composition, noting each in CALLS.
+ */
+describe("the specimens' stills, kept between runs", () => {
+  const STUBS = join(ROOT, '.stub-specimens');
+  const CALLS = join(STUBS, 'calls');
+  const LIB = join(STUBS, 'library.json');
+  const library = (chip: string) => ({
+    components: { 'cp-chip': { id: 'cp-chip', kind: 'component', name: 'Chip', elements: [{ type: 'text', text: chip }] } },
+    layouts: { 'ly-row': { id: 'ly-row', kind: 'layout', name: 'Row', elements: [{ type: 'instance', component: 'cp-chip' }] }, 'ly-plain': { id: 'ly-plain', kind: 'layout', name: 'Plain', elements: [] } },
+    templates: {},
+  });
+  before(() => {
+    mkdirSync(STUBS, { recursive: true });
+    writeFileSync(
+      join(STUBS, 'remotion.mjs'),
+      `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
+export const openBrowser = async () => ({ close: async () => {} });
+export const getCompositions = async () => {
+  const library = JSON.parse(readFileSync(${JSON.stringify(LIB)}, 'utf8'));
+  const docs = [...Object.values(library.components), ...Object.values(library.layouts)];
+  return docs.map((doc) => ({ id: 'Lib-' + doc.id, width: 1920, height: 1080, fps: 30, durationInFrames: 30, props: { doc, library } }));
+};
+export const renderStill = async ({ composition, output }) => {
+  appendFileSync(${JSON.stringify(CALLS)}, composition.id + '\\n');
+  writeFileSync(output, composition.id);
+};
+`,
+    );
+    writeFileSync(
+      join(STUBS, 'hooks.mjs'),
+      `export const resolve = (spec, ctx, next) =>
+  spec === '@remotion/bundler' || spec === '@remotion/renderer' ? { url: new URL('./remotion.mjs', import.meta.url).href, shortCircuit: true } : next(spec, ctx);
+`,
+    );
+    writeFileSync(join(STUBS, 'register.mjs'), `import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n`);
+  });
+  beforeEach(() => rmSync(join(ROOT, 'out'), { recursive: true, force: true }));
+
+  /** A run of the specimens on LIB: the docs it drew (each drawn twice, full size and as a thumbnail). */
+  const run = (chip: string, args: string[] = []) => {
+    writeFileSync(LIB, JSON.stringify(library(chip)));
+    rmSync(CALLS, { force: true });
+    const argv = [...nodeTs, '--import', pathToFileURL(join(STUBS, 'register.mjs')).href, join(PKG, 'scripts/specimens.mjs'), ...args];
+    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const drawn = existsSync(CALLS) ? [...new Set(readFileSync(CALLS, 'utf8').trim().split('\n'))].sort() : [];
+    return { drawn, out: r.stdout };
+  };
+
+  test('a second run draws nothing; an edit to one doc draws it and the docs that draw it; --only keeps the rest', () => {
+    assert.deepEqual(run('Attack').drawn, ['Lib-cp-chip', 'Lib-ly-plain', 'Lib-ly-row']);
+    const again = run('Attack');
+    assert.deepEqual(again.drawn, []);
+    assert.match(again.out, /\(3 docs, 3 kept from earlier runs\)/);
+    for (const id of ['cp-chip', 'ly-plain', 'ly-row']) assert.equal(readFileSync(join(ROOT, `out/specimens/${id}.png`), 'utf8'), `Lib-${id}`);
+    assert.deepEqual(run('Hit').drawn, ['Lib-cp-chip', 'Lib-ly-row']);
+    // The earlier chip's stills are gone: the folder holds this library's.
+    assert.equal(readdirSync(join(ROOT, 'out/.specimens')).filter((f) => /\.(png|jpeg)$/.test(f)).length, 6);
+    assert.deepEqual(run('Block', ['--only', 'ly-plain']).drawn, []);
+    assert.deepEqual(run('Hit').drawn, []);
+  });
+});

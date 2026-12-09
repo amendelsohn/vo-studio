@@ -71,6 +71,7 @@ Putting a take in use copies its `.m4a` (and its `.words.json`, if it has one) u
 | `*.mp4.inputs` | a record of what an editor render was made from, so the home page can tell when it is out of date |
 | `.chunks/` | pieces of video renders and their encoded sound, kept so the next render only redraws what changed |
 | `.storyboard/` | stills of earlier storyboards, kept so the next one draws only what changed |
+| `.specimens/` | stills of earlier specimen sheets, kept the same way |
 | `.tmp/` | working files of a render in progress |
 | `storyboard/<video>.html` | the storyboard page |
 | `export/<video>/` | subtitles and other exports |
