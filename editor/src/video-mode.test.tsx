@@ -385,7 +385,7 @@ describe('renders and exports', () => {
     api.runExporter = async (id, video) => {
       ran.push([id, video]);
       if (id === 'demo.chapters') throw new Error('no scene has a title');
-      return { files: ['out/export/L.srt', 'out/export/L.vtt'] };
+      return { files: ['out/export/L.srt', 'out/export/L.vtt'], urls: ['/out/export/L.srt', null] };
     };
     const v = open({}, project({ exporters }));
     // Under the Export heading, after the renders and the storyboard, in the order the project lists them.
@@ -402,6 +402,16 @@ describe('renders and exports', () => {
     await settle();
     assert.deepEqual(ran, [['srt', 'L'], ['demo.chapters', 'L']]);
     assert.deepEqual(flashes, ['Wrote out/export/L.srt, out/export/L.vtt', 'Chapters failed: no scene has a title']);
+    // What it wrote stays listed under the buttons: a link to each file the editor serves, the name alone for another.
+    v.m.rerender({});
+    const shown = elementsIn(v.m.out).filter((e) => (e.type === 'a' || e.type === 'span') && /^out\/export\//.test(v.words(e)));
+    assert.deepEqual(
+      shown.map((e) => [e.type, v.words(e), e.props.href ?? null]),
+      [
+        ['a', 'out/export/L.srt', '/out/export/L.srt'],
+        ['span', 'out/export/L.vtt', null],
+      ],
+    );
     v.m.unmount();
   });
 

@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
 import { gzipSync } from 'node:zlib';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLibraryDoc } from '../../src/doc/migrate';
 import type { LessonDoc, Library, LibraryDoc, SceneTemplateDoc } from '../../src/doc/types';
@@ -2216,7 +2216,10 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
   return { lesson, script: repoRel(file) };
 };
 
-/** Run an exporter on a video as saved: the files it wrote, as paths from the project folder. */
+/**
+ * Run an exporter on a video as saved: the files it wrote, as paths from the project folder, and where the editor
+ * serves each one written under out/ (null for one an exporter put elsewhere), so the page can link to it.
+ */
 const runExporter = async (id: string, lesson: string) => {
   const exp = [...CORE_EXPORTERS.map((e) => ({ plugin: 'core', exp: e })), ...(await pluginExporters())].find((x) => x.exp.id === id);
   if (!exp) throw new HttpError(404, `no exporter "${id}"`);
@@ -2225,7 +2228,11 @@ const runExporter = async (id: string, lesson: string) => {
   const outDir = join(OUT, 'export', lesson);
   mkdirSync(outDir, { recursive: true });
   const files = await exp.exp.run(exportInput(lesson), outDir, projectPaths(exp.plugin));
-  return { files: files.map(projectRel) };
+  const url = (f: string) => {
+    const rel = relative(OUT, resolve(outDir, f));
+    return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `/out/${rel.split(sep).map(encodeURIComponent).join('/')}` : null;
+  };
+  return { files: files.map(projectRel), urls: files.map(url) };
 };
 
 /* ---------------------------------------------------------------- routing */

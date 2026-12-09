@@ -349,3 +349,16 @@ describe('a new video', () => {
     assert.match(((await r.json()) as { error: string }).error, /a video with the id T1 exists/);
   });
 });
+
+describe('an export', () => {
+  test('says where the editor serves each file it wrote, so the page can link to it', async () => {
+    const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/export/subtitles.srt/T1`, {
+      method: 'POST',
+      headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    const body = (await r.json()) as { files: string[]; urls: (string | null)[]; error?: string };
+    assert.equal(r.status, 200, body.error);
+    assert.deepEqual(body, { files: ['out/export/T1/T1.srt'], urls: ['/out/export/T1/T1.srt'] });
+  });
+});

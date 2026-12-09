@@ -240,7 +240,7 @@ export const api = {
   /** Run an importer on pasted text or a file's text: a new video's script is written, and its id comes back. */
   runImporter: (id: string, input: { text: string; fileName?: string; videoId?: string; title?: string }) => call<{ lesson: string; script: string }>('POST', `/api/import/${encodeURIComponent(id)}`, input),
   /** Run an exporter on a video: the files it wrote, as paths under the project. */
-  runExporter: (id: string, lesson: string) => call<{ files: string[] }>('POST', `/api/export/${encodeURIComponent(id)}/${encodeURIComponent(lesson)}`, {}),
+  runExporter: (id: string, lesson: string) => call<{ files: string[]; urls: (string | null)[] }>('POST', `/api/export/${encodeURIComponent(id)}/${encodeURIComponent(lesson)}`, {}),
   /** A picture saved in public/images/; `src` is its path there. `created`: false when the same picture was saved before. */
   importImage: (file: File) =>
     call<{ src: string; created: boolean }>('POST', `/api/images?name=${encodeURIComponent(file.name)}`, undefined, { data: file, type: file.type || 'application/octet-stream' }),
