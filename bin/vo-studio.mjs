@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -58,9 +59,19 @@ const run = (script, args, extraEnv = {}) =>
     child.on('exit', (code, signal) => done(code ?? (signal ? 1 : 0)));
   });
 
+/**
+ * A command that works on a project needs one: a folder with a config, documents or scripts (a project with no config
+ * runs on the defaults). Without this, an editor started in the wrong folder makes its videos there.
+ */
 const needsProject = () => {
-  if (existsSync(project)) return;
-  console.error(`vo-studio: no such folder: ${project}`);
+  if (!existsSync(project)) {
+    console.error(`vo-studio: no such folder: ${project}`);
+    process.exit(2);
+  }
+  const marks = ['vo-studio.config.ts', 'vo-studio.config.tsx', 'vo-studio.config.mts', 'vo-studio.config.js', 'vo-studio.config.mjs', 'content', 'scripts'];
+  if (marks.some((m) => existsSync(join(project, m)))) return;
+  console.error(`vo-studio: ${project} is not a VO Studio project (it has no vo-studio.config.ts, content/ or scripts/).
+cd into your project or name it with --project <dir>, or start one with: vo-studio init <dir>`);
   process.exit(2);
 };
 
@@ -113,7 +124,7 @@ switch (cmd) {
     console.log(HELP);
     break;
   case 'init':
-    code = await run('scripts/init.ts', rest, { VO_STUDIO_PROJECT: resolve(rest.find((a) => !a.startsWith('--')) ?? '.') });
+    code = await run('scripts/init.ts', rest, { VO_STUDIO_PROJECT: resolve(rest.find((a) => !a.startsWith('--')) ?? project) });
     break;
   case 'editor': {
     needsProject();
@@ -136,6 +147,18 @@ record and delete takes, render and commit. Use it on a network you trust; see d
 Over http, other machines can edit and upload takes but not record: a browser allows the microphone only over https
 or on localhost. --cert and --key serve https.`}
 `);
+    }
+    // A port in use is most often an editor already running: say so, rather than Vite's stack trace.
+    const listenPort = Number(port ?? (locked ? 5181 : 5180));
+    const free = await new Promise((done) => {
+      const probe = createServer()
+        .once('error', (e) => done(e.code !== 'EADDRINUSE'))
+        .once('listening', () => probe.close(() => done(true)));
+      probe.listen(listenPort, host === 'true' ? undefined : (host ?? 'localhost').replace(/^\[(.*)\]$/, '$1'));
+    });
+    if (!free) {
+      console.error(`vo-studio: port ${listenPort} is in use. Is the editor already running? Open http://localhost:${listenPort}, or start this one with --port ${listenPort + 2}.`);
+      process.exit(1);
     }
     // Stopped (Ctrl+C, or SIGTERM from a service manager such as systemd) is how the editor ends, not a failure.
     let stopped = false;
