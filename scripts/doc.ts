@@ -157,6 +157,8 @@ if (mode === 'check') {
   for (const e of lib.errors) console.error(`  error   ${e}`);
   errorCount += lib.errors.length;
   if (stale || errorCount || broken.size) process.exit(1);
-  console.log(`vo-studio check: ${staged.length} video(s) in step, no render errors`);
+  console.log(`vo-studio check: ${staged.length} ${staged.length === 1 ? 'video' : 'videos'} in step, no render errors`);
 }
 if (errorCount || broken.size) process.exit(1);
+// A sync that had nothing to write says so: silence read as nothing having run.
+if (mode === 'sync' && !stale && staged.length) console.log(`vo-studio sync: ${staged.length === 1 ? `${staged[0].id} was` : `all ${staged.length} videos were`} in step already`);

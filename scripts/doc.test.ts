@@ -72,7 +72,8 @@ beforeEach(() => {
 describe('in step', () => {
   test('check, sync and list exit 0', () => {
     for (const mode of ['check', 'sync', 'list']) assert.equal(voStudio(mode, 'T1').code, 0, mode);
-    assert.equal(voStudio('check', 'T1').out, 'vo-studio check: 1 video(s) in step, no render errors\n');
+    assert.equal(voStudio('check', 'T1').out, 'vo-studio check: 1 video in step, no render errors\n');
+    assert.equal(voStudio('sync', 'T1').out, 'vo-studio sync: T1 was in step already\n', 'a sync with nothing to write says so');
   });
 
   test("list counts a scene's cues and elements as one cue, 2 cues, columns kept in line", () => {
@@ -260,7 +261,7 @@ describe('with no video named', () => {
     writeFileSync(join(ROOT, 'content/videos/GONE.json'), JSON.stringify({ ...side(), id: 'GONE' }));
     const r = voStudio('check');
     assert.equal(r.code, 0, r.all);
-    assert.equal(r.out, 'vo-studio check: 2 video(s) in step, no render errors\n');
+    assert.equal(r.out, 'vo-studio check: 2 videos in step, no render errors\n');
     assert.match(r.err, /^ {2}warning content\/videos\/GONE\.json: no script is video GONE \(renamed to another id, or deleted\?\)$/m);
   });
 });
@@ -341,7 +342,7 @@ describe('a project with a config', () => {
       assert.equal(side().script, 'scripts/T1 Test Video - Script.md');
       const check = voStudio('check');
       assert.equal(check.code, 0, check.all);
-      assert.equal(check.out, 'vo-studio check: 1 video(s) in step, no render errors\n');
+      assert.equal(check.out, 'vo-studio check: 1 video in step, no render errors\n');
       assert.match(check.err, /^ {2}warning T1\/ladder: the house rule on ladders$/m);
       assert.match(voStudio('list').out, /^T1 Test Video$/m);
     } finally {
