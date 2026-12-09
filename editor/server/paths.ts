@@ -54,11 +54,10 @@ export const ALIGNER_UV_ENV = { UV_PROJECT_ENVIRONMENT: ALIGNER_ENV };
 export const alignerInstalled = () =>
   existsSync(join(ALIGNER, 'align.py')) && (existsSync(join(ALIGNER_ENV, 'bin', 'python')) || existsSync(join(ALIGNER_ENV, 'Scripts', 'python.exe')));
 const pkgRequire = createRequire(join(PKG, 'package.json'));
-/** tsx's loader (to run a script of this package as TypeScript) and Remotion's command line, by file: a child process's folder isn't this one. */
+/** tsx's loader (to run a script of this package as TypeScript), by file: a child process's folder isn't this one. */
 export const TSX = pathToFileURL(join(dirname(pkgRequire.resolve('tsx/package.json')), 'dist/loader.mjs')).href;
 /** The flags that run one of this package's scripts as TypeScript, resolving a project's imports as bin/hooks.mjs does. */
 export const NODE_TS = ['--import', TSX, '--import', pathToFileURL(join(PKG, 'bin/hooks.mjs')).href];
-export const REMOTION = join(dirname(pkgRequire.resolve('@remotion/cli/package.json')), 'remotion-cli.js');
 
 /** The project's config file, if it has one. */
 export const CONFIG_FILE = ['vo-studio.config.ts', 'vo-studio.config.tsx', 'vo-studio.config.mts', 'vo-studio.config.js', 'vo-studio.config.mjs'].map((f) => join(PROJECT, f)).find((f) => existsSync(f)) ?? null;

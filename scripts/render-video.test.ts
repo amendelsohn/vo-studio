@@ -75,20 +75,22 @@ exports.selectComposition = async ({ id }) => {
   const hi = id.endsWith('-master');
   return { id, width: hi ? 2560 : 1920, height: hi ? 1440 : 1080, fps: lesson.fps, durationInFrames: videoDuration(lesson), props: { lesson, library: { components: {}, layouts: {}, templates: {} } } };
 };
-exports.renderMedia = async ({ frameRange: [a, b], outputLocation, separateAudioTo, concurrency, onProgress }) => {
+exports.renderMedia = async ({ composition, frameRange, outputLocation, separateAudioTo, concurrency, onProgress }) => {
+  // A scene's composition renders whole, to an mp4 with its sound in it.
+  const [a, b] = frameRange ?? [0, composition.durationInFrames - 1];
   const n = b - a + 1;
   note({ from: a, to: b + 1, concurrency });
   tries[a] = (tries[a] ?? 0) + 1;
   const [failAt, times] = (process.env.FAKE_FAIL ?? '').split(':').map(Number);
   if (failAt === a && tries[a] <= times) throw new Error('Could not take a screenshot because Google Chrome ran out of memory or disk space. Decrease the concurrency to use less RAM.');
   const color = (a * 2654435761 % 0xffffff).toString(16).padStart(6, '0');
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + color + ':s=64x36:r=30', '-frames:v', String(n), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-output_ts_offset', String(a / 30), '-f', 'mpegts', '-y', outputLocation]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x' + color + ':s=64x36:r=30', '-frames:v', String(n), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-output_ts_offset', String(a / 30), '-f', frameRange ? 'mpegts' : 'mp4', '-y', outputLocation]);
   if (Number(process.env.FAKE_HANG) === a) {
     fs.writeFileSync(${JSON.stringify(HUNG)}, String(process.pid));
     await new Promise(() => setInterval(() => {}, 1000));
   }
   const short = Number(process.env.FAKE_SHORT) === a && tries[a] === 1;
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-af', 'atrim=end_sample=' + (1600 * n - (short ? 800 : 0)), '-c:a', 'pcm_s16le', '-y', separateAudioTo]);
+  if (separateAudioTo) execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-af', 'atrim=end_sample=' + (1600 * n - (short ? 800 : 0)), '-c:a', 'pcm_s16le', '-y', separateAudioTo]);
   onProgress?.({ renderedFrames: n });
 };
 `;
@@ -196,7 +198,7 @@ describe('a chunked render', () => {
     assert.deepEqual(leftovers(), []);
     assert.match(r.out, new RegExp(`^Rendered ${total}/${total}$`, 'm'));
     assert.match(r.out, new RegExp(`^Encoded ${total}/${total}$`, 'm'));
-    // The last line names the file where it is, as `remotion render` does: the editor's job reads it to know it is whole.
+    // The last line names the file where it is: the editor's job reads it to know it is whole.
     assert.match(r.out, new RegExp(`^\\+ ${esc(MP4)} [\\d.]+ MB$`, 'm'));
     // Its tmp went with it.
     assert.deepEqual(readdirSync(join(OUT, '.tmp')), []);
@@ -393,12 +395,12 @@ describe('a chunked render', () => {
     assert.deepEqual(leftovers(), []);
   });
 
-  test("refuses what is not a video's composition, and a video out of step with its script or with a render error", async () => {
+  test("refuses what is not a video's composition or a scene's, and a video out of step with its script or with a render error", async () => {
     const env = { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT };
-    for (const comp of ['Ed-T1-opening', 'Ed-NOPE-Video', 'T1']) {
+    for (const comp of ['Ed-T1-nope', 'Ed-NOPE-Video', 'T1']) {
       const wrong = spawnSync(process.execPath, [...nodeTs, join(PKG, 'scripts/render-video.ts'), comp], { cwd: PKG, encoding: 'utf8', env });
       assert.equal(wrong.status, 2, comp);
-      assert.match(wrong.stderr, new RegExp(`^render-video: ${comp} is not a video's composition \\(Ed-<Video>-Video or Ed-<Video>-Video-master\\) \\(usage: vo-studio render `), comp);
+      assert.match(wrong.stderr, new RegExp(`^render-video: ${comp} is not a video's composition \\(Ed-<Video>-Video or Ed-<Video>-Video-master\\) or a scene's \\(Ed-<Video>-<scene>\\) \\(usage: vo-studio render `), comp);
     }
     // A picture whose file is missing would fail the render part way: refused before a chunk is drawn.
     lesson((l) => (l.scenes.close.elements = [{ id: 'p', type: 'image', x: 960, y: 540, w: 300, h: 200, rotation: 0, scale: 1, opacity: 1, src: 'images/gone.png' }]));
@@ -413,6 +415,28 @@ describe('a chunked render', () => {
     assert.match(r.out, new RegExp(`^Error: T1: its staging is out of step with ${esc(REL)}:$`, 'm'));
     assert.match(r.out, /^Run `vo-studio sync T1` or open it in the editor, then render again\.$/m);
     assert.deepEqual(r.calls.chunks, []);
+  });
+
+  test("a scene's composition renders whole, straight to the file, keeping no chunks", async () => {
+    const file = join(OUT, 'Ed-T1-close.mp4');
+    rmSync(CALLS, { force: true });
+    const r = await new Promise<{ code: number | null; out: string }>((done) => {
+      const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render-video.ts'), 'Ed-T1-close'];
+      const child = spawn(process.execPath, argv, { cwd: PKG, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6' } });
+      let out = '';
+      child.stdout.on('data', (d) => (out += d));
+      child.stderr.on('data', (d) => (out += d));
+      child.on('close', (code) => done({ code, out }));
+    });
+    assert.equal(r.code, 0, r.out);
+    const [call, ...more] = calls().chunks;
+    assert.deepEqual(more, []);
+    assert.equal(call.from, 0);
+    assert.equal(probe(file).frames, call.to);
+    assert.match(r.out, new RegExp(`^Rendered ${call.to}/${call.to}$`, 'm'));
+    assert.match(r.out, new RegExp(`^\\+ ${esc(file)} [\\d.]+ MB$`, 'm'));
+    assert.equal(existsSync(CHUNKS), false);
+    assert.deepEqual(readdirSync(join(OUT, '.tmp')), []);
   });
 
   test('the master is the same video at 4/3 the frame size, with chunks of its own', async () => {

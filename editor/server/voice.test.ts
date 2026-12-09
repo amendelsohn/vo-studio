@@ -358,7 +358,7 @@ describe('an export', () => {
       body: '{}',
     });
     const body = (await r.json()) as { files: string[]; urls: (string | null)[]; error?: string };
-    assert.equal(r.status, 200, body.error);
+    assert.equal(r.status, 200, JSON.stringify(body));
     assert.deepEqual(body, { files: ['out/export/T1/T1.srt'], urls: ['/out/export/T1/T1.srt'] });
   });
 });

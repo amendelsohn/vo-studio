@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { sceneComp, videoComp } from '../src/doc/comp-id';
-import { NODE_TS, OUT, PKG, PROJECT, REMOTION } from '../editor/server/paths';
+import { NODE_TS, OUT, PKG, PROJECT } from '../editor/server/paths';
 import { listLessons, loadLesson } from '../editor/server/lessons';
 import { loadProject } from '../editor/server/project';
 
@@ -51,7 +51,5 @@ const from = process.env.VO_STUDIO_CWD ?? process.cwd();
 const env = { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT };
 const comp = scene ? sceneComp(id, scene) : videoComp(id, master);
 const file = out ? resolve(from, out) : join(OUT, `${comp}.mp4`);
-const r = scene
-  ? spawnSync(process.execPath, [REMOTION, 'render', join(PKG, 'src/index.ts'), comp, file, '--config', join(PKG, 'remotion.config.ts')], { cwd: PKG, stdio: 'inherit', env })
-  : spawnSync(process.execPath, [...NODE_TS, join(PKG, 'scripts/render-video.ts'), comp, file, ...(fresh ? ['--fresh'] : [])], { cwd: PKG, stdio: 'inherit', env });
+const r = spawnSync(process.execPath, [...NODE_TS, join(PKG, 'scripts/render-video.ts'), comp, file, ...(fresh && !scene ? ['--fresh'] : [])], { cwd: PKG, stdio: 'inherit', env });
 process.exit(r.status ?? 1);

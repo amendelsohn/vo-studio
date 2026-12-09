@@ -49,8 +49,8 @@ const CONFIG = `export default {
 `;
 
 /**
- * remotion as the editor runs it (`render <entry> <comp> <file> --config <file>`), and scripts/render-video.ts as it
- * runs that for a whole video (`<comp> <file>`, under tsx), doing what FAKE_REMOTION says:
+ * scripts/render-video.ts as the editor runs it for every render (`<comp> <file>`, under tsx), doing what FAKE_REMOTION
+ * says:
  * ok: writes the file, names it in its last line and exits 0. wait: the same once the test makes the GO file.
  * encode: every frame rendered, the video a third encoded, then as wait.
  * sigint: waits, and exits 0 on SIGINT having written nothing, as remotion does. cut: the same, stopped in the final
@@ -102,7 +102,6 @@ if (mode === 'bundle') {
     if (read === null && existsSync(${JSON.stringify(BUNDLE)})) {
       read = readFileSync(${JSON.stringify(SIDECAR)}, 'utf8');
       console.log('Bundling 100%');
-      console.log('Getting composition');
       console.log('Rendered 0/3');
     }
     if (read === null || !existsSync(${JSON.stringify(GO)})) return;
@@ -221,12 +220,10 @@ const status = () => overview({ components: {}, layouts: {}, templates: {} }).un
 const rendered = () => Object.fromEntries(status().scenes!.map((x) => [x.id, x.rendered]));
 
 before(async () => {
-  // The stand-in package: the fake where the server looks for Remotion's command line, the real tsx (it runs the
-  // video's script under it), this package's import hooks, and the fake as the script a whole video renders through.
-  mkdirSync(join(FAKE_PKG, 'node_modules/@remotion/cli'), { recursive: true });
+  // The stand-in package: the real tsx (it runs the render script under it), this package's import hooks, and the fake
+  // as the script every render runs through.
+  mkdirSync(join(FAKE_PKG, 'node_modules'), { recursive: true });
   writeFileSync(join(FAKE_PKG, 'package.json'), '{ "name": "fake-vo-studio" }\n');
-  writeFileSync(join(FAKE_PKG, 'node_modules/@remotion/cli/package.json'), '{ "name": "@remotion/cli", "version": "0.0.0" }\n');
-  writeFileSync(join(FAKE_PKG, 'node_modules/@remotion/cli/remotion-cli.js'), FAKE);
   symlinkSync(join(HERE, 'node_modules/tsx'), join(FAKE_PKG, 'node_modules/tsx'));
   mkdirSync(join(FAKE_PKG, 'bin'));
   copyFileSync(join(HERE, 'bin/hooks.mjs'), join(FAKE_PKG, 'bin/hooks.mjs'));

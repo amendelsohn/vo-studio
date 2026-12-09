@@ -34,7 +34,7 @@ import { compScenes, madeFrom, overview, publishChecks, recordRender, renderInpu
 import { lessonInStep } from './storyboard';
 import { chainHash, lessonTakes, markTake, processTake, readSound, recordingLevel, recordingOf, remakeTakes, soundStats, writeSound } from './vo-chain';
 import { HOSTS, fromEditor } from './hosts';
-import { ALIGNER, ALIGNER_UV_ENV, CONTENT, GIT_ROOT, LESSONS_DIR, LIBRARY_DIR, OUT, PKG, PROJECT, PUBLIC, NODE_TS, REMOTION, REPO, SCRIPTS_DIR, alignerInstalled, isScriptName, projectRel, fromRepo, inside, jsonText, listJson, newScriptDir, readJson, repoRel, writeAtomic, writeJson } from './paths';
+import { ALIGNER, ALIGNER_UV_ENV, CONTENT, GIT_ROOT, LESSONS_DIR, LIBRARY_DIR, OUT, PKG, PROJECT, PUBLIC, NODE_TS, REPO, SCRIPTS_DIR, alignerInstalled, isScriptName, projectRel, fromRepo, inside, jsonText, listJson, newScriptDir, readJson, repoRel, writeAtomic, writeJson } from './paths';
 
 /**
  * The editor's local API. Vite loads this through `ssrLoadModule` on every
@@ -306,11 +306,8 @@ const renderProgress = (line: string): number | null => {
   return null;
 };
 
-/**
- * The first line remotion prints once it has bundled the video and library, its output not a terminal: "Bundling 100%"
- * comes before the bundle is done, "Getting composition" once it is, then "Rendered 0/300" as the frames start.
- */
-const BUNDLED = /^(Getting composition|Rendered \d+\s*\/\s*\d+|Encoded \d+\s*\/\s*\d+)/;
+/** The first line a render prints once it has bundled the video and library: "Rendered 0/300" as the frames start. */
+const BUNDLED = /^(Rendered \d+\s*\/\s*\d+|Encoded \d+\s*\/\s*\d+)/;
 
 /** A process still running: kill(pid, 0) sends nothing, and fails for one that isn't (EPERM is one that is). */
 const running = (pid: number) => {
@@ -1282,17 +1279,11 @@ const startRender = (body: { comp: string; anyway?: boolean }) => {
   const inputs = renderInputs(body.comp, loadLibrary());
   let bundled: string | null | undefined;
   const stopped = existsSync(join(PROJECT, file)) ? `${file} is as it was` : `there was no earlier render, so there is no ${file}`;
-  // A video's video renders in chunks it keeps between renders (scripts/render-video.ts), printing as remotion does; a
-  // scene's composition renders straight.
-  const video = !!lessonId && (body.comp === videoComp(lessonId) || body.comp === videoComp(lessonId, true));
-  const [cmd, args] = video
-    ? [process.execPath, (id: string) => [...NODE_TS, join(PKG, 'scripts/render-video.ts'), body.comp, join(PROJECT, part(id))]]
-    : [process.execPath, (id: string) => [REMOTION, 'render', join(PKG, 'src/index.ts'), body.comp, join(PROJECT, part(id)), '--config', join(PKG, 'remotion.config.ts')]];
-  const job = runJob('render', label, cmd, args, {
+  // scripts/render-video.ts: a video's video in chunks it keeps between renders, a scene's composition straight.
+  const job = runJob('render', label, process.execPath, (id: string) => [...NODE_TS, join(PKG, 'scripts/render-video.ts'), body.comp, join(PROJECT, part(id))], {
     cwd: PKG,
-    // A storyboard removes its own (scripts/lib/run-dir.mjs); remotion run straight has nothing that would. On the disk,
-    // not in /tmp: Remotion starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back in tmp, and
-    // a /tmp with a quota (this machine's is RAM, with one) near it failed renders as "Chrome ran out of memory".
+    // On the disk, not in /tmp: Remotion starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back
+    // in tmp, and a /tmp with a quota (this machine's is RAM, with one) near it failed renders as "Chrome ran out of memory".
     tmp: 'vo-studio-render',
     tmpIn: join(OUT, '.tmp'),
     stopped,

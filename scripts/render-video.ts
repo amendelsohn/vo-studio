@@ -2,11 +2,11 @@
  * A video's stitched cut, rendered in chunks and joined (scripts/lib/chunks.ts says how it is cut and what each chunk's key
  * covers).
  *
- *   vo-studio render <video> [--master] [--out file.mp4] [--fresh]
+ *   vo-studio render <video> [--master] [--scene <id>] [--out file.mp4] [--fresh]
  *
- * which runs this file with the composition: Ed-<Video>-Video, or Ed-<Video>-Video-master for the master.
+ * which runs this file with the composition: Ed-<Video>-Video, or Ed-<Video>-Video-master for the master. The editor's
+ * Render runs it too. A scene's composition (Ed-<Video>-<scene>) renders whole, straight to the file, with no chunks.
  *
- * The editor's Render runs this for a whole video; a scene's own composition still renders with `remotion render`.
  * Writes out/<comp>.mp4 unless told where. Chunks are kept in out/.chunks/<comp>/, by key:
  *
  * - Parallel: BROWSERS browsers (render-settings.ts) draw chunks at once, each taking the next one to draw.
@@ -24,8 +24,8 @@
  * here isn't recorded as current on the editor's homepage; one from the editor's Render is.
  *
  * Its output is the editor's job log: "Rendered <frames>/<total>" lines (frames kept from earlier renders count as
- * rendered), "Encoded <frames>/<total>" while the join runs, and, once the file is whole, "+ <file> <size>", as
- * `remotion render` prints them. Runs under tsx, as CommonJS.
+ * rendered), "Encoded <frames>/<total>" while the join runs, and, once the file is whole, "+ <file> <size>". Runs under
+ * tsx.
  */
 import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
@@ -35,10 +35,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { BROWSER, BROWSERS, CONCURRENCY } from '../render-settings';
-import { lessonOfComp, videoComp } from '../src/doc/comp-id';
+import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
-import { listLessons } from '../editor/server/lessons';
+import { listLessons, loadLesson } from '../editor/server/lessons';
 import { OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths';
 import { ensureProjectDirs, loadProject } from '../editor/server/project';
 import { bundleOptions } from './lib/bundler';
@@ -133,6 +133,60 @@ const probe = (file: string) => {
   };
 };
 
+/**
+ * A run's directory on the disk, made its TMPDIR, so Chrome's and Remotion's tmp files go there and with it: Remotion
+ * starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back in tmp, and a /tmp with a quota (this
+ * machine's is RAM, with one) near it failed renders as "Chrome ran out of memory". The editor's Render sets TMPDIR to
+ * a directory of the job's in out/.tmp already.
+ */
+const diskRun = (name: string) => {
+  const disk = join(OUT, '.tmp');
+  if (!resolve(tmpdir()).startsWith(`${disk}/`)) {
+    mkdirSync(disk, { recursive: true });
+    process.env.TMPDIR = disk;
+  }
+  const run = runDir(name);
+  process.env.TMPDIR = run.dir;
+  return run;
+};
+
+/**
+ * A scene's own composition, drawn straight into `out`: no chunks (a scene is rendered to look at, once), and none of a
+ * video's checks, so it draws the staging as saved. It prints as a video's render does.
+ */
+const renderScene = async (comp: string, out: string) => {
+  console.log('Bundling…');
+  const run = diskRun('render-scene');
+  const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
+  const chrome = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+  try {
+    const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: chrome });
+    const total = composition.durationInFrames;
+    let said = 0;
+    let encoded = 0;
+    mkdirSync(dirname(out), { recursive: true });
+    await renderMedia({
+      composition,
+      serveUrl,
+      codec: 'h264',
+      outputLocation: out,
+      puppeteerInstance: chrome,
+      concurrency: CONCURRENCY,
+      onProgress: ({ renderedFrames, encodedFrames }) => {
+        if (Date.now() - said < 250) return;
+        said = Date.now();
+        console.log(`Rendered ${renderedFrames}/${total}`);
+        if (encodedFrames > encoded) console.log(`Encoded ${(encoded = encodedFrames)}/${total}`);
+      },
+    });
+    console.log(`Encoded ${total}/${total}`);
+    console.log(`+ ${out} ${(statSync(out).size / 1e6).toFixed(1)} MB`);
+  } finally {
+    await chrome.close({ silent: true }).catch(() => {});
+    run.remove();
+  }
+};
+
 const main = async () => {
   const pos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const flags = process.argv.slice(2).filter((a) => a.startsWith('--'));
@@ -146,9 +200,12 @@ const main = async () => {
   await loadProject();
   ensureProjectDirs();
   const lessonId = lessonOfComp(comp, listLessons().map((l) => l.id));
-  if (!lessonId || (comp !== videoComp(lessonId) && comp !== videoComp(lessonId, true))) usage(`${comp} is not a video's composition (Ed-<Video>-Video or Ed-<Video>-Video-master)`);
+  const video = !!lessonId && (comp === videoComp(lessonId) || comp === videoComp(lessonId, true));
+  const scene = !video && lessonId ? Object.keys(loadLesson(lessonId).lesson.scenes).find((id) => sceneComp(lessonId, id) === comp) : undefined;
+  if (!video && !scene) usage(`${comp} is not a video's composition (Ed-<Video>-Video or Ed-<Video>-Video-master) or a scene's (Ed-<Video>-<scene>)`);
   // Where it is written: as given (from the folder the command was run in), else out/ in the project.
   const outFile = pos[1] ? resolve(pos[1]) : join(OUT, `${comp}.mp4`);
+  if (scene) return renderScene(comp, outFile);
 
   // As the editor's renders refuse them: staging out of step with the script lacks what the script added, and an asset
   // or library doc that isn't there draws nothing.
@@ -204,17 +261,7 @@ const main = async () => {
   writeFileSync(stampsFile, JSON.stringify(stamps));
 
   console.log('Bundling…');
-  // Its run's directory on the disk, and its TMPDIR, so Chrome's and Remotion's tmp files go there and with it: Remotion
-  // starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back in tmp, and a /tmp with a quota
-  // (this machine's is RAM, with one) near it failed renders as "Chrome ran out of memory". The editor's Render sets
-  // TMPDIR to a directory of the job's in out/.tmp already.
-  const disk = join(OUT, '.tmp');
-  if (!resolve(tmpdir()).startsWith(`${disk}/`)) {
-    mkdirSync(disk, { recursive: true });
-    process.env.TMPDIR = disk;
-  }
-  const run = runDir('render-video');
-  process.env.TMPDIR = run.dir;
+  const run = diskRun('render-video');
   let browser: Browser | null = null;
   try {
     const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
