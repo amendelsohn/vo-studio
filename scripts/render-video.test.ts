@@ -122,12 +122,12 @@ const calls = (): Calls => {
   return { browsers: all.filter((c) => c.browser).length, chunks: all.filter((c) => !c.browser) };
 };
 
-/** A run of the script; with `stop`, sent SIGTERM once the fake hangs in a chunk. */
-const run = (args: string[] = [], env: Record<string, string> = {}, stop = false) =>
+/** A run of the script, of the video unless told which composition; with `stop`, sent SIGTERM once the fake hangs in a chunk. */
+const run = (args: string[] = [], env: Record<string, string> = {}, stop = false, comp = COMP) =>
   new Promise<{ code: number | null; out: string; calls: Calls }>((done) => {
     rmSync(CALLS, { force: true });
     rmSync(HUNG, { force: true });
-    const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render-video.ts'), COMP, ...args];
+    const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render-video.ts'), comp, ...args];
     // One browser of six tabs to start with, whatever this machine's cores would give it.
     const child = spawn(process.execPath, argv, { cwd: PKG, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6', VO_STUDIO_BROWSERS: '1', ...env } });
     let out = '';
@@ -465,25 +465,37 @@ describe('a chunked render', () => {
     assert.deepEqual(r.calls.chunks, []);
   });
 
-  test("a scene's composition renders whole, straight to the file, keeping no chunks", async () => {
+  test("a scene's composition, on one browser, renders whole, straight to the file, keeping no chunks", async () => {
     const file = join(OUT, 'Ed-T1-close.mp4');
-    rmSync(CALLS, { force: true });
-    const r = await new Promise<{ code: number | null; out: string }>((done) => {
-      const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render-video.ts'), 'Ed-T1-close'];
-      const child = spawn(process.execPath, argv, { cwd: PKG, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6' } });
-      let out = '';
-      child.stdout.on('data', (d) => (out += d));
-      child.stderr.on('data', (d) => (out += d));
-      child.on('close', (code) => done({ code, out }));
-    });
+    const r = await run([], {}, false, 'Ed-T1-close');
     assert.equal(r.code, 0, r.out);
-    const [call, ...more] = calls().chunks;
+    const [call, ...more] = r.calls.chunks;
     assert.deepEqual(more, []);
     assert.equal(call.from, 0);
     assert.equal(probe(file).frames, call.to);
     assert.match(r.out, new RegExp(`^Rendered ${call.to}/${call.to}$`, 'm'));
     // Said once every frame is drawn, so the editor's progress bar doesn't jump ahead and back.
     assert.ok(r.out.lastIndexOf('Rendered') < r.out.indexOf('Encoded'), r.out);
+    assert.match(r.out, new RegExp(`^\\+ ${esc(file)} [\\d.]+ MB$`, 'm'));
+    assert.equal(existsSync(CHUNKS), false);
+    assert.deepEqual(readdirSync(join(OUT, '.tmp')), []);
+  });
+
+  test("a scene's composition, on two browsers, is drawn in two halves at once and joined, keeping no chunks", async () => {
+    const file = join(OUT, 'Ed-T1-opening.mp4');
+    const r = await run([], { VO_STUDIO_BROWSERS: '2' }, false, 'Ed-T1-opening');
+    assert.equal(r.code, 0, r.out);
+    const [a, b, ...more] = r.calls.chunks.sort((x, y) => x.from - y.from);
+    assert.deepEqual(more, []);
+    assert.equal(a.from, 0);
+    assert.equal(b.from, a.to);
+    assert.ok(Math.abs(a.to - a.from - (b.to - b.from)) <= 1, JSON.stringify([a, b]));
+    const got = probe(file);
+    assert.equal(got.frames, b.to);
+    assert.ok(Math.abs(got.sound - b.to / 30) < 0.05, `${got.sound}s of sound for ${b.to} frames`);
+    assert.match(r.out, new RegExp(`^Rendered ${b.to}/${b.to}$`, 'm'));
+    assert.ok(r.out.lastIndexOf('Rendered') < r.out.indexOf('Encoded'), r.out);
+    assert.match(r.out, new RegExp(`^Encoded ${b.to}/${b.to}$`, 'm'));
     assert.match(r.out, new RegExp(`^\\+ ${esc(file)} [\\d.]+ MB$`, 'm'));
     assert.equal(existsSync(CHUNKS), false);
     assert.deepEqual(readdirSync(join(OUT, '.tmp')), []);

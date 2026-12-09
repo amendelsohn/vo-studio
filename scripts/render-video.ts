@@ -5,7 +5,7 @@
  *   vo-studio render <video> [--master] [--scene <id>] [--out file.mp4] [--fresh]
  *
  * which runs this file with the composition: Ed-<Video>-Video, or Ed-<Video>-Video-master for the master. The editor's
- * Render runs it too. A scene's composition (Ed-<Video>-<scene>) renders whole, straight to the file, with no chunks.
+ * Render runs it too. A scene's composition (Ed-<Video>-<scene>) renders with no chunks kept (renderScene).
  *
  * Writes out/<comp>.mp4 unless told where. Chunks are kept in out/.chunks/<comp>/, by key:
  *
@@ -146,28 +146,28 @@ const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: num
   });
 
 /**
- * Every video and sound file of `chunks`, joined into `out`: the video copied, the sound encoded to AAC once. The encoded
- * sound is kept beside the chunks under the key of what it sounds like, so a render whose sound didn't change (an edit
+ * The video and sound files of `keys` in `dir`, joined into `out`: the video copied, the sound encoded to AAC once. The
+ * encoded sound is kept beside them under the key of what it sounds like, so a render whose sound didn't change (an edit
  * to what a scene shows) copies it. Says that key. `part` is where a file is written until it is whole.
  */
-const joinChunks = async (chunks: Chunk[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
+const joinChunks = async (keys: string[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
   const said = { frame: 0 };
   const hash = createHash('sha256').update(JSON.stringify(SOUND));
   // What it sounds like, not how its WAVs are laid out: a chunk drawn in parts has a header of its own.
-  for (const c of chunks) {
-    const { fmt, data } = readWav(join(dir, `${c.key}.wav`));
+  for (const k of keys) {
+    const { fmt, data } = readWav(join(dir, `${k}.wav`));
     hash.update(fmt ?? '').update(data ?? '');
   }
   const key = hash.digest('hex');
   const sound = join(dir, `${key}.m4a`);
   if (!existsSync(sound)) {
     const list = join(run, 'sound.txt');
-    writeFileSync(list, chunks.map((c) => `file '${join(dir, `${c.key}.wav`)}'`).join('\n') + '\n');
+    writeFileSync(list, keys.map((k) => `file '${join(dir, `${k}.wav`)}'`).join('\n') + '\n');
     const encoding = part(key, 'm4a');
     await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...SOUND, '-y', encoding], said, total, fps);
     renameSync(encoding, sound);
   }
-  const ts = `concat:${chunks.map((c) => join(dir, `${c.key}.ts`)).join('|')}`;
+  const ts = `concat:${keys.map((k) => join(dir, `${k}.ts`)).join('|')}`;
   await ffmpeg(['-i', ts, '-i', sound, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-r', String(fps), '-movflags', '+faststart', '-y', out], said, total, fps);
   return key;
 };
@@ -200,40 +200,90 @@ const diskRun = (name: string) => {
 };
 
 /**
- * A scene's own composition, drawn straight into `out`: no chunks (a scene is rendered to look at, once), and none of a
- * video's checks, so it draws the staging as saved. It prints as a video's render does.
+ * A scene's own composition, drawn into `out`, keeping no chunks (a scene is rendered to look at, once), and with none
+ * of a video's checks, so it draws the staging as saved. It prints as a video's render does. On several browsers it is
+ * drawn in parts at once, one a browser, joined as a video's chunks are; on one, or without ffmpeg to join them, straight
+ * to the file.
  */
 const renderScene = async (comp: string, out: string) => {
   console.log('Bundling…');
   const run = diskRun('render-scene');
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
   const chrome = await openBrowser('chrome', browserOptions());
+  const others: Browser[] = [];
   try {
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: chrome });
     const total = composition.durationInFrames;
     let said = 0;
     let encoded = 0;
     mkdirSync(dirname(out), { recursive: true });
-    await renderMedia({
-      ...browserOptions(),
-      composition,
-      serveUrl,
-      codec: 'h264',
-      outputLocation: out,
-      puppeteerInstance: chrome,
-      concurrency: CONCURRENCY,
-      onProgress: ({ renderedFrames, encodedFrames }) => {
-        if (Date.now() - said < 250) return;
-        said = Date.now();
-        console.log(`Rendered ${renderedFrames}/${total}`);
-        // Remotion encodes while it draws, but the editor's progress bar reads "Encoded" as past the drawing.
-        if (renderedFrames === total && encodedFrames > encoded) console.log(`Encoded ${(encoded = encodedFrames)}/${total}`);
-      },
-    });
+    const joinable = Number.isInteger(ENCODE.sampleRate / composition.fps) && !spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error;
+    const parts = joinable ? Math.max(1, Math.min(BROWSERS, Math.floor(total / MIN_PART))) : 1;
+    if (parts > 1) {
+      others.push(...(await Promise.all(Array.from({ length: parts - 1 }, () => openBrowser('chrome', browserOptions())))));
+      const drawn = Array.from({ length: parts }, () => 0);
+      const { cancelSignal, cancel } = makeCancelSignal();
+      const file = (i: number, ext: string) => join(run.dir, `${i}.${ext}`);
+      await Promise.all(
+        [chrome, ...others].map(async (b, i) => {
+          const [from, to] = [Math.round((i * total) / parts), Math.round(((i + 1) * total) / parts)];
+          try {
+            await renderMedia({
+              ...browserOptions(),
+              composition,
+              serveUrl,
+              codec: ENCODE.codec,
+              frameRange: [from, to - 1],
+              outputLocation: file(i, 'ts'),
+              separateAudioTo: file(i, 'wav'),
+              enforceAudioTrack: true,
+              sampleRate: ENCODE.sampleRate,
+              concurrency: CONCURRENCY,
+              puppeteerInstance: b,
+              logLevel: 'warn',
+              cancelSignal,
+              onProgress: ({ renderedFrames }) => {
+                drawn[i] = renderedFrames;
+                if (Date.now() - said < 250) return;
+                said = Date.now();
+                console.log(`Rendered ${drawn.reduce((a, n) => a + n, 0)}/${total}`);
+              },
+            });
+          } catch (e) {
+            cancel();
+            throw e;
+          }
+        }),
+      );
+      console.log(`Rendered ${total}/${total}`);
+      const keys = drawn.map((_, i) => String(i));
+      await joinChunks(keys, run.dir, run.dir, out, composition.fps, total, (k, ext) => join(run.dir, `${k}.part.${ext}`));
+      const got = probe(out);
+      if (got.frames !== total) {
+        rmSync(out, { force: true });
+        throw new Error(`The joined scene has ${got.frames} frames, not ${total}.`);
+      }
+    } else
+      await renderMedia({
+        ...browserOptions(),
+        composition,
+        serveUrl,
+        codec: 'h264',
+        outputLocation: out,
+        puppeteerInstance: chrome,
+        concurrency: CONCURRENCY,
+        onProgress: ({ renderedFrames, encodedFrames }) => {
+          if (Date.now() - said < 250) return;
+          said = Date.now();
+          console.log(`Rendered ${renderedFrames}/${total}`);
+          // Remotion encodes while it draws, but the editor's progress bar reads "Encoded" as past the drawing.
+          if (renderedFrames === total && encodedFrames > encoded) console.log(`Encoded ${(encoded = encodedFrames)}/${total}`);
+        },
+      });
     if (encoded < total) console.log(`Encoded ${total}/${total}`);
     console.log(`+ ${out} ${(statSync(out).size / 1e6).toFixed(1)} MB`);
   } finally {
-    await chrome.close({ silent: true }).catch(() => {});
+    await Promise.all([chrome, ...others].map((b) => b.close({ silent: true }).catch(() => {})));
     run.remove();
   }
 };
@@ -255,7 +305,7 @@ const main = async () => {
   // Where it is written: as given (from the folder the command was run in), else out/ in the project.
   const outFile = pos[1] ? resolve(pos[1]) : join(OUT, `${comp}.mp4`);
   if (scene) return renderScene(comp, outFile);
-  // Before anything is drawn: without ffmpeg the chunks render and then can't be joined (a scene uses Remotion's own).
+  // Before anything is drawn: without ffmpeg the chunks render and then can't be joined (a scene is drawn whole then).
   if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
 
   // As the editor's renders refuse them: staging out of step with the script lacks what the script added, and an asset
@@ -449,7 +499,7 @@ const main = async () => {
     }
 
     mkdirSync(dirname(outFile), { recursive: true });
-    const sound = await joinChunks(chunks, dir, run.dir, outFile, lesson.fps, total, partial);
+    const sound = await joinChunks(chunks.map((c) => c.key), dir, run.dir, outFile, lesson.fps, total, partial);
     const got = probe(outFile);
     if (got.frames !== total || Math.abs(got.sound - total / lesson.fps) > 0.05) {
       rmSync(outFile, { force: true });
