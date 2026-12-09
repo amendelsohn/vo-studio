@@ -1303,6 +1303,8 @@ const startRender = (body: { comp: string; anyway?: boolean }) => {
       const made = join(PROJECT, part(j.id));
       if (!existsSync(made) || !statSync(made).size) throw new Error(`Stopped before it finished: ${stopped}.`);
       renameSync(made, join(PROJECT, file));
+      // Its log names the file where it is now.
+      j.log = j.log.map((l) => l.replace(made, join(PROJECT, file)));
       // A save while it ran may be in the video or not: what it changed is recorded as made from neither, so it reads
       // out of date. In a video render, only the scenes it changed (madeFrom).
       const end = renderInputs(body.comp, loadLibrary());

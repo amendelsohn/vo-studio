@@ -266,6 +266,7 @@ describe('a render', () => {
     const j = await finished((await render('ok')).id);
     assert.equal(j.status, 'done', j.error ?? '');
     assert.equal(j.result?.file, `out/${COMP}.mp4`);
+    assert.equal(j.log.at(-1), `+ ${MP4} 3 B`);
     assert.equal(readFileSync(MP4, 'utf8'), 'NEW');
     assert.notEqual(readFileSync(INPUTS, 'utf8'), 'old\n');
     assert.deepEqual(parts(), []);
