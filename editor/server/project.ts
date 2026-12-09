@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { installProject, manifestDefs, plugins, projectConfig } from '../../src/plugin/registry';
 import type { ProjectPaths, ServerExtension } from '../../src/plugin/server';
@@ -74,16 +74,42 @@ let now: LoadedProject | null = null;
 /** The project if it has finished loading, for code that can't wait (it runs inside a request, after `loadProject`). */
 export const loadedProject = (): LoadedProject | null => now;
 
+/**
+ * A project file that failed to load (the config, a plugin's server half), worded for the person who wrote it: the
+ * file, and the first line of what went wrong, where esbuild's error has the line and column. `vo` marks it for
+ * bin/hooks.mjs, which prints such an error without its stack (DEBUG=1 prints it).
+ */
+export const loadFailure = (what: string, e: unknown): Error & { vo: true } => {
+  const err = e as Error & { errors?: { text: string; location?: { file: string; line: number; column: number } | null }[] };
+  const first = err?.errors?.[0];
+  const at = first?.location ? `${relative(PROJECT, resolve(PROJECT, first.location.file))}:${first.location.line}:${first.location.column}: ` : '';
+  // Under tsx, esbuild's error is its message alone: "Transform failed with 1 error:" and then the line that says where.
+  const lines = String(err?.message ?? e).split('\n').filter((l) => l.trim() && !/^Transform failed with \d+ errors?:$/.test(l));
+  const why = (first ? `${at}${first.text}` : (lines[0] ?? String(e))).split(`${PROJECT}/`).join('./');
+  return Object.assign(new Error(`${what} could not be loaded: ${why}`, { cause: e }), { vo: true as const });
+};
+
 const load = async (): Promise<LoadedProject> => {
-  const mod = CONFIG_FILE ? await importer(CONFIG_FILE) : { default: {} };
-  const config = ((mod.default ?? mod) as ProjectConfig) ?? {};
-  installProject(config);
+  const configName = CONFIG_FILE ? relative(PROJECT, CONFIG_FILE) : '';
+  let config: ProjectConfig;
+  try {
+    const mod = CONFIG_FILE ? await importer(CONFIG_FILE) : { default: {} };
+    config = ((mod.default ?? mod) as ProjectConfig) ?? {};
+    installProject(config);
+  } catch (e) {
+    throw loadFailure(configName || 'The project config', e);
+  }
   configurePaths(config as { scripts?: string; scriptPattern?: string });
   readManifests();
   const server = new Map<string, ServerExtension>();
   for (const p of plugins()) {
     if (!p.server) continue;
-    const m = await importer(resolveFromProject(p.server));
+    let m: Record<string, unknown>;
+    try {
+      m = await importer(resolveFromProject(p.server));
+    } catch (e) {
+      throw loadFailure(`The server half of plugin ${p.name} (${p.server})`, e);
+    }
     const ext = (m.default ?? m) as ServerExtension;
     server.set(p.name, ext);
     await ext.init?.(projectPaths(p.name));

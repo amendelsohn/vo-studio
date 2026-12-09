@@ -24,3 +24,14 @@ registerHooks({
     }
   },
 });
+
+/**
+ * An error the package words for the person running it (a project file that failed to load: editor/server/project.ts
+ * `loadFailure`) prints as its message, not a stack, which would bury the one useful line. DEBUG=1 prints the stack.
+ * Any other uncaught error prints as Node would, and exits 1 as Node would.
+ */
+process.on('uncaughtException', (e) => {
+  if (e && e.vo && !process.env.DEBUG) console.error(`vo-studio: ${e.message}`);
+  else console.error(e);
+  process.exit(1);
+});

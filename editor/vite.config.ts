@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -7,7 +7,7 @@ import { aliases, configFile, singlePackages } from '../scripts/lib/bundler';
 import type { ProjectConfig } from '../src/plugin/types';
 import { HOSTS, parseHost } from './server/hosts';
 import { PKG, PROJECT, PUBLIC } from './server/paths';
-import { resolveFromProject } from './server/project';
+import { loadFailure, resolveFromProject } from './server/project';
 
 /**
  * The editor: this package's page and local API, pointed at a project (the
@@ -58,7 +58,7 @@ const api = (): Plugin => ({
       // or the first read after a change is the old config.
       for (const m of server.moduleGraph.getModulesByFile(file) ?? []) server.moduleGraph.invalidateModule(m);
       const project = await server.ssrLoadModule(resolve(__dirname, 'server/project.ts'));
-      await project.reloadProject().catch((e: Error) => server.config.logger.error(`vo-studio.config: ${e.message}`));
+      await project.reloadProject().catch((e: Error) => server.config.logger.error(`vo-studio: ${e.message}`));
       server.ws.send({ type: 'full-reload' });
     });
   },
@@ -68,7 +68,15 @@ const api = (): Plugin => ({
  * The project's config, read here to learn where each plugin's editor half is. This file runs under tsx (`vo-studio
  * editor` starts it so), which is what lets it import a TypeScript config and the plugins it names.
  */
-const projectConfig = (await import(pathToFileURL(configFile()).href)).default as ProjectConfig;
+const projectConfig = await import(pathToFileURL(configFile()).href).then(
+  (m) => m.default as ProjectConfig,
+  (e) => {
+    // Said in a line, as the commands say it (bin/hooks.mjs), rather than Vite's "failed to load config" and a stack.
+    console.error(`vo-studio: ${loadFailure(relative(PROJECT, configFile()), e).message}`);
+    if (process.env.DEBUG) console.error(e);
+    process.exit(1);
+  },
+);
 const specs = (projectConfig.plugins ?? []).flatMap((p) => (p.editor ? [p.editor] : []));
 
 /** A bare specifier's package: `my-plugin/editor` is `my-plugin`, `@me/plugin/editor` is `@me/plugin`. */
