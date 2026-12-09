@@ -152,12 +152,6 @@ export const landingWord = (sec: SceneSection, id: string): string | null => {
   return tok ? tok.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') || tok : null;
 };
 
-/** The word at an offset in a VO paragraph (or the first after it), without the punctuation around it. */
-export const wordAt = (text: string, offset: number): string | null => {
-  const w = segments(text).find((s) => s.kind === 'word' && s.end > offset);
-  return w && w.kind === 'word' ? w.text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') || w.text : null;
-};
-
 /**
  * The first cue that lands on the word at an offset of VO block `blockIndex` (or the first word after it): a marker
  * just before it, on a line of its own above it, or after the last word of the paragraph before. Null if none does.

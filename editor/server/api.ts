@@ -1226,7 +1226,7 @@ const startAlign = (lesson: string, scene: string, text: string, take?: string) 
 /* ---------------------------------------------------------------- renders */
 
 /** `anyway`: the master renders though `publishChecks` found something (the editor asked first). */
-const startRender = (body: { comp: string; still?: boolean; anyway?: boolean }) => {
+const startRender = (body: { comp: string; anyway?: boolean }) => {
   if (!/^[A-Za-z0-9-]+$/.test(body.comp ?? '')) throw new HttpError(400, 'bad composition id');
   const label = `Render ${body.comp}`;
   refuseIfRunning(label);
