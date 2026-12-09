@@ -172,6 +172,8 @@ const main = async () => {
   const fresh = flags.includes('--fresh');
   if (pos.length < 1 || pos.length > 2) usage(pos.length ? `one composition and where to write it, not ${pos.join(', ')}` : 'which composition?');
   const comp = pos[0];
+  // Before anything is drawn: without ffmpeg the chunks render and then can't be joined.
+  if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
   // The project's plugins, before any document is read or checked.
   await loadProject();
   ensureProjectDirs();

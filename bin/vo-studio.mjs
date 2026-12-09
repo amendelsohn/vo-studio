@@ -3,7 +3,7 @@
  * The `vo-studio` command. It runs this package's scripts (which are TypeScript, run through tsx) against the project in
  * the current folder, or the one `--project <dir>` or `VO_STUDIO_PROJECT` names.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -160,6 +160,9 @@ or on localhost. --cert and --key serve https.`}
       console.error(`vo-studio: port ${listenPort} is in use. Is the editor already running? Open http://localhost:${listenPort}, or start this one with --port ${listenPort + 2}.`);
       process.exit(1);
     }
+    // The editor runs without ffmpeg, but a take can't be saved nor a video rendered: said now, not at the first recording.
+    if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error)
+      console.warn('vo-studio: ffmpeg is not on the PATH. The editor opens, but saving a take and rendering need it: see docs/quick-start.md.');
     // Stopped (Ctrl+C, or SIGTERM from a service manager such as systemd) is how the editor ends, not a failure.
     let stopped = false;
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (stopped = true));
