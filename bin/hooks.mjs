@@ -13,20 +13,40 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const here = pathToFileURL(join(PKG, 'package.json')).href;
 const bare = (s) => !s.startsWith('.') && !s.startsWith('/') && !/^[a-z][a-z0-9+.-]*:/i.test(s);
 
+/**
+ * `specifier` resolved from this package, for a require() (a project whose files are CommonJS): it resolves from the file
+ * that made it, whatever parentURL says. That comes back through this hook, from here. If it isn't found here either,
+ * the error is the one the project's file got.
+ */
+const fromHere = (specifier, e) => {
+  try {
+    return { url: pathToFileURL(createRequire(here).resolve(specifier)).href, shortCircuit: true };
+  } catch {
+    throw e;
+  }
+};
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === 'vo-studio' || specifier.startsWith('vo-studio/')) {
-      const r = nextResolve(specifier, { ...context, parentURL: here });
-      // A require() (a project whose files are CommonJS) resolves from the file that made it, whatever parentURL says,
-      // so it finds the project's own install: resolved from here instead (that comes back through this hook, from here).
-      if (r.url.startsWith(pathToFileURL(PKG + '/').href)) return r;
-      return { url: pathToFileURL(createRequire(here).resolve(specifier)).href, shortCircuit: true };
+      let r;
+      try {
+        r = nextResolve(specifier, { ...context, parentURL: here });
+      } catch (e) {
+        return fromHere(specifier, e);
+      }
+      // A require() finds the project's own install, if it has one.
+      return r.url.startsWith(pathToFileURL(PKG + '/').href) ? r : fromHere(specifier, null);
     }
     try {
       return nextResolve(specifier, context);
     } catch (e) {
       if (!bare(specifier) || context.parentURL?.startsWith(pathToFileURL(PKG + '/').href)) throw e;
-      return nextResolve(specifier, { ...context, parentURL: here });
+      try {
+        return nextResolve(specifier, { ...context, parentURL: here });
+      } catch {
+        return fromHere(specifier, e);
+      }
     }
   },
 });

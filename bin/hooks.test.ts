@@ -1,6 +1,7 @@
 // `vo-studio` imported from a project's file is the package that is running, whatever version the project has
-// installed, so there is one plugin registry: for a project whose files are ES modules, and for one whose files are
-// CommonJS (a require() resolves from the file that made it).
+// installed (or none), so there is one plugin registry, and a package the project doesn't have (react) is this
+// package's: for a project whose files are ES modules, and for one whose files are CommonJS (a require() resolves from
+// the file that made it).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,3 +31,26 @@ for (const type of ['module', 'commonjs']) {
     assert.equal(r.stdout.trim(), 'running');
   });
 }
+
+for (const type of ['module', 'commonjs']) {
+  test(`a project whose files are ${type === 'module' ? 'ES modules' : 'CommonJS'}, with nothing installed, gets vo-studio and react from the running package`, () => {
+    const project = join(DIR, `${type}-bare`);
+    mkdirSync(project, { recursive: true });
+    writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'project', type }));
+    writeFileSync(join(project, 'probe.ts'), "import * as plugin from 'vo-studio/plugin';\nimport React from 'react';\nconsole.log(typeof plugin.definePlugin, typeof React.createElement);\n");
+    const r = spawnSync(process.execPath, ['--import', TSX, '--import', HOOKS, join(project, 'probe.ts')], { cwd: project, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'function function');
+  });
+}
+
+test('a package neither the project nor the running package has fails as the project file would', () => {
+  const project = join(DIR, 'missing');
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ name: 'project', type: 'commonjs' }));
+  writeFileSync(join(project, 'probe.ts'), "import 'no-such-package';\n");
+  const r = spawnSync(process.execPath, ['--import', TSX, '--import', HOOKS, join(project, 'probe.ts')], { cwd: project, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Cannot find module 'no-such-package'/);
+  assert.match(r.stderr, /probe\.ts/);
+});
