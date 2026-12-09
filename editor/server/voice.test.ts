@@ -228,6 +228,19 @@ describe('what a take read, kept beside it', () => {
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${up.id}`)).status, 200);
     assert.equal(existsSync(orig), false);
   });
+  test("a take ffprobe can't read is listed at no length, can't be put in use, and leaves the one in use as it was", async () => {
+    const good = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    assert.equal((await api('POST', `/api/takes/T1/ladder/${good.id}/use`)).status, 200);
+    const before = readFileSync(join(VO, 'ladder.m4a'));
+    const id = '2026-01-01T00-00-00-000Z';
+    writeFileSync(join(VO, 'takes', `ladder.${id}.m4a`), 'cut short');
+    const { status, takes } = (await api('GET', '/api/takes/T1/ladder')) as { status: number; takes: { id: string; duration: number }[] };
+    assert.equal(status, 200);
+    assert.equal(takes.find((t) => t.id === id)?.duration, 0);
+    assert.equal((await api('POST', `/api/takes/T1/ladder/${id}/use`)).status, 400);
+    assert.deepEqual(readFileSync(join(VO, 'ladder.m4a')), before);
+    assert.equal((await api('DELETE', `/api/takes/T1/ladder/${id}`)).status, 200);
+  });
   test("an upload ffmpeg can't read leaves nothing behind", async () => {
     const bad = await api('POST', '/api/audio/T1/ladder', Buffer.from('not audio'));
     assert.equal(bad.status, 400);

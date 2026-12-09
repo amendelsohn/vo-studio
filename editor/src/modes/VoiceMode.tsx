@@ -1050,7 +1050,7 @@ export const VoiceMode: React.FC = () => {
                           <button className="small" disabled={!!busy || recording} onClick={() => void use(t.id)} title="Time the scene to this take">
                             Use
                           </button>
-                          {!t.current && (
+                          {!t.current && !s.locked && (
                             <button className="small danger" disabled={!!busy || recording} onClick={() => void discard(t, label)} title="Delete this take">
                               ×
                             </button>

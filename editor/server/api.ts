@@ -1030,10 +1030,15 @@ const listTakes = (lesson: string, scene: string): { takes: TakeInfo[] } => {
       const file = takePath(lesson, scene, id, 'm4a');
       const read = readOf(lesson, scene, id);
       const level = levelFile(lesson, scene, id);
+      // One ffprobe can't read (a file cut short, copied in by hand) is listed at no length, so it can still be deleted.
+      let duration = 0;
+      try {
+        duration = durationOf(file);
+      } catch {}
       return {
         id,
         src: rel(file),
-        duration: durationOf(file),
+        duration,
         aligned: existsSync(takePath(lesson, scene, id, 'words.json')),
         current: sameFile(file, cur),
         ...(read ? { read } : {}),
@@ -1089,6 +1094,8 @@ const useTake = (lesson: string, scene: string, id: string) => {
   sceneOk(scene);
   const file = takePath(lesson, scene, id, 'm4a');
   if (!existsSync(file)) throw new HttpError(404, 'that take is gone');
+  // Read before anything is written: a take ffprobe can't read leaves the one in use as it was.
+  const duration = durationOf(file);
   writeAtomic(inUse(lesson, scene, 'm4a'), readFileSync(file));
   // An alignment that can't be read comes along as none: the scene is timed by the take's length until it is aligned again.
   const words = takePath(lesson, scene, id, 'words.json');
@@ -1100,10 +1107,12 @@ const useTake = (lesson: string, scene: string, id: string) => {
   }
   if (aligned) writeAtomic(inUse(lesson, scene, 'words.json'), readFileSync(words));
   else rmSync(inUse(lesson, scene, 'words.json'), { force: true });
-  return { src: rel(inUse(lesson, scene, 'm4a')), duration: durationOf(file), take: id, words: aligned ? rel(inUse(lesson, scene, 'words.json')) : undefined, read: readOf(lesson, scene, id) };
+  return { src: rel(inUse(lesson, scene, 'm4a')), duration, take: id, words: aligned ? rel(inUse(lesson, scene, 'words.json')) : undefined, read: readOf(lesson, scene, id) };
 };
 
 const deleteTake = (lesson: string, scene: string, id: string) => {
+  // A recording is the author's, kept nowhere else (takes/ is gitignored): the agents' editor leaves them alone.
+  if (LOCKED) throw new HttpError(423, "This editor is locked (the agents' editor): takes are the author's to delete.");
   sceneOk(scene);
   const file = takePath(lesson, scene, id, 'm4a');
   if (sameFile(file, inUse(lesson, scene, 'm4a'))) throw new HttpError(409, 'that take is in use: put another in use first');

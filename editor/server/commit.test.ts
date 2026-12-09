@@ -227,6 +227,14 @@ describe('one video, written by the author and an agent', () => {
     return ap.lineStatus(join(repo.root, rel), text).get(n);
   };
 
+  test("the locked editor doesn't delete a take: the recording is the author's, kept nowhere else", async () => {
+    const take = `${R}/public/vo/T1/takes/opening.2026-01-01T00-00-00-000Z.m4a`;
+    write(take, 'a take');
+    const r = await call(lockedUrl, 'DELETE', '/api/takes/T1/opening/2026-01-01T00-00-00-000Z');
+    assert.equal(r.status, 423);
+    assert.ok(existsSync(join(repo.root, take)));
+  });
+
   describe('the VO lines that become theirs', () => {
     test('to start with, the AI line is a draft and the author line approved', () => {
       assert.equal(lineOf(SCRIPT, AI_LINE), 'draft');
