@@ -35,11 +35,11 @@
  * Runs under tsx, for the editor's server code.
  */
 import { bundle } from '@remotion/bundler';
-import { getCompositions, openBrowser, renderFrames } from '@remotion/renderer';
+import { openBrowser, renderFrames, selectComposition } from '@remotion/renderer';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scenesOf } from '../editor/shared/script-md.ts';
-import { edPrefix, sceneComp } from '../src/doc/comp-id.ts';
+import { sceneComp } from '../src/doc/comp-id.ts';
 import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCss, stillsJs, storyboardLesson, warningsHtml } from '../editor/server/storyboard.ts';
 import { runDir } from './lib/run-dir.mjs';
 import { bundleOptions, bundleShapers } from './lib/bundler.ts';
@@ -120,13 +120,26 @@ try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
   const code = bundleCodeHash(join(run.dir, 'bundle'), { pkg: PKG, project: PROJECT }, bundleShapers());
   browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
-  const comps = await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser });
+  // Each scene's composition, a few at a time: getCompositions would hand back every composition in the project, each
+  // with its props (the library again in each), over a second on a big project.
+  const comps = new Map();
+  let next = 0;
+  const select = async () => {
+    for (let sec; (sec = secs[next++]); ) {
+      try {
+        comps.set(sec.id, await selectComposition({ serveUrl, id: sceneComp(lesson.id, sec.id), inputProps: {}, puppeteerInstance: browser }));
+      } catch (e) {
+        if (!/Could not find composition with ID /.test(e.message)) throw e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, secs.length) }, select));
   // The library as the bundle draws it: a scene's instances settle on their docs' own beats too.
-  const library = comps.find((c) => c.id.startsWith(edPrefix(lesson.id)))?.props?.library;
+  const library = [...comps.values()][0]?.props?.library;
   const total = secs.reduce((n, s) => n + beatsOf(s, lesson.scenes[s.id], settle, library).length, 0);
   for (const sec of secs) {
     const scene = lesson.scenes[sec.id];
-    const comp = comps.find((c) => c.id === sceneComp(lesson.id, sec.id));
+    const comp = comps.get(sec.id);
     if (!comp) {
       console.error(`  ${sec.id}: no composition (save the video in the editor), skipped`);
       continue;

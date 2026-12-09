@@ -828,7 +828,7 @@ describe("the page's own words", () => {
 /**
  * The render scripts with Remotion stubbed by a loader hook. bundle() puts a file where it was asked to put the bundle,
  * or, asked nowhere, in a directory of its own (Remotion's is in tmp, the stub's in the scratch project), and prints
- * where. getCompositions() finds nothing, or throws with STUB=throw. With STUB=hang the bundle never finishes.
+ * where. getCompositions() and selectComposition() find nothing, or throw with STUB=throw. With STUB=hang the bundle never finishes.
  */
 describe("the render scripts' bundle", () => {
   const STUBS = join(ROOT, '.stub-remotion');
@@ -849,6 +849,10 @@ export const bundle = async ({ outDir }) => {
 export const getCompositions = async () => {
   if (process.env.STUB === 'throw') throw new Error('stub: no compositions');
   return [];
+};
+export const selectComposition = async ({ id }) => {
+  if (process.env.STUB === 'throw') throw new Error('stub: no compositions');
+  throw new Error('Error: Could not find composition with ID ' + id + '. Available compositions: ');
 };
 export const openBrowser = async () => ({ close: async () => {} });
 export const renderStill = async () => {};
@@ -922,10 +926,12 @@ describe("the storyboard's stills, kept between runs", () => {
 import { join } from 'node:path';
 export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
 export const openBrowser = async () => ({ close: async () => {} });
-export const getCompositions = async () => {
+export const selectComposition = async ({ id }) => {
   const lesson = JSON.parse(readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));
+  const scene = id.slice('Ed-T1-'.length);
+  if (!lesson.scenes[scene]) throw new Error('Error: Could not find composition with ID ' + id);
   const library = { components: {}, layouts: {}, templates: {} };
-  return lesson.order.map((id) => ({ id: 'Ed-T1-' + id, width: 1920, height: 1080, fps: lesson.fps, durationInFrames: lesson.scenes[id].timing.end, props: { scene: lesson.scenes[id], library } }));
+  return { id, width: 1920, height: 1080, fps: lesson.fps, durationInFrames: lesson.scenes[scene].timing.end, props: { scene: lesson.scenes[scene], library } };
 };
 export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
   for (const f of frames) {
