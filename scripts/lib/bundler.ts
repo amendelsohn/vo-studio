@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { CONFIG_FILE, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { CONFIG_FILE, CONTENT, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
 
 /**
  * How a bundler (webpack for renders, Vite for the editor) is pointed at a
@@ -48,7 +49,16 @@ export const aliases = (): { find: string; exact: boolean; to: string }[] => [
   { find: 'vo-studio', exact: false, to: PKG },
 ];
 
-type WebpackConfig = { resolve?: { alias?: Record<string, string>; extensions?: string[]; symlinks?: boolean; modules?: string[] } } & Record<string, unknown>;
+type WebpackConfig = { resolve?: { alias?: Record<string, string>; extensions?: string[]; symlinks?: boolean; modules?: string[] }; plugins?: unknown[] } & Record<string, unknown>;
+
+/** Every file a bundle was built from, as webpack read them, listed beside it (for its code's hash). */
+const BUILT_FROM = 'vo-studio-files.json';
+
+type Compilation = { outputOptions: { path?: string }; fileDependencies: Iterable<string> };
+const listBuiltFrom = {
+  apply: (compiler: { hooks: { afterEmit: { tap: (name: string, fn: (c: Compilation) => void) => void } } }) =>
+    compiler.hooks.afterEmit.tap('vo-studio', (c) => c.outputOptions.path && writeFileSync(join(c.outputOptions.path, BUILT_FROM), JSON.stringify([...c.fileDependencies]))),
+};
 
 /** The override every Remotion bundle of a project takes. */
 export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
@@ -63,6 +73,7 @@ export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
     // without installing anything, and a plugin that has its own React or Remotion gets this one, since two break.
     modules: [...packageModules(), ...(config.resolve?.modules ?? ['node_modules'])],
   },
+  plugins: [...(config.plugins ?? []), listBuiltFrom],
 });
 
 /**
@@ -77,7 +88,36 @@ export const bundleOptions = () => ({
 });
 
 /**
- * What shapes a render's bundle without being in it, for its code's hash (scripts/lib/chunks.ts `bundleCodeHash`): this
- * file, which sets webpack up, and the renderer's version.
+ * The code a render draws with, hashed: every file webpack read to build the bundle in `bundleDir` (the renderer, the
+ * packages it takes in, the project's config and plugins and whatever they import: JSON, images, fonts, modules loaded
+ * later), this file, which sets webpack up, and the renderer's version. Not the project's content/ (a chunk's key has
+ * what it draws) or public/ (compared with the last run's). A file no render draws with (a script, a plugin's server
+ * half, a test, the docs) changes nothing. Each is named from the package or the project, a package's own from its
+ * node_modules folder, never by where they are on the disk, so the same code in another folder keeps the chunks.
+ * Without the list, or with one that misses the entry point, the bundle itself: it holds the content too, so then
+ * every save renders every chunk again, which is slow but never wrong.
  */
-export const bundleShapers = (): string[] => [join(PKG, 'scripts/lib/bundler.ts'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
+export const bundleCodeHash = (bundleDir: string): string => {
+  const h = createHash('sha256');
+  const list = join(bundleDir, BUILT_FROM);
+  if (!existsSync(list)) return h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
+  const inside = (root: string, f: string) => {
+    const rel = relative(root, f);
+    return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null;
+  };
+  const shapers = [join(PKG, 'scripts/lib/bundler.ts'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
+  const read = (JSON.parse(readFileSync(list, 'utf8')) as string[]).filter((f) => !inside(CONTENT, f) && !inside(PUBLIC, f));
+  const files = [...new Set([...read, ...shapers])].filter((f) => existsSync(f) && statSync(f).isFile());
+  if (!files.includes(join(PKG, 'src', 'index.ts'))) return h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
+  const name = (f: string) => {
+    const nm = f.lastIndexOf(`${sep}node_modules${sep}`);
+    if (nm >= 0) return f.slice(nm + 1);
+    const own = inside(PROJECT, f);
+    if (own) return `project/${own}`;
+    const pkg = inside(PKG, f);
+    return pkg ? `vo-studio/${pkg}` : f;
+  };
+  const named = files.map((f) => [name(f), f] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [n, f] of named) h.update(n).update('\0').update(readFileSync(f)).update('\0');
+  return h.digest('hex');
+};

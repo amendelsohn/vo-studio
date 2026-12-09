@@ -42,12 +42,12 @@ import { scenesOf } from '../editor/shared/script-md.ts';
 import { sceneComp } from '../src/doc/comp-id.ts';
 import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCss, stillsJs, storyboardLesson, warningsHtml } from '../editor/server/storyboard.ts';
 import { runDir } from './lib/run-dir.mjs';
-import { bundleOptions, bundleShapers } from './lib/bundler.ts';
-import { assetStamps, bundleCodeHash, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
+import { bundleCodeHash, bundleOptions } from './lib/bundler.ts';
+import { assetStamps, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
 import { BROWSER, CONCURRENCY } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { drawnScene } from '../editor/server/overview.ts';
-import { OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths.ts';
+import { OUT, PUBLIC } from '../editor/server/paths.ts';
 
 // The project's plugins, before any document is read.
 await loadProject();
@@ -118,7 +118,7 @@ let browser = null;
 const secs = scenesOf(script);
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-  const code = bundleCodeHash(join(run.dir, 'bundle'), { pkg: PKG, project: PROJECT }, bundleShapers());
+  const code = bundleCodeHash(join(run.dir, 'bundle'));
   browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
   // Each scene's composition, a few at a time: getCompositions would hand back every composition in the project, each
   // with its props (the library again in each), over a second on a big project.

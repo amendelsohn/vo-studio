@@ -57,14 +57,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const note = (o) => fs.appendFileSync(${JSON.stringify(CALLS)}, JSON.stringify(o) + '\\n');
 const tries = {};
-// A bundle of the renderer's entry point and the project's config, and of FAKE_BUNDLED's files (a JSON list), listed
-// in its source map as webpack names them: from the package's folder.
-exports.bundle = async ({ outDir }) => {
+// A bundle of the renderer's entry point, the project's config and its videos, and FAKE_BUNDLED's files (a JSON list),
+// listed beside it as the bundle's webpack override does.
+exports.bundle = async ({ outDir, webpackOverride }) => {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'bundle.js'), '// the bundle');
-  const files = [${JSON.stringify(join(ROOT, 'vo-studio.config.ts'))}, ...JSON.parse(process.env.FAKE_BUNDLED || '[]')];
-  const sources = ['./src/index.ts', ...files.map((f) => path.relative(${JSON.stringify(PKG)}, f)), 'webpack/bootstrap'];
-  fs.writeFileSync(path.join(outDir, 'bundle.js.map'), JSON.stringify({ version: 3, sources }));
+  const files = [${JSON.stringify(join(PKG, 'src/index.ts'))}, ${JSON.stringify(join(ROOT, 'vo-studio.config.ts'))}, ${JSON.stringify(SIDECAR)}, ...JSON.parse(process.env.FAKE_BUNDLED || '[]')];
+  const { plugins } = webpackOverride({});
+  for (const p of plugins) p.apply({ hooks: { afterEmit: { tap: (_, fn) => fn({ outputOptions: { path: outDir }, fileDependencies: new Set(files) }) } } });
   return outDir;
 };
 exports.openBrowser = async () => (note({ browser: true }), { close: async () => {} });
@@ -366,9 +366,10 @@ describe('a chunked render', () => {
     mkdirSync(join(ROOT, 'plugins'), { recursive: true });
     mkdirSync(join(ROOT, 'scripts'), { recursive: true });
     writeFileSync(join(ROOT, 'plugins/local.tsx'), 'export const drawn = 1;\n');
+    writeFileSync(join(ROOT, 'plugins/data.json'), '{ "bars": 1 }\n');
     writeFileSync(join(ROOT, 'plugins/server.ts'), 'export const served = 1;\n');
     writeFileSync(join(ROOT, 'scripts/tool.mjs'), 'console.log(1);\n');
-    const env = { FAKE_BUNDLED: JSON.stringify([join(ROOT, 'plugins/local.tsx')]) };
+    const env = { FAKE_BUNDLED: JSON.stringify([join(ROOT, 'plugins/local.tsx'), join(ROOT, 'plugins/data.json')]) };
     try {
       await run([], env);
       const kept = await run([], env);
@@ -381,6 +382,9 @@ describe('a chunked render', () => {
       const r = await run([], env);
       assert.equal(r.code, 0, r.out);
       assert.equal(r.calls.chunks.length, plan().chunks.length);
+      // Data it imports is code the render draws with too.
+      writeFileSync(join(ROOT, 'plugins/data.json'), '{ "bars": 2 }\n');
+      assert.equal((await run([], env)).calls.chunks.length, plan().chunks.length);
     } finally {
       rmSync(join(ROOT, 'plugins'), { recursive: true, force: true });
       rmSync(join(ROOT, 'scripts/tool.mjs'), { force: true });

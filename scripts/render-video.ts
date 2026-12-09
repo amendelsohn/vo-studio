@@ -40,11 +40,11 @@ import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
 import { listLessons, loadLesson } from '../editor/server/lessons';
-import { OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths';
+import { OUT, PUBLIC } from '../editor/server/paths';
 import { ensureProjectDirs, loadProject } from '../editor/server/project';
-import { bundleOptions, bundleShapers } from './lib/bundler';
+import { bundleCodeHash, bundleOptions } from './lib/bundler';
 import { lessonInStep } from '../editor/server/storyboard';
-import { ENCODE, assetStamps, bundleCodeHash, changedAssets, planChunks, sha256, type Chunk } from './lib/chunks';
+import { ENCODE, assetStamps, changedAssets, planChunks, sha256, type Chunk } from './lib/chunks';
 import { runDir } from './lib/run-dir.mjs';
 
 /**
@@ -291,7 +291,7 @@ const main = async () => {
     const srcs = [...new Set(Object.values(lesson.scenes).flatMap((s) => (s.audio ? [s.audio.src] : [])))];
     const takes = Object.fromEntries(srcs.map((src) => [src, existsSync(join(PUBLIC, src)) ? sha256(readFileSync(join(PUBLIC, src))) : null]));
     const takeStats = Object.fromEntries(srcs.map((src) => [src, takeStat(src)]));
-    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle'), { pkg: PKG, project: PROJECT }, bundleShapers()), takes });
+    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle')), takes });
     if (total !== composition.durationInFrames) throw new Error(`The plan is ${total} frames and ${comp} is ${composition.durationInFrames}: render-video.ts and the composition disagree on its length.`);
     const perFrame = ENCODE.sampleRate / lesson.fps;
     const have = (c: Chunk) => existsSync(join(dir, `${c.key}.ts`)) && existsSync(join(dir, `${c.key}.wav`));
