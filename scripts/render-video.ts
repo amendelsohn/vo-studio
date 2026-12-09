@@ -9,7 +9,9 @@
  *
  * Writes out/<comp>.mp4 unless told where. Chunks are kept in out/.chunks/<comp>/, by key:
  *
- * - Parallel: BROWSERS browsers (render-settings.ts) draw chunks at once, each taking the next one to draw.
+ * - Parallel: BROWSERS browsers (render-settings.ts) draw chunks at once, each taking the next one to draw, longest
+ *   first. A chunk longer than its share of them (an edit to one scene leaves a few to draw) is drawn in parts at
+ *   once, joined into the chunk when the last is drawn.
  * - Fault tolerant: a chunk that fails renders again with a new browser, up to three tries, before the render fails.
  *   The chunks it finished are kept, so the next render starts where it stopped.
  * - Incremental: a chunk whose key is already there isn't rendered again. An edit to one scene renders that scene's
@@ -54,6 +56,12 @@ import { runDir } from './lib/run-dir.mjs';
  */
 const TRIES = 3;
 
+/**
+ * The fewest frames a part of a chunk is drawn in. A render with little to draw (an edit to one scene) splits a chunk
+ * longer than its share of the browsers into parts they draw at once; each costs about half a second to start.
+ */
+const MIN_PART = 240;
+
 type Browser = Awaited<ReturnType<typeof openBrowser>>;
 
 const usage = (why: string): never => {
@@ -71,23 +79,41 @@ const running = (pid: number) => {
   }
 };
 
-/** A WAV's length in samples a channel, from its header: what the chunk's sound covers. */
-const wavSamples = (file: string): number => {
+/** A WAV's format chunk and its sound: the data chunk's bytes. */
+const readWav = (file: string): { fmt: Buffer | null; data: Buffer | null } => {
   const b = readFileSync(file);
-  let channels = 0;
-  let bits = 0;
+  let fmt: Buffer | null = null;
   for (let at = 12; at + 8 <= b.length; ) {
     const id = b.toString('latin1', at, at + 4);
     const size = b.readUInt32LE(at + 4);
-    if (id === 'fmt ') {
-      channels = b.readUInt16LE(at + 10);
-      bits = b.readUInt16LE(at + 22);
-    }
+    if (id === 'fmt ') fmt = b.subarray(at + 8, at + 8 + size);
     // A data chunk's size is all of the file after it when ffmpeg couldn't seek back to write it (0 or 0xFFFFFFFF).
-    if (id === 'data') return Math.floor((size && size !== 0xffffffff ? size : b.length - at - 8) / ((channels * bits) / 8));
+    if (id === 'data') return { fmt, data: b.subarray(at + 8, size && size !== 0xffffffff ? at + 8 + size : b.length) };
     at += 8 + size + (size % 2);
   }
-  return -1;
+  return { fmt, data: null };
+};
+
+/** A WAV's length in samples a channel: what the chunk's sound covers. */
+const wavSamples = (file: string): number => {
+  const { fmt, data } = readWav(file);
+  return fmt && data ? Math.floor(data.length / ((fmt.readUInt16LE(2) * fmt.readUInt16LE(14)) / 8)) : -1;
+};
+
+/** The sound of `files` one after another, as one WAV in `out`: they are parts of one chunk, in one format. */
+const joinWavs = (files: string[], out: string) => {
+  const wavs = files.map(readWav);
+  const fmt = wavs[0].fmt!;
+  const size = wavs.reduce((n, w) => n + w.data!.length, 0);
+  const head = Buffer.alloc(28 + fmt.length);
+  head.write('RIFF', 0, 'latin1');
+  head.writeUInt32LE(20 + fmt.length + size, 4);
+  head.write('WAVEfmt ', 8, 'latin1');
+  head.writeUInt32LE(fmt.length, 16);
+  fmt.copy(head, 20);
+  head.write('data', 20 + fmt.length, 'latin1');
+  head.writeUInt32LE(size, 24 + fmt.length);
+  writeFileSync(out, Buffer.concat([head, ...wavs.map((w) => w.data!)]));
 };
 
 /** A take's size, change time and inode: a take put in use while the render runs changes one of them. */
@@ -127,7 +153,11 @@ const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: num
 const joinChunks = async (chunks: Chunk[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
   const said = { frame: 0 };
   const hash = createHash('sha256').update(JSON.stringify(SOUND));
-  for (const c of chunks) hash.update(readFileSync(join(dir, `${c.key}.wav`)));
+  // What it sounds like, not how its WAVs are laid out: a chunk drawn in parts has a header of its own.
+  for (const c of chunks) {
+    const { fmt, data } = readWav(join(dir, `${c.key}.wav`));
+    hash.update(fmt ?? '').update(data ?? '');
+  }
   const key = hash.digest('hex');
   const sound = join(dir, `${key}.m4a`);
   if (!existsSync(sound)) {
@@ -265,7 +295,7 @@ const main = async () => {
     if (existsSync(lock) && readFileSync(lock, 'utf8') === String(process.pid)) rmSync(lock, { force: true });
   });
   for (const f of readdirSync(dir)) {
-    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(ts|wav|m4a)$/.exec(f)?.[1]);
+    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(\d+\.)?(ts|wav|m4a)$/.exec(f)?.[1]);
     if (pid && !running(pid)) rmSync(join(dir, f), { force: true });
   }
 
@@ -303,10 +333,21 @@ const main = async () => {
       `${chunks.length} chunks: ${chunks.length - todo.length} kept from earlier renders (${done} frames), ${todo.length} to render (${total - done} frames).`,
     );
     console.log(`Rendered ${done}/${total}`);
-    // Each chunk to draw once, however many times the video shows its frames (the same frames of the same clips).
-    const queue = [...new Map(todo.map((c) => [c.key, c])).values()];
-    const frames = new Map<string, number>();
-    for (const c of todo) frames.set(c.key, (frames.get(c.key) ?? 0) + c.to - c.from);
+    // Each chunk to draw once, however many times the video shows its frames (the same frames of the same clips). One
+    // longer than its share of the browsers is drawn in parts at once, so a few chunks to draw keep them all busy. With
+    // several, the longest go first, so no browser is left with a long one at the end; with one, in the video's order.
+    const unique = [...new Map(todo.map((c) => [c.key, c])).values()];
+    const share = Math.ceil(len(unique) / BROWSERS);
+    const queue = unique
+      .flatMap((c) => {
+        const n = c.to - c.from;
+        const parts = Math.max(1, Math.min(Math.ceil(n / share), Math.floor(n / MIN_PART)));
+        return Array.from({ length: parts }, (_, i) => ({ c, part: i, parts, from: c.from + Math.round((i * n) / parts), to: c.from + Math.round(((i + 1) * n) / parts) }));
+      })
+      .sort((a, b) => (BROWSERS > 1 ? b.to - b.from - (a.to - a.from) : 0));
+    const left = new Map(unique.map((c) => [c.key, queue.filter((p) => p.c === c).length]));
+    const shown = new Map<string, number>();
+    for (const c of todo) shown.set(c.key, (shown.get(c.key) ?? 0) + 1);
     // Frames drawn of the chunk each browser is on.
     const drawing = new Map<number, number>();
     let said = 0;
@@ -321,17 +362,18 @@ const main = async () => {
     const draw = async (w: number, mine: Browser) => {
       let tabs = CONCURRENCY;
       try {
-        for (let c: Chunk | undefined; !failure && (c = queue.shift()); ) {
-          const name = `Chunk ${todo.indexOf(c) + 1} of ${todo.length} (${c.label})`;
+        for (let next: (typeof queue)[number] | undefined; !failure && (next = queue.shift()); ) {
+          const { c, part, parts, from, to } = next;
+          const name = `Chunk ${todo.indexOf(c) + 1} of ${todo.length} (${c.label}${parts > 1 ? `, part ${part + 1} of ${parts}` : ''})`;
+          const ts = partial(c.key, parts > 1 ? `${part}.ts` : 'ts');
+          const wav = partial(c.key, parts > 1 ? `${part}.wav` : 'wav');
           for (let attempt = 1; ; attempt++) {
-            const ts = partial(c.key, 'ts');
-            const wav = partial(c.key, 'wav');
             try {
               await renderMedia({
                 composition,
                 serveUrl,
                 codec: ENCODE.codec,
-                frameRange: [c.from, c.to - 1],
+                frameRange: [from, to - 1],
                 outputLocation: ts,
                 separateAudioTo: wav,
                 enforceAudioTrack: true,
@@ -342,17 +384,15 @@ const main = async () => {
                 logLevel: 'warn',
                 cancelSignal,
                 onProgress: ({ renderedFrames }) => {
-                  drawing.set(w, Math.min(renderedFrames, c!.to - c!.from));
+                  drawing.set(w, Math.min(renderedFrames, to - from) * shown.get(c.key)!);
                   say();
                 },
               });
               const samples = wavSamples(wav);
-              if (Number.isInteger(perFrame) && samples !== (c.to - c.from) * perFrame)
-                throw new Error(`its sound is ${samples} samples, not ${(c.to - c.from) * perFrame}: it would put the sound after it out of step`);
+              if (Number.isInteger(perFrame) && samples !== (to - from) * perFrame)
+                throw new Error(`its sound is ${samples} samples, not ${(to - from) * perFrame}: it would put the sound after it out of step`);
               const moved = c.scenes.map((id) => lesson.scenes[id]?.audio?.src).filter((src): src is string => !!src && takeStat(src) !== takeStats[src]);
               if (moved.length) throw Object.assign(new Error(`public/${moved[0]} changed while it rendered: render again`), { final: true });
-              renameSync(wav, join(dir, `${c.key}.wav`));
-              renameSync(ts, join(dir, `${c.key}.ts`));
               break;
             } catch (e) {
               rmSync(ts, { force: true });
@@ -369,7 +409,20 @@ const main = async () => {
             }
           }
           drawing.delete(w);
-          done += frames.get(c.key)!;
+          done += (to - from) * shown.get(c.key)!;
+          // The chunk, once its last part is drawn: its parts' video one after another (as the join puts chunks), and
+          // their sound under one header.
+          left.set(c.key, left.get(c.key)! - 1);
+          if (parts > 1 && left.get(c.key) === 0) {
+            const each = (ext: string) => Array.from({ length: parts }, (_, i) => partial(c.key, `${i}.${ext}`));
+            writeFileSync(partial(c.key, 'ts'), Buffer.concat(each('ts').map((f) => readFileSync(f))));
+            joinWavs(each('wav'), partial(c.key, 'wav'));
+            for (const f of [...each('ts'), ...each('wav')]) rmSync(f, { force: true });
+          }
+          if (left.get(c.key) === 0) {
+            renameSync(partial(c.key, 'wav'), join(dir, `${c.key}.wav`));
+            renameSync(partial(c.key, 'ts'), join(dir, `${c.key}.ts`));
+          }
           say(true);
         }
       } catch (e) {

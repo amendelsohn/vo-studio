@@ -276,6 +276,33 @@ describe('a chunked render', () => {
     assert.match(r.out, new RegExp(`^Rendered ${plan().total}/${plan().total}$`, 'm'));
   });
 
+  test('with two browsers and one long chunk to draw, draws it in two parts at once, and it joins as drawn whole', async () => {
+    await run();
+    const sound = sounds();
+    // The longest chunk's files go: its sound is the largest.
+    const [key] = kept()
+      .filter((f) => f.endsWith('.wav'))
+      .sort((a, b) => statSync(join(CHUNKS, b)).size - statSync(join(CHUNKS, a)).size)[0]
+      .split('.');
+    for (const ext of ['ts', 'wav']) rmSync(join(CHUNKS, `${key}.${ext}`));
+    const r = await run([], { VO_STUDIO_BROWSERS: '2' });
+    assert.equal(r.code, 0, r.out);
+    assert.equal(r.calls.chunks.length, 2);
+    const [a, b] = r.calls.chunks.map((c) => [c.from, c.to]).sort((x, y) => x[0] - y[0]);
+    const long = plan().chunks.find((c) => c.from === a[0])!;
+    assert.ok(long.to - long.from >= 600, `${long.to - long.from} frames`);
+    const mid = long.from + Math.round((long.to - long.from) / 2);
+    assert.deepEqual([a, b], [[long.from, mid], [mid, long.to]]);
+    assert.equal(r.calls.browsers, 2);
+    assert.equal(kept().length, 2 * plan().chunks.length);
+    assert.deepEqual(leftovers(), []);
+    assert.equal(probe(MP4).frames, plan().total);
+    assert.ok(Math.abs(probe(MP4).sound - plan().total / 30) < 0.05, String(probe(MP4).sound));
+    // Its sound is the same, so it wasn't encoded again.
+    assert.deepEqual(sounds(), sound);
+    assert.match(r.out, new RegExp(`^Rendered ${plan().total}/${plan().total}$`, 'm'));
+  });
+
   test('with two browsers, a chunk that fails for good fails the render, keeping what the other finished', async () => {
     const { chunks } = plan();
     const r = await run([], { VO_STUDIO_BROWSERS: '2', FAKE_FAIL: `${chunks[1].from}:3` });
