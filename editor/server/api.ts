@@ -2,6 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { closeSync, copyFileSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, tmpdir } from 'node:os';
+import { StringDecoder } from 'node:string_decoder';
 import { gzipSync } from 'node:zlib';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
@@ -54,7 +55,11 @@ class HttpError extends Error {
 
 const json = async (body: () => Promise<Buffer>) => {
   const b = await body();
-  return b.length ? JSON.parse(b.toString('utf8')) : {};
+  try {
+    return b.length ? JSON.parse(b.toString('utf8')) : {};
+  } catch (e) {
+    throw new HttpError(400, `The request's body is not JSON: ${(e as Error).message}`);
+  }
 };
 
 /* ------------------------------------------------------------------- jobs */
@@ -135,31 +140,49 @@ const runJob = (
   const child = spawn(cmd, typeof args === 'function' ? args(job.id) : args, { cwd: opts.cwd, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, FORCE_COLOR: '0', ...opts.env, ...(own ? { TMPDIR: own } : {}) } });
   // What it starts, noted as it runs: a browser it leaves running when it ends is killed then (watchTree).
   const tree = watchTree(child.pid);
-  const onData = (d: Buffer) => {
-    for (const line of d.toString('utf8').split(/[\r\n]+/)) {
-      const l = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim();
-      if (!l) continue;
-      // "Error: …", "TypeError: …", "align: error: …"; not a line that only mentions one in passing.
-      if (!firstError && /^(\w+: )?\w*(Error|error)\b/.test(l)) {
-        firstError = l;
-        // A run says it failed before it exits: what it has running now is what a failure can leave.
-        tree.note();
-      }
-      if (!space) {
-        const plain = spaceProblem(l);
-        if (plain) space = { plain, line: l };
-      }
-      job.log.push(l);
-      if (job.log.length > 80) job.log.shift();
-      if (opts.finished?.(l, job)) finished = true;
-      const p = opts.progress?.(l);
-      if (p !== null && p !== undefined) job.progress = p;
-      const w = opts.warning?.(l);
-      if (w) (job.warnings ??= []).push(w);
+  const onLine = (line: string) => {
+    const l = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim();
+    if (!l) return;
+    // "Error: …", "TypeError: …", "align: error: …"; not a line that only mentions one in passing.
+    if (!firstError && /^(\w+: )?\w*(Error|error)\b/.test(l)) {
+      firstError = l;
+      // A run says it failed before it exits: what it has running now is what a failure can leave.
+      tree.note();
     }
+    if (!space) {
+      const plain = spaceProblem(l);
+      if (plain) space = { plain, line: l };
+    }
+    job.log.push(l);
+    if (job.log.length > 80) job.log.shift();
+    if (opts.finished?.(l, job)) finished = true;
+    const p = opts.progress?.(l);
+    if (p !== null && p !== undefined) job.progress = p;
+    const w = opts.warning?.(l);
+    if (w) (job.warnings ??= []).push(w);
   };
-  child.stdout.on('data', onData);
-  child.stderr.on('data', onData);
+  // Whole lines of each stream: a read can end mid-line, or mid-character, when the loop was busy and output piled up,
+  // and a render's last line ("+ <file>") read in two halves would fail a finished render.
+  const lines = () => {
+    const decoder = new StringDecoder('utf8');
+    let carry = '';
+    return {
+      data: (d: Buffer) => {
+        const parts = (carry + decoder.write(d)).split(/[\r\n]+/);
+        carry = parts.pop() ?? '';
+        parts.forEach(onLine);
+      },
+      flush: () => {
+        const rest = carry + decoder.end();
+        carry = '';
+        if (rest) onLine(rest);
+      },
+    };
+  };
+  const out = lines();
+  const err = lines();
+  child.stdout.on('data', out.data);
+  child.stderr.on('data', err.data);
   kids.set(job.id, { child, stopped: opts.stopped, tree });
   child.on('error', (e) => {
     if (job.status === 'cancelled') return;
@@ -176,6 +199,8 @@ const runJob = (
     over = true;
     child.stdout.destroy();
     child.stderr.destroy();
+    out.flush();
+    err.flush();
     kids.delete(job.id);
     // However it ended (done, failed, cancelled, killed): nothing it started outlives it.
     const left = tree.sweep();
@@ -2353,7 +2378,12 @@ const MIME: Record<string, string> = {
 
 /** `public/` at the site root (what `staticFile()` asks for) and `out/` under /out, with Range support for media. */
 const serveStatic = (req: IncomingMessage, res: ServerResponse, url: string): boolean => {
-  const path = decodeURIComponent(url.split('?')[0]);
+  let path: string;
+  try {
+    path = decodeURIComponent(url.split('?')[0]);
+  } catch {
+    return false;
+  }
   const file = path.startsWith('/out/') ? inside(OUT, path.slice(5)) : inside(PUBLIC, path.slice(1));
   if (!file || !existsSync(file) || !statSync(file).isFile()) return false;
   const size = statSync(file).size;
@@ -2430,7 +2460,8 @@ export const handle = async (req: IncomingMessage, res: ServerResponse): Promise
     }
   } catch (e) {
     const err = e as HttpError;
-    res.statusCode = err.status ?? 500;
+    // A malformed escape in the request's path is the request's fault, not the server's.
+    res.statusCode = err.status ?? (e instanceof URIError ? 400 : 500);
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: err.message, ...(err.extra ?? {}) }));
   }
