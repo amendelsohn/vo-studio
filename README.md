@@ -59,7 +59,7 @@ npx vo-studio editor
 Open http://localhost:5180. The project comes with a three-scene sample video and a small example plugin.
 [docs/quick-start.md](docs/quick-start.md) walks through it in about ten minutes, ending with a rendered file.
 
-Everything the editor does to time and render a video also runs from the command line:
+Checking a video, re-timing its staging after a script edit, and rendering it also run from the command line:
 
 ```bash
 npx vo-studio check

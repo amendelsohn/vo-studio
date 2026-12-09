@@ -81,7 +81,7 @@ Add something:
 
 Because you were parked on `@watch`, the new text comes on at that cue.
 
-Inside **Library**, the **Components** and **Layouts** tabs beside **Elements** hold the starter library: ready-made notes, lists, a bar chart and more. Click one to place it, then fill in its words under **Slots** in the element editor. See [Library](library.md).
+Inside **Library**, the **Components** and **Layouts** tabs beside **Elements** (under **More ▾** when the panel is narrow) hold the starter library: ready-made notes, lists, a bar chart and more. Click one to place it, then fill in its words under **Slots** in the element editor. See [Library](library.md).
 
 ### Voiceover
 
