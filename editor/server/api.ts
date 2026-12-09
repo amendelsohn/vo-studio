@@ -1551,12 +1551,24 @@ const prunedAssetsDir = () => join(PUBLIC, prunedDir() ?? '.no-asset-library');
 type ManifestEntry = { file: string; ext?: string; name: string };
 const artOf = (e: ManifestEntry) => `${e.file}.${e.ext ?? 'png'}`;
 
-/** Every video's staging and every library doc, as one text to look for an asset's key or a file's name in. */
+/**
+ * Every video's staging, every library doc and the project's own code (its config, plugins and coded clips kept in
+ * it), as one text to look for an asset's key or a file's name in.
+ */
 const usedText = () => {
+  const skip = new Set([CONTENT, PUBLIC, OUT, join(PROJECT, 'node_modules')]);
   const walk = (dir: string, ext: RegExp): string[] =>
-    existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(join(dir, d.name), ext) : ext.test(d.name) ? [join(dir, d.name)] : [])) : [];
-  return walk(CONTENT, /\.json$/).map((f) => readFileSync(f, 'utf8')).join('\n');
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+          const p = join(dir, d.name);
+          if (d.isDirectory()) return d.name.startsWith('.') || skip.has(p) ? [] : walk(p, ext);
+          return ext.test(d.name) ? [p] : [];
+        })
+      : [];
+  return [...walk(CONTENT, /\.json$/), ...walk(PROJECT, /\.[cm]?[jt]sx?$/)].map((f) => readFileSync(f, 'utf8')).join('\n');
 };
+/** Whether the text names `name` as a whole string, in any of the three quotes. */
+const names = (text: string, name: string) => ['"', "'", '`'].some((q) => text.includes(`${q}${name}${q}`));
 
 /**
  * Assets downloaded here that nothing uses: one placed and taken off again. Its file is untracked and no video or
@@ -1570,7 +1582,7 @@ const unusedAssets = (): (ManifestEntry & { bytes: number })[] => {
   const used = usedText();
   const manifest = readJson<ManifestEntry[]>(join(ASSET_DIR, 'manifest.json'));
   return manifest
-    .filter((e) => loose.has(artOf(e)) && !used.includes(`"${e.file}"`) && !used.includes(`'${e.file}'`))
+    .filter((e) => loose.has(artOf(e)) && !names(used, e.file))
     .map((e) => ({ ...e, bytes: statSync(join(ASSET_DIR, artOf(e))).size }));
 };
 
@@ -1585,7 +1597,7 @@ const unusedImages = (): string[] => {
   const pub = repoRel(PUBLIC);
   return loose.filter((p) => {
     const src = p.slice(pub.length + 1);
-    return !used.includes(`"${src}"`) && !used.includes(`'${src}'`);
+    return !names(used, src);
   });
 };
 
