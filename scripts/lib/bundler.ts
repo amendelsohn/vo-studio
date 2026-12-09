@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { CONFIG_FILE, CONTENT, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
 
 /**
@@ -51,14 +51,24 @@ export const aliases = (): { find: string; exact: boolean; to: string }[] => [
 
 type WebpackConfig = { resolve?: { alias?: Record<string, string>; extensions?: string[]; symlinks?: boolean; modules?: string[] }; plugins?: unknown[] } & Record<string, unknown>;
 
-/** Every file a bundle was built from, as webpack read them, listed beside it (for its code's hash). */
+/**
+ * Every file a bundle was built from, as webpack read them, listed beside it (for its code's hash), with the package.json
+ * files a module imports: webpack reads every other one only to resolve imports.
+ */
 const BUILT_FROM = 'vo-studio-files.json';
 
-type Compilation = { outputOptions: { path?: string }; fileDependencies: Iterable<string> };
+type Compilation = { outputOptions: { path?: string }; fileDependencies: Iterable<string>; modules?: Iterable<{ resource?: string }> };
 const listBuiltFrom = {
   apply: (compiler: { hooks: { afterEmit: { tap: (name: string, fn: (c: Compilation) => void) => void } } }) =>
-    compiler.hooks.afterEmit.tap('vo-studio', (c) => c.outputOptions.path && writeFileSync(join(c.outputOptions.path, BUILT_FROM), JSON.stringify([...c.fileDependencies]))),
+    compiler.hooks.afterEmit.tap('vo-studio', (c) => {
+      if (!c.outputOptions.path) return;
+      const imported = [...(c.modules ?? [])].map((m) => m.resource?.split('?')[0]).filter((f) => f && basename(f) === 'package.json');
+      writeFileSync(join(c.outputOptions.path, BUILT_FROM), JSON.stringify({ files: [...c.fileDependencies], imported }));
+    }),
 };
+
+/** What webpack takes from a package.json it reads to resolve an import: not its version, scripts or dependencies. */
+const RESOLVES = ['name', 'type', 'main', 'module', 'browser', 'exports', 'imports', 'sideEffects'];
 
 /** The override every Remotion bundle of a project takes. */
 export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
@@ -92,23 +102,37 @@ export const bundleOptions = () => ({
  * packages it takes in, the project's config and plugins and whatever they import: JSON, images, fonts, modules loaded
  * later), this file, which sets webpack up, and the renderer's version. Not the project's content/ (a chunk's key has
  * what it draws) or public/ (compared with the last run's). A file no render draws with (a script, a plugin's server
- * half, a test, the docs) changes nothing. Each is named from the package or the project, a package's own from its
- * node_modules folder, never by where they are on the disk, so the same code in another folder keeps the chunks.
+ * half, a test, the docs) changes nothing; nor does a new version of this package, or a script or dependency added to
+ * the project, since a package.json read to resolve imports counts only by the fields that resolve them. Each is named
+ * from the package or the project, a package's own from its node_modules folder, never by where they are on the disk,
+ * so the same code in another folder keeps the chunks.
  * Without the list, or with one that misses the entry point, the bundle itself: it holds the content too, so then
  * every save renders every chunk again, which is slow but never wrong.
  */
 export const bundleCodeHash = (bundleDir: string): string => {
   const h = createHash('sha256');
+  const whole = () => h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
   const list = join(bundleDir, BUILT_FROM);
-  if (!existsSync(list)) return h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
+  if (!existsSync(list)) return whole();
   const inside = (root: string, f: string) => {
     const rel = relative(root, f);
     return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null;
   };
   const shapers = [join(PKG, 'scripts/lib/bundler.ts'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
-  const read = (JSON.parse(readFileSync(list, 'utf8')) as string[]).filter((f) => !inside(CONTENT, f) && !inside(PUBLIC, f));
+  const { files: listed = [], imported = [] } = JSON.parse(readFileSync(list, 'utf8')) as { files?: string[]; imported?: string[] };
+  const read = listed.filter((f) => !inside(CONTENT, f) && !inside(PUBLIC, f));
   const files = [...new Set([...read, ...shapers])].filter((f) => existsSync(f) && statSync(f).isFile());
-  if (!files.includes(join(PKG, 'src', 'index.ts'))) return h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
+  if (!files.includes(join(PKG, 'src', 'index.ts'))) return whole();
+  // A package.json read to resolve imports, by what resolves them: a new version, script or dependency draws nothing new.
+  const resolvesBy = (f: string) => {
+    if (basename(f) !== 'package.json' || shapers.includes(f) || imported.includes(f)) return readFileSync(f);
+    try {
+      const pkg = JSON.parse(readFileSync(f, 'utf8')) as Record<string, unknown>;
+      return JSON.stringify(RESOLVES.map((k) => pkg[k] ?? null));
+    } catch {
+      return readFileSync(f);
+    }
+  };
   const name = (f: string) => {
     const nm = f.lastIndexOf(`${sep}node_modules${sep}`);
     if (nm >= 0) return f.slice(nm + 1);
@@ -118,6 +142,6 @@ export const bundleCodeHash = (bundleDir: string): string => {
     return pkg ? `vo-studio/${pkg}` : f;
   };
   const named = files.map((f) => [name(f), f] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  for (const [n, f] of named) h.update(n).update('\0').update(readFileSync(f)).update('\0');
+  for (const [n, f] of named) h.update(n).update('\0').update(resolvesBy(f)).update('\0');
   return h.digest('hex');
 };

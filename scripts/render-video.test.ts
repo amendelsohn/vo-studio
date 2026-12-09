@@ -414,6 +414,15 @@ describe('a chunked render', () => {
       // Data it imports is code the render draws with too.
       writeFileSync(join(ROOT, 'plugins/data.json'), '{ "bars": 2 }\n');
       assert.equal((await run([], env)).calls.chunks.length, plan().chunks.length);
+      // A package.json webpack read to resolve an import, by what resolves it: not a version, script or dependency.
+      const pkg = join(ROOT, 'plugins/package.json');
+      const withPkg = { FAKE_BUNDLED: JSON.stringify([...JSON.parse(env.FAKE_BUNDLED), pkg]) };
+      writeFileSync(pkg, JSON.stringify({ name: 'local', version: '1.0.0', exports: './local.tsx' }));
+      await run([], withPkg);
+      writeFileSync(pkg, JSON.stringify({ name: 'local', version: '1.0.1', exports: './local.tsx', scripts: { x: 'y' }, dependencies: { a: '1' } }));
+      assert.deepEqual((await run([], withPkg)).calls.chunks, []);
+      writeFileSync(pkg, JSON.stringify({ name: 'local', version: '1.0.1', exports: './other.tsx' }));
+      assert.equal((await run([], withPkg)).calls.chunks.length, plan().chunks.length);
     } finally {
       rmSync(join(ROOT, 'plugins'), { recursive: true, force: true });
       rmSync(join(ROOT, 'scripts/tool.mjs'), { force: true });
