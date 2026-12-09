@@ -3,7 +3,7 @@
 // are real. Needs ffmpeg, and no browser. Run: node scripts/test.mjs scripts/render-video
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -146,6 +146,8 @@ const probe = (file: string) => {
   return { frames: Number(s.find((x) => x.codec_type === 'video')?.nb_read_packets), sound: Number(s.find((x) => x.codec_type === 'audio')?.duration) };
 };
 const kept = () => readdirSync(CHUNKS).filter((f) => /^[0-9a-f]{64}\.(ts|wav)$/.test(f)).sort();
+/** The encoded sound kept beside the chunks, with when it was written. */
+const sounds = () => readdirSync(CHUNKS).filter((f) => /^[0-9a-f]{64}\.m4a$/.test(f)).map((f) => `${f} ${statSync(join(CHUNKS, f)).mtimeMs}`);
 /** A string as a pattern that matches it. */
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Anything a render leaves in the chunks' directory besides chunks and the asset stamps: a part of one, its lock. */
@@ -195,6 +197,7 @@ describe('a chunked render', () => {
     assert.deepEqual(probe(MP4).frames, total);
     assert.ok(Math.abs(probe(MP4).sound - total / 30) < 0.05, String(probe(MP4).sound));
     assert.equal(kept().length, 2 * chunks.length);
+    assert.equal(sounds().length, 1);
     assert.deepEqual(leftovers(), []);
     assert.match(r.out, new RegExp(`^Rendered ${total}/${total}$`, 'm'));
     assert.match(r.out, new RegExp(`^Encoded ${total}/${total}$`, 'm'));
@@ -228,6 +231,7 @@ describe('a chunked render', () => {
   test("after an edit to one scene, renders that scene's chunks and the transition into it, and drops the chunks it replaced", async () => {
     await run();
     const before = kept();
+    const sound = sounds();
     lesson((l) => (l.scenes.close.background = { kind: 'color', color: '#123456' }));
     const r = await run();
     assert.equal(r.code, 0, r.out);
@@ -241,6 +245,8 @@ describe('a chunked render', () => {
     // Three chunks replaced, none added beside them.
     assert.equal(kept().length, before.length);
     assert.equal(kept().filter((f) => !before.includes(f)).length, 6);
+    // It sounds the same, so its sound wasn't encoded again.
+    assert.deepEqual(sounds(), sound);
   });
 
   test('tries a chunk that fails again with a new browser and half the tabs, and keeps the fewer tabs after it', async () => {

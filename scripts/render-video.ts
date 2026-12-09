@@ -15,7 +15,8 @@
  * - Incremental: a chunk whose key is already there isn't rendered again. An edit to one scene renders that scene's
  *   chunks and the transitions on either side.
  * - Lossless join: each chunk is an h264 MPEG-TS stream and a WAV of its sound, exactly 48000/fps samples a frame,
- *   so the video joins without re-encoding and the sound without a click at a seam; the sound is encoded to AAC once.
+ *   so the video joins without re-encoding and the sound without a click at a seam; the sound is encoded to AAC once,
+ *   and kept by what it sounds like, so a render that changed only what the video shows copies it.
  *
  * --fresh renders every chunk again: for a file in public/ changed under the same name between two renders that the
  * comparison with the last run's missed (it compares sizes and change times).
@@ -30,6 +31,7 @@
 import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -96,31 +98,49 @@ const takeStat = (src: string) => {
   return `${st.size}:${st.mtimeMs}:${st.ino}`;
 };
 
-/** Every video and sound file of `chunks`, joined into `out`: the video copied, the sound encoded to AAC once. */
-const joinChunks = (chunks: Chunk[], dir: string, run: string, out: string, fps: number, total: number) =>
+/** How the sound is encoded: part of the encoded sound's key. */
+const SOUND = ['-c:a', 'aac', '-b:a', '320k'];
+
+/** ffmpeg, saying "Encoded <frame>/<total>" as its progress passes the last frame `said`. */
+const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: number) =>
   new Promise<void>((done, fail) => {
-    const list = join(run, 'sound.txt');
-    writeFileSync(list, chunks.map((c) => `file '${join(dir, `${c.key}.wav`)}'`).join('\n') + '\n');
-    const args = [
-      ...['-hide_banner', '-nostats', '-loglevel', 'error', '-progress', 'pipe:1'],
-      ...['-i', `concat:${chunks.map((c) => join(dir, `${c.key}.ts`)).join('|')}`],
-      ...['-f', 'concat', '-safe', '0', '-i', list],
-      ...['-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-r', String(fps), '-movflags', '+faststart', '-y', out],
-    ];
-    const p = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'error', '-progress', 'pipe:1', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
-    let last = 0;
     p.stdout.on('data', (d: Buffer) => {
-      for (const m of d.toString('utf8').matchAll(/^frame=(\d+)$/gm)) {
+      // frame= while the video is copied, out_time_us= while the sound alone is encoded.
+      for (const m of d.toString('utf8').matchAll(/^(frame|out_time_us)=(\d+)$/gm)) {
         // The last frame is said once the joined file is checked.
-        const n = Math.min(total - 1, Number(m[1]));
-        if (n > last) console.log(`Encoded ${(last = n)}/${total}`);
+        const n = Math.min(total - 1, m[1] === 'frame' ? Number(m[2]) : Math.floor((Number(m[2]) / 1e6) * fps));
+        if (n > said.frame) console.log(`Encoded ${(said.frame = n)}/${total}`);
       }
     });
     p.stderr.on('data', (d: Buffer) => (err += d.toString('utf8')));
     p.on('error', () => fail(new Error('ffmpeg is not installed')));
     p.on('close', (code) => (code === 0 ? done() : fail(new Error(`joining the chunks failed: ${err.trim().split('\n').pop() || `ffmpeg exited ${code}`}`))));
   });
+
+/**
+ * Every video and sound file of `chunks`, joined into `out`: the video copied, the sound encoded to AAC once. The encoded
+ * sound is kept beside the chunks under the key of what it sounds like, so a render whose sound didn't change (an edit
+ * to what a scene shows) copies it. Says that key. `part` is where a file is written until it is whole.
+ */
+const joinChunks = async (chunks: Chunk[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
+  const said = { frame: 0 };
+  const hash = createHash('sha256').update(JSON.stringify(SOUND));
+  for (const c of chunks) hash.update(readFileSync(join(dir, `${c.key}.wav`)));
+  const key = hash.digest('hex');
+  const sound = join(dir, `${key}.m4a`);
+  if (!existsSync(sound)) {
+    const list = join(run, 'sound.txt');
+    writeFileSync(list, chunks.map((c) => `file '${join(dir, `${c.key}.wav`)}'`).join('\n') + '\n');
+    const encoding = part(key, 'm4a');
+    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...SOUND, '-y', encoding], said, total, fps);
+    renameSync(encoding, sound);
+  }
+  const ts = `concat:${chunks.map((c) => join(dir, `${c.key}.ts`)).join('|')}`;
+  await ffmpeg(['-i', ts, '-i', sound, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-r', String(fps), '-movflags', '+faststart', '-y', out], said, total, fps);
+  return key;
+};
 
 /** Frames and sound in a finished file, by counting its packets (no decode). */
 const probe = (file: string) => {
@@ -244,7 +264,7 @@ const main = async () => {
     if (existsSync(lock) && readFileSync(lock, 'utf8') === String(process.pid)) rmSync(lock, { force: true });
   });
   for (const f of readdirSync(dir)) {
-    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(ts|wav)$/.exec(f)?.[1]);
+    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(ts|wav|m4a)$/.exec(f)?.[1]);
     if (pid && !running(pid)) rmSync(join(dir, f), { force: true });
   }
 
@@ -255,7 +275,7 @@ const main = async () => {
   const changed = changedAssets(before, stamps);
   if (fresh || changed.length) {
     if (!fresh) console.log(`public/${changed[0]}${changed.length > 1 ? ` and ${changed.length - 1} more` : ''} changed since the last render, so every chunk renders again.`);
-    for (const f of readdirSync(dir)) if (/^[0-9a-f]{64}\.(ts|wav)$/.test(f)) rmSync(join(dir, f), { force: true });
+    for (const f of readdirSync(dir)) if (/^[0-9a-f]{64}\.(ts|wav|m4a)$/.test(f)) rmSync(join(dir, f), { force: true });
   }
   writeFileSync(stampsFile, JSON.stringify(stamps));
 
@@ -373,17 +393,18 @@ const main = async () => {
     }
 
     mkdirSync(dirname(outFile), { recursive: true });
-    await joinChunks(chunks, dir, run.dir, outFile, lesson.fps, total);
+    const sound = await joinChunks(chunks, dir, run.dir, outFile, lesson.fps, total, partial);
     const got = probe(outFile);
     if (got.frames !== total || Math.abs(got.sound - total / lesson.fps) > 0.05) {
       rmSync(outFile, { force: true });
+      rmSync(join(dir, `${sound}.m4a`), { force: true });
       throw new Error(`The joined video has ${got.frames} frames and ${got.sound}s of sound, not ${total} frames and ${(total / lesson.fps).toFixed(3)}s.`);
     }
     console.log(`Encoded ${total}/${total}`);
-    // Chunks this render didn't use are an earlier version of the video: gone, so out/.chunks stays one video's size.
-    const used = new Set(chunks.map((c) => c.key));
+    // Chunks and sound this render didn't use are an earlier version of the video: gone, so out/.chunks stays one video's size.
+    const used = new Set([...chunks.map((c) => c.key), sound]);
     for (const f of readdirSync(dir)) {
-      const key = /^([0-9a-f]{64})\.(ts|wav)$/.exec(f)?.[1];
+      const key = /^([0-9a-f]{64})\.(ts|wav|m4a)$/.exec(f)?.[1];
       if (key && !used.has(key)) rmSync(join(dir, f), { force: true });
     }
     console.log(`+ ${outFile} ${(statSync(outFile).size / 1e6).toFixed(1)} MB`);
