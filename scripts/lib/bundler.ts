@@ -100,8 +100,9 @@ export const bundleOptions = () => ({
 /**
  * The code a render draws with, hashed: every file webpack read to build the bundle in `bundleDir` (the renderer, the
  * packages it takes in, the project's config and plugins and whatever they import: JSON, images, fonts, modules loaded
- * later), this file, which sets webpack up, and the renderer's version. Not the project's content/ (a chunk's key has
- * what it draws) or public/ (compared with the last run's). A file no render draws with (a script, a plugin's server
+ * later, a manifest.json in public/ found by require.context), this file, which sets webpack up, the tsconfig.json its
+ * loader reads, and the renderer's version. Not the project's content/ (a chunk's key has what it draws), nor the rest
+ * of public/ (compared with the last run's). A file no render draws with (a script, a plugin's server
  * half, a test, the docs) changes nothing; nor does a new version of this package, or a script or dependency added to
  * the project, since a package.json read to resolve imports counts only by the fields that resolve them. Each is named
  * from the package or the project, a package's own from its node_modules folder, never by where they are on the disk,
@@ -118,9 +119,11 @@ export const bundleCodeHash = (bundleDir: string): string => {
     const rel = relative(root, f);
     return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null;
   };
-  const shapers = [join(PKG, 'scripts/lib/bundler.ts'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
+  // This file; the tsconfig.json Remotion's loader reads beside the entry point's package.json (jsx and the like), which
+  // webpack doesn't list; and the renderer's version.
+  const shapers = [join(PKG, 'scripts/lib/bundler.ts'), join(PKG, 'tsconfig.json'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
   const { files: listed = [], imported = [] } = JSON.parse(readFileSync(list, 'utf8')) as { files?: string[]; imported?: string[] };
-  const read = listed.filter((f) => !inside(CONTENT, f) && !inside(PUBLIC, f));
+  const read = listed.filter((f) => !inside(CONTENT, f));
   const files = [...new Set([...read, ...shapers])].filter((f) => existsSync(f) && statSync(f).isFile());
   if (!files.includes(join(PKG, 'src', 'index.ts'))) return whole();
   // A package.json read to resolve imports, by what resolves them: a new version, script or dependency draws nothing new.

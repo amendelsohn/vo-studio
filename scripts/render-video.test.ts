@@ -423,8 +423,14 @@ describe('a chunked render', () => {
       assert.deepEqual((await run([], withPkg)).calls.chunks, []);
       writeFileSync(pkg, JSON.stringify({ name: 'local', version: '1.0.1', exports: './other.tsx' }));
       assert.equal((await run([], withPkg)).calls.chunks.length, plan().chunks.length);
+      // A file in public/ webpack read (a manifest require.context found) is code too, from the run it is added in.
+      const manifest = join(ROOT, 'public/cards/manifest.json');
+      mkdirSync(dirname(manifest), { recursive: true });
+      writeFileSync(manifest, '{}');
+      assert.equal((await run([], { FAKE_BUNDLED: JSON.stringify([...JSON.parse(withPkg.FAKE_BUNDLED), manifest]) })).calls.chunks.length, plan().chunks.length);
     } finally {
       rmSync(join(ROOT, 'plugins'), { recursive: true, force: true });
+      rmSync(join(ROOT, 'public/cards'), { recursive: true, force: true });
       rmSync(join(ROOT, 'scripts/tool.mjs'), { force: true });
     }
   });

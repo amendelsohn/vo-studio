@@ -217,7 +217,7 @@ const renderScene = async (comp: string, out: string) => {
     let said = 0;
     let encoded = 0;
     mkdirSync(dirname(out), { recursive: true });
-    const joinable = Number.isInteger(ENCODE.sampleRate / composition.fps) && !spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error;
+    const joinable = Number.isInteger(ENCODE.sampleRate / composition.fps) && ['ffmpeg', 'ffprobe'].every((t) => !spawnSync(t, ['-version'], { stdio: 'ignore' }).error);
     const parts = joinable ? Math.max(1, Math.min(BROWSERS, Math.floor(total / MIN_PART))) : 1;
     if (parts > 1) {
       others.push(...(await Promise.all(Array.from({ length: parts - 1 }, () => openBrowser('chrome', browserOptions())))));
@@ -249,6 +249,9 @@ const renderScene = async (comp: string, out: string) => {
                 console.log(`Rendered ${drawn.reduce((a, n) => a + n, 0)}/${total}`);
               },
             });
+            const samples = wavSamples(file(i, 'wav'));
+            const want = ((to - from) * ENCODE.sampleRate) / composition.fps;
+            if (samples !== want) throw new Error(`Part ${i + 1} of ${parts}'s sound is ${samples} samples, not ${want}: it would put the sound after it out of step.`);
           } catch (e) {
             cancel();
             throw e;
@@ -259,9 +262,9 @@ const renderScene = async (comp: string, out: string) => {
       const keys = drawn.map((_, i) => String(i));
       await joinChunks(keys, run.dir, run.dir, out, composition.fps, total, (k, ext) => join(run.dir, `${k}.part.${ext}`));
       const got = probe(out);
-      if (got.frames !== total) {
+      if (got.frames !== total || Math.abs(got.sound - total / composition.fps) > 0.05) {
         rmSync(out, { force: true });
-        throw new Error(`The joined scene has ${got.frames} frames, not ${total}.`);
+        throw new Error(`The joined scene has ${got.frames} frames and ${got.sound}s of sound, not ${total} frames and ${(total / composition.fps).toFixed(3)}s.`);
       }
     } else
       await renderMedia({

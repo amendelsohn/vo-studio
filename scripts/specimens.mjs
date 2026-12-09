@@ -62,6 +62,7 @@ if (changed.length) {
 }
 const used = new Set();
 let reused = 0;
+const started = Date.now();
 
 console.log('bundling…');
 // The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
@@ -131,12 +132,13 @@ try {
   if (browser) await browser.close({ silent: true }).catch(() => {});
   run.remove();
 }
-// Drawings no doc drew with this time are of an earlier library (unless only some were drawn), and parts a run stopped
-// part way left are nothing.
+// Drawings no doc drew with this time are of an earlier library (unless only some were drawn, or another run made them
+// meanwhile), and parts a run stopped part way left are nothing.
 for (const f of readdirSync(kept)) {
   const p = join(kept, f);
-  const stale = f.startsWith('.') && Date.now() - (statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > 600_000;
-  if ((!only && drawing.test(f) && !used.has(f.split('.')[0])) || stale) rmSync(p, { force: true });
+  const made = statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? Date.now();
+  const stale = f.startsWith('.') && Date.now() - made > 600_000;
+  if ((!only && drawing.test(f) && !used.has(f.split('.')[0]) && made < started) || stale) rmSync(p, { force: true });
 }
 // Thumbnails an earlier version wrote beside the PNGs.
 for (const f of readdirSync(outDir)) if (/^\..+\.jpeg$/.test(f)) rmSync(join(outDir, f), { force: true });
