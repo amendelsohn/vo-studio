@@ -131,7 +131,9 @@ const LessonRow: React.FC<{ l: LessonStatus }> = ({ l }) => {
   const open = lessonId === l.id;
   return (
     <div className={`lrow${open ? ' open' : ''}`}>
-      <span className="lid">{l.id}</span>
+      <span className="lid" title={l.id}>
+        <span>{l.id}</span>
+      </span>
       <span className="ltitle">
         <button className="linkish lname" onClick={() => void openAt(l.id, open ? mode : 'script')} title={`${l.title}: ${open ? 'back to it' : 'open it in Script'}`}>
           {l.title}

@@ -708,14 +708,15 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: va
 .home .unit h2 { font-size: var(--fs-sm); letter-spacing: 1.2px; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; display: flex; gap: 10px; align-items: baseline; }
 .home .unit h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
 /* The videos as a flush table: rows split by rules, no box round them. */
-.lgrid { display: grid; grid-template-columns: 52px minmax(200px, 1.4fr) repeat(4, minmax(110px, 1fr)) 90px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line); overflow: hidden; }
+.lgrid { display: grid; grid-template-columns: minmax(52px, max-content) minmax(200px, 1.4fr) repeat(4, minmax(110px, 1fr)) max-content; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line); overflow: hidden; }
 .lrow { display: contents; }
 .lrow > * { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; min-width: 0; }
 .lrow.head > * { border-top: none; font-size: var(--fs-xs); font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: 0.8px; padding-top: 6px; padding-bottom: 6px; }
 .lrow:not(.head):not(.plan):hover > * { background: var(--panel); }
 .lrow.open > *, .lrow.open:hover > * { background: var(--sel-row); }
 .lrow.open > .lid { box-shadow: var(--bar-sel); }
-.lrow .lid { color: var(--faint); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); }
+.lrow .lid { color: var(--faint); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); max-width: 24ch; }
+.lrow .lid > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lrow .ltitle { flex-wrap: nowrap; }
 .lrow .links { display: inline-flex; gap: 8px; font-size: var(--fs-xs); }
 .lrow .links a { color: var(--faint); text-decoration: none; }
