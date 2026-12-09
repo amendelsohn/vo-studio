@@ -91,7 +91,9 @@ exports.renderMedia = async ({ composition, frameRange, outputLocation, separate
   }
   const short = Number(process.env.FAKE_SHORT) === a && tries[a] === 1;
   if (separateAudioTo) execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-af', 'atrim=end_sample=' + (1600 * n - (short ? 800 : 0)), '-c:a', 'pcm_s16le', '-y', separateAudioTo]);
-  onProgress?.({ renderedFrames: n });
+  // A scene's render, as Remotion's: encoding while it draws.
+  if (!frameRange) onProgress?.({ renderedFrames: Math.floor(n / 2), encodedFrames: Math.floor(n / 3) }), await new Promise((r) => setTimeout(r, 300));
+  onProgress?.({ renderedFrames: n, encodedFrames: n });
 };
 `;
 
@@ -444,6 +446,8 @@ describe('a chunked render', () => {
     assert.equal(call.from, 0);
     assert.equal(probe(file).frames, call.to);
     assert.match(r.out, new RegExp(`^Rendered ${call.to}/${call.to}$`, 'm'));
+    // Said once every frame is drawn, so the editor's progress bar doesn't jump ahead and back.
+    assert.ok(r.out.lastIndexOf('Rendered') < r.out.indexOf('Encoded'), r.out);
     assert.match(r.out, new RegExp(`^\\+ ${esc(file)} [\\d.]+ MB$`, 'm'));
     assert.equal(existsSync(CHUNKS), false);
     assert.deepEqual(readdirSync(join(OUT, '.tmp')), []);

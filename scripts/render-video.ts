@@ -195,10 +195,11 @@ const renderScene = async (comp: string, out: string) => {
         if (Date.now() - said < 250) return;
         said = Date.now();
         console.log(`Rendered ${renderedFrames}/${total}`);
-        if (encodedFrames > encoded) console.log(`Encoded ${(encoded = encodedFrames)}/${total}`);
+        // Remotion encodes while it draws, but the editor's progress bar reads "Encoded" as past the drawing.
+        if (renderedFrames === total && encodedFrames > encoded) console.log(`Encoded ${(encoded = encodedFrames)}/${total}`);
       },
     });
-    console.log(`Encoded ${total}/${total}`);
+    if (encoded < total) console.log(`Encoded ${total}/${total}`);
     console.log(`+ ${out} ${(statSync(out).size / 1e6).toFixed(1)} MB`);
   } finally {
     await chrome.close({ silent: true }).catch(() => {});
@@ -213,8 +214,6 @@ const main = async () => {
   const fresh = flags.includes('--fresh');
   if (pos.length < 1 || pos.length > 2) usage(pos.length ? `one composition and where to write it, not ${pos.join(', ')}` : 'which composition?');
   const comp = pos[0];
-  // Before anything is drawn: without ffmpeg the chunks render and then can't be joined.
-  if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
   // The project's plugins, before any document is read or checked.
   await loadProject();
   ensureProjectDirs();
@@ -225,6 +224,8 @@ const main = async () => {
   // Where it is written: as given (from the folder the command was run in), else out/ in the project.
   const outFile = pos[1] ? resolve(pos[1]) : join(OUT, `${comp}.mp4`);
   if (scene) return renderScene(comp, outFile);
+  // Before anything is drawn: without ffmpeg the chunks render and then can't be joined (a scene uses Remotion's own).
+  if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
 
   // As the editor's renders refuse them: staging out of step with the script lacks what the script added, and an asset
   // or library doc that isn't there draws nothing.

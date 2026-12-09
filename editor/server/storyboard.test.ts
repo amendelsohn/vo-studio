@@ -959,7 +959,7 @@ export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const drawn = existsSync(CALLS) ? readFileSync(CALLS, 'utf8').trim().split('\n') : [];
     const page = readFileSync(join(ROOT, 'out/storyboard/T1.html'), 'utf8').replace(/Generated [^<]* from/, 'Generated from');
-    return { drawn, page };
+    return { drawn, page, out: r.stdout };
   };
   const kept = () => readdirSync(KEPT).filter((f) => f.endsWith('.jpg')).sort();
 
@@ -970,6 +970,7 @@ export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
     const again = run();
     assert.deepEqual(again.drawn, []);
     assert.equal(again.page, first.page);
+    assert.match(again.out, new RegExp(`\\(${first.drawn.length} stills, ${first.drawn.length} kept from earlier runs\\)`));
     const lesson = JSON.parse(readFileSync(SIDECAR, 'utf8'));
     lesson.scenes.ladder.background = { kind: 'solid', color: '#123456' };
     writeFileSync(SIDECAR, JSON.stringify(lesson));
@@ -986,7 +987,9 @@ export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
     writeFileSync(join(ROOT, 'public/images/b.png'), 'PNG');
     assert.deepEqual(run().drawn, []);
     writeFileSync(join(ROOT, 'public/images/a.png'), 'PNG, longer');
-    assert.deepEqual(run().drawn, first.drawn);
+    const changed = run();
+    assert.deepEqual(changed.drawn, first.drawn);
+    assert.match(changed.out, /^public\/images\/a\.png changed since the last storyboard, so every still is drawn again\.$/m);
     rmSync(join(ROOT, 'public/images'), { recursive: true });
   });
 });

@@ -513,7 +513,7 @@ Use it to review a video without watching it, and to send to someone who does no
 
 ## Exports
 
-The **Export** section of the Video step's right panel has a button per exporter: **Subtitles (SRT)**, **Subtitles (WebVTT)**, **Transcript and chapters** and **Word and cue timings (JSON)**, then any a plugin adds. A click writes the files and a message names them. Exports are made from the video as saved, timed by the takes in use, or by the word clock where a scene has none.
+The **Export** section of the Video step's right panel has a button per exporter: **Subtitles (SRT)**, **Subtitles (WebVTT)**, **Transcript and chapters** and **Word and cue timings (JSON)**, then any a plugin adds. A click writes the files and lists them under the buttons as links to download. Exports are made from the video as saved, timed by the takes in use, or by the word clock where a scene has none.
 
 The same exporters run from the command line:
 

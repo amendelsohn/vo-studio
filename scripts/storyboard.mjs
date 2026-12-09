@@ -30,14 +30,14 @@
  * a `storyboard: warning:` line, which the editor's job lists.
  *
  * Stills are kept in out/.storyboard/<video>/ by what they draw (a scene's staging and the library docs it draws
- * through, the frame, the size, its take and the code the bundle was built from), so the next run draws only the
- * scenes that changed. A file in public/ changed or removed draws them all again, as it renders every chunk again.
+ * through, the frame, the size and the code the bundle was built from), so the next run draws only the scenes that
+ * changed. A file in public/ changed or removed draws them all again, as it renders every chunk again.
  * Runs under tsx, for the editor's server code.
  */
 import { bundle } from '@remotion/bundler';
 import { openBrowser, renderFrames, selectComposition } from '@remotion/renderer';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { scenesOf } from '../editor/shared/script-md.ts';
 import { sceneComp } from '../src/doc/comp-id.ts';
 import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCss, stillsJs, storyboardLesson, warningsHtml } from '../editor/server/storyboard.ts';
@@ -100,14 +100,14 @@ const kept = join(OUT, '.storyboard', lessonId);
 mkdirSync(kept, { recursive: true });
 const stampsFile = join(kept, 'assets.json');
 const stamps = assetStamps(PUBLIC);
-if (changedAssets(existsSync(stampsFile) ? JSON.parse(readFileSync(stampsFile, 'utf8')) : {}, stamps).length)
-  for (const f of readdirSync(kept)) if (f.endsWith('.jpg')) rmSync(join(kept, f), { force: true });
+const still = /^[0-9a-f]{64}\.jpg$/;
+const changed = changedAssets(existsSync(stampsFile) ? JSON.parse(readFileSync(stampsFile, 'utf8')) : {}, stamps);
+if (changed.length) {
+  console.log(`public/${changed[0]}${changed.length > 1 ? ` and ${changed.length - 1} more` : ''} changed since the last storyboard, so every still is drawn again.`);
+  for (const f of readdirSync(kept)) if (still.test(f)) rmSync(join(kept, f), { force: true });
+}
 const used = new Set();
-/** A take by its size and change time: a take made again is a new file. */
-const takeStamp = (src) => {
-  const st = statSync(join(PUBLIC, src), { throwIfNoEntry: false });
-  return st ? `${st.size}:${Math.round(st.mtimeMs)}` : null;
-};
+let reused = 0;
 
 console.log('bundling…');
 // The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
@@ -154,13 +154,14 @@ try {
     };
     // Each still by what it draws: the scene as the bundle has it, whatever is saved meanwhile.
     const drawn = comp.props.scene;
-    const draws = { scene: drawnScene(drawn), lib: libraryOf(drawn, library), take: drawn.audio ? takeStamp(drawn.audio.src) : null };
+    const draws = { scene: drawnScene(drawn), lib: libraryOf(drawn, library) };
     const fileOf = (frame) => join(kept, `${sha256(JSON.stringify({ ...draws, frame, fps: comp.fps, size: [comp.width, comp.height, width], jpeg: 82, code }))}.jpg`);
     const frames = [...new Set(beats.map((b) => b.frame))].sort((a, b) => a - b);
     for (const f of frames) {
       used.add(fileOf(f));
       try {
         got(readFileSync(fileOf(f)), f);
+        reused++;
       } catch {
         // Not kept (or removed by another run meanwhile): drawn below.
       }
@@ -184,9 +185,10 @@ try {
         onFrameUpdate: () => {},
         onFrameBuffer: (buffer, frame) => {
           const file = fileOf(frame);
-          // Whole or not there: a run stopped part way leaves a part, gone with the next run's unused stills.
-          writeFileSync(`${file}.${process.pid}.jpg`, buffer);
-          renameSync(`${file}.${process.pid}.jpg`, file);
+          // Whole or not there: written to a part first, which another run's prune leaves alone while it is new.
+          const part = join(kept, `.${basename(file, '.jpg')}.${process.pid}.part`);
+          writeFileSync(part, buffer);
+          renameSync(part, file);
           got(buffer, frame);
         },
       });
@@ -205,8 +207,13 @@ try {
   if (browser) await browser.close({ silent: true }).catch(() => {});
   run.remove();
 }
-// Stills this run didn't use are an earlier version of the video: gone, so the folder stays one storyboard's size.
-for (const f of readdirSync(kept)) if (f.endsWith('.jpg') && !used.has(join(kept, f))) rmSync(join(kept, f), { force: true });
+// Stills this run didn't use are an earlier version of the video: gone, so the folder stays one storyboard's size. So is
+// a part a run stopped part way left.
+for (const f of readdirSync(kept)) {
+  const p = join(kept, f);
+  const stale = f.endsWith('.part') && Date.now() - (statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? Date.now()) > 600_000;
+  if ((still.test(f) && !used.has(p)) || stale) rmSync(p, { force: true });
+}
 writeFileSync(stampsFile, JSON.stringify(stamps));
 
 const html = `<!doctype html>
@@ -237,4 +244,4 @@ ${sections.join('\n')}
 const outDir = join(OUT, 'storyboard');
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, `${lessonId}.html`), html);
-console.log(`storyboard: out/storyboard/${lessonId}.html (${done} stills${warnings.length ? `, ${warnings.length} warning${warnings.length === 1 ? '' : 's'} at the top` : ''})`);
+console.log(`storyboard: out/storyboard/${lessonId}.html (${done} stills${reused ? `, ${reused} kept from earlier runs` : ''}${warnings.length ? `, ${warnings.length} warning${warnings.length === 1 ? '' : 's'} at the top` : ''})`);

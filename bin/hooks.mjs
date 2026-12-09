@@ -25,7 +25,7 @@ registerHooks({
     try {
       return nextResolve(specifier, context);
     } catch (e) {
-      if (!bare(specifier) || context.parentURL?.startsWith(pathToFileURL(PKG).href)) throw e;
+      if (!bare(specifier) || context.parentURL?.startsWith(pathToFileURL(PKG + '/').href)) throw e;
       return nextResolve(specifier, { ...context, parentURL: here });
     }
   },
