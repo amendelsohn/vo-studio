@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runDir } from './lib/run-dir.mjs';
 import { bundleOptions } from './lib/bundler.ts';
-import { BROWSER } from '../render-settings.ts';
+import { BROWSER, CONCURRENCY } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { OUT } from '../editor/server/paths.ts';
 
@@ -55,18 +55,31 @@ try {
   const comps = (await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser })).filter((c) => c.id.startsWith('Lib-'));
   const targets = only ? comps.filter((c) => only.includes(c.id.slice(4))) : comps;
   if (only && targets.length !== only.length) usage(`no such doc: ${only.filter((o) => !comps.some((c) => c.id === `Lib-${o}`)).join(', ')}`);
-  for (const comp of targets) {
-    const doc = comp.props.doc;
-    const out = join(outDir, `${doc.id}.png`);
-    try {
-      await renderStill({ composition: comp, serveUrl, output: out, frame: comp.durationInFrames - 1, puppeteerInstance: browser, overwrite: true });
-    } catch (e) {
-      failed++;
-      console.error(`  ✗ ${doc.id}: ${e.message.split('\n')[0]}`);
-      continue;
+  // Several docs at once, each in a tab of its own on the one browser; the sheet keeps the library's order.
+  const drawn = new Array(targets.length);
+  let next = 0;
+  const draw = async () => {
+    for (let i; (i = next++) < targets.length; ) {
+      const comp = targets[i];
+      const doc = comp.props.doc;
+      const frame = comp.durationInFrames - 1;
+      try {
+        await renderStill({ composition: comp, serveUrl, output: join(outDir, `${doc.id}.png`), frame, puppeteerInstance: browser, overwrite: true });
+        const thumb = join(outDir, `.${doc.id}.jpeg`);
+        await renderStill({ composition: comp, serveUrl, output: thumb, frame, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
+        drawn[i] = thumb;
+        console.log(`  ${doc.id}`);
+      } catch (e) {
+        failed++;
+        console.error(`  ✗ ${doc.id}: ${e.message.split('\n')[0]}`);
+      }
     }
-    const thumb = join(outDir, `.${doc.id}.jpeg`);
-    await renderStill({ composition: comp, serveUrl, output: thumb, frame: comp.durationInFrames - 1, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, draw));
+  for (const [i, comp] of targets.entries()) {
+    const thumb = drawn[i];
+    if (!thumb) continue;
+    const doc = comp.props.doc;
     const kind = doc.kind;
     const group = `${kind === 'template' ? 'Templates' : kind === 'layout' ? 'Layouts' : 'Components'}${doc.folder ? ` / ${doc.folder}` : ''}`;
     if (!groups.has(group)) groups.set(group, []);
@@ -80,7 +93,6 @@ try {
           ${doc.params?.length ? `<div class="meta">slots: ${doc.params.map((p) => `${esc(p.name)} <i>${p.kind}</i>`).join(', ')}</div>` : ''}
         </figcaption>
       </figure>`);
-    console.log(`  ${doc.id}`);
   }
 } finally {
   if (browser) await browser.close({ silent: true }).catch(() => {});

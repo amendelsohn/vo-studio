@@ -852,6 +852,7 @@ export const getCompositions = async () => {
 };
 export const openBrowser = async () => ({ close: async () => {} });
 export const renderStill = async () => {};
+export const renderFrames = async () => {};
 `,
     );
     writeFileSync(

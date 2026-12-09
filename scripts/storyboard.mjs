@@ -31,15 +31,15 @@
  * Runs under tsx, for the editor's server code.
  */
 import { bundle } from '@remotion/bundler';
-import { getCompositions, openBrowser, renderStill } from '@remotion/renderer';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { getCompositions, openBrowser, renderFrames } from '@remotion/renderer';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scenesOf } from '../editor/shared/script-md.ts';
 import { edPrefix, sceneComp } from '../src/doc/comp-id.ts';
 import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCss, stillsJs, storyboardLesson, warningsHtml } from '../editor/server/storyboard.ts';
 import { runDir } from './lib/run-dir.mjs';
 import { bundleOptions } from './lib/bundler.ts';
-import { BROWSER } from '../render-settings.ts';
+import { BROWSER, CONCURRENCY } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { OUT } from '../editor/server/paths.ts';
 
@@ -89,18 +89,16 @@ const { lesson, script, warnings } = loaded;
 for (const w of warnings) console.log(`storyboard: warning: ${w}`);
 
 console.log('bundling…');
-// The bundle and the stills, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
+// The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
 const run = runDir('storyboard');
-const work = join(run.dir, 'stills');
-mkdirSync(work);
 const sections = [];
 let done = 0;
 let browser = null;
 const secs = scenesOf(script);
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-  const comps = await getCompositions({ serveUrl, inputProps: {}, browserExecutable: BROWSER ?? null });
   browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+  const comps = await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser });
   // The library as the bundle draws it: a scene's instances settle on their docs' own beats too.
   const library = comps.find((c) => c.id.startsWith(edPrefix(lesson.id)))?.props?.library;
   const total = secs.reduce((n, s) => n + beatsOf(s, lesson.scenes[s.id], settle, library).length, 0);
@@ -111,18 +109,35 @@ try {
       console.error(`  ${sec.id}: no composition (save the video in the editor), skipped`);
       continue;
     }
-    const tiles = [];
     const beats = beatsOf(sec, scene, settle, library);
     const caps = captions(beats, lesson.fps);
-    for (const [i, beat] of beats.entries()) {
-      const out = join(work, `${sec.id}-${beat.frame}.jpeg`);
-      await renderStill({ composition: comp, serveUrl, output: out, frame: beat.frame, scale: width / comp.width, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
-      const img = readFileSync(out).toString('base64');
+    // A scene's stills in one go, drawn in several tabs at once: one page load a tab, not a server and a page a still.
+    const stills = new Map();
+    await renderFrames({
+      composition: comp,
+      serveUrl,
+      inputProps: {},
+      frames: [...new Set(beats.map((b) => b.frame))].sort((a, b) => a - b),
+      imageFormat: 'jpeg',
+      jpegQuality: 82,
+      scale: width / comp.width,
+      concurrency: CONCURRENCY,
+      puppeteerInstance: browser,
+      muted: true,
+      outputDir: null,
+      onStart: () => {},
+      onFrameUpdate: () => {},
+      onFrameBuffer: (buffer, frame) => {
+        stills.set(frame, buffer);
+        const beat = beats.find((b) => b.frame === frame);
+        console.log(`  ${done + stills.size}/${total} ${sec.id} ${beat?.cue ?? 'scene start'}`);
+      },
+    });
+    const tiles = beats.map((beat, i) => {
       const name = `${shown(sec.heading)}, ${beat.cue ? [...beat.also, beat.cue].map((c) => `@${c}`).join(', ') : 'scene start'}`;
-      tiles.push(stillHtml(`still-${done + 1}`, img, width, Math.round((width * comp.height) / comp.width), caps[i], name));
-      done++;
-      console.log(`  ${done}/${total} ${sec.id} ${beat.cue ?? 'scene start'}`);
-    }
+      return stillHtml(`still-${done + i + 1}`, stills.get(beat.frame).toString('base64'), width, Math.round((width * comp.height) / comp.width), caps[i], name);
+    });
+    done += beats.length;
     sections.push(`
       <section>
         <h2>${esc(shown(sec.heading))} <span class="dim">${(scene.timing.end / lesson.fps).toFixed(1)}s · ${scene.timing.source === 'aligned' ? 'aligned to the recording' : scene.audio ? 'recording length' : 'word clock'}</span></h2>

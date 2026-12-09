@@ -244,8 +244,7 @@ const main = async () => {
   process.env.TMPDIR = run.dir;
   let browser: Awaited<ReturnType<typeof openBrowser>> | null = null;
   try {
-    // public/ linked into the bundle, not copied: the takes alone are hundreds of MB, in a tmp that may be RAM.
-    const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle'), symlinkPublicDir: true } as never);
+    const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
     browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: browser });
     // Keyed by the video and library as the bundle has them: what the chunks draw, whatever is saved meanwhile.

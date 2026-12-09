@@ -64,9 +64,13 @@ export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
   },
 });
 
-/** The options every `bundle()` of a project takes: this package's entry, the project's public folder. */
+/**
+ * The options every `bundle()` of a project takes: this package's entry, the project's public folder, linked into the
+ * bundle rather than copied (the takes alone are hundreds of MB, in a tmp that may be RAM).
+ */
 export const bundleOptions = () => ({
   entryPoint: join(PKG, 'src', 'index.ts'),
   publicDir: PUBLIC,
-  webpackOverride: webpackOverride as unknown as (c: never) => never,
+  symlinkPublicDir: true,
+  webpackOverride: webpackOverride as unknown as (c: object) => never,
 });

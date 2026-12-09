@@ -1,8 +1,8 @@
 /**
- * A directory of a run's own in tmp, for what a render script makes on the way: Remotion's webpack bundle (about
- * 100 MB, since it copies public/) and the stills it reads back. Given no outDir, bundle() makes a directory in tmp
- * that nothing removes, so on a RAM-backed /tmp every storyboard, contact sheet and specimen sheet kept 100 MB there
- * until a reboot.
+ * A directory of a run's own in tmp, for what a render script makes on the way: Remotion's webpack bundle (public/ is
+ * linked into it, not copied: scripts/lib/bundler.ts) and the files Chrome and Remotion write. Given no outDir,
+ * bundle() makes a directory in tmp that nothing removes, so on a RAM-backed /tmp every storyboard, contact sheet and
+ * specimen sheet kept its bundle there until a reboot.
  *
  * Removed however the run ends: finished, failed, exited early, or stopped by Ctrl+C (SIGINT), the editor's Cancel
  * (SIGTERM) or a closed terminal (SIGHUP). A signal exits at once, 128 plus its number, and Remotion's own exit hook
