@@ -3,7 +3,7 @@
 // Run: node scripts/test.mjs editor/server/storyboard.test
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -904,4 +904,83 @@ export const renderFrames = async () => {};
       }
     });
   }
+});
+
+/**
+ * The storyboard with Remotion stubbed: each scene of the sidecar on disk is a composition, and renderFrames hands back
+ * a still naming its composition and frame, noting each in CALLS.
+ */
+describe("the storyboard's stills, kept between runs", () => {
+  const STUBS = join(ROOT, '.stub-stills');
+  const CALLS = join(STUBS, 'calls');
+  const KEPT = join(ROOT, 'out/.storyboard/T1');
+  before(() => {
+    mkdirSync(STUBS, { recursive: true });
+    writeFileSync(
+      join(STUBS, 'remotion.mjs'),
+      `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
+export const openBrowser = async () => ({ close: async () => {} });
+export const getCompositions = async () => {
+  const lesson = JSON.parse(readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));
+  const library = { components: {}, layouts: {}, templates: {} };
+  return lesson.order.map((id) => ({ id: 'Ed-T1-' + id, width: 1920, height: 1080, fps: lesson.fps, durationInFrames: lesson.scenes[id].timing.end, props: { scene: lesson.scenes[id], library } }));
+};
+export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
+  for (const f of frames) {
+    appendFileSync(${JSON.stringify(CALLS)}, composition.id + ' ' + f + '\\n');
+    onFrameBuffer(Buffer.from(composition.id + ' ' + f), f);
+  }
+};
+`,
+    );
+    writeFileSync(
+      join(STUBS, 'hooks.mjs'),
+      `export const resolve = (spec, ctx, next) =>
+  spec === '@remotion/bundler' || spec === '@remotion/renderer' ? { url: new URL('./remotion.mjs', import.meta.url).href, shortCircuit: true } : next(spec, ctx);
+`,
+    );
+    writeFileSync(join(STUBS, 'register.mjs'), `import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n`);
+  });
+  beforeEach(() => rmSync(join(ROOT, 'out'), { recursive: true, force: true }));
+
+  /** A run of the storyboard on T1: the stills it drew, and the page. */
+  const run = () => {
+    rmSync(CALLS, { force: true });
+    const argv = [...nodeTs, '--import', pathToFileURL(join(STUBS, 'register.mjs')).href, join(PKG, 'scripts/storyboard.mjs'), 'T1'];
+    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const drawn = existsSync(CALLS) ? readFileSync(CALLS, 'utf8').trim().split('\n') : [];
+    const page = readFileSync(join(ROOT, 'out/storyboard/T1.html'), 'utf8').replace(/Generated [^<]* from/, 'Generated from');
+    return { drawn, page };
+  };
+  const kept = () => readdirSync(KEPT).filter((f) => f.endsWith('.jpg')).sort();
+
+  test('a second run draws nothing and makes the same page; an edit to one scene draws that scene alone', () => {
+    const first = run();
+    assert.ok(first.drawn.some((d) => d.startsWith('Ed-T1-opening ')) && first.drawn.some((d) => d.startsWith('Ed-T1-ladder ')), first.drawn.join('; '));
+    assert.equal(kept().length, first.drawn.length);
+    const again = run();
+    assert.deepEqual(again.drawn, []);
+    assert.equal(again.page, first.page);
+    const lesson = JSON.parse(readFileSync(SIDECAR, 'utf8'));
+    lesson.scenes.ladder.background = { kind: 'solid', color: '#123456' };
+    writeFileSync(SIDECAR, JSON.stringify(lesson));
+    const edited = run();
+    assert.deepEqual(edited.drawn, first.drawn.filter((d) => d.startsWith('Ed-T1-ladder ')));
+    // The ladder's earlier stills are gone: the folder holds this storyboard's.
+    assert.equal(kept().length, first.drawn.length);
+  });
+
+  test('a file in public/ changed since draws every still again; one added draws none', () => {
+    mkdirSync(join(ROOT, 'public/images'), { recursive: true });
+    writeFileSync(join(ROOT, 'public/images/a.png'), 'PNG');
+    const first = run();
+    writeFileSync(join(ROOT, 'public/images/b.png'), 'PNG');
+    assert.deepEqual(run().drawn, []);
+    writeFileSync(join(ROOT, 'public/images/a.png'), 'PNG, longer');
+    assert.deepEqual(run().drawn, first.drawn);
+    rmSync(join(ROOT, 'public/images'), { recursive: true });
+  });
 });

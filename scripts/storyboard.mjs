@@ -28,20 +28,26 @@
  * as the editor's renders refuse it. The lint's warnings (something still
  * playing as its scene ends, say) go at the top of the page, and each prints as
  * a `storyboard: warning:` line, which the editor's job lists.
+ *
+ * Stills are kept in out/.storyboard/<video>/ by what they draw (a scene's staging and the library docs it draws
+ * through, the frame, the size, its take and the code the bundle was built from), so the next run draws only the
+ * scenes that changed. A file in public/ changed or removed draws them all again, as it renders every chunk again.
  * Runs under tsx, for the editor's server code.
  */
 import { bundle } from '@remotion/bundler';
 import { getCompositions, openBrowser, renderFrames } from '@remotion/renderer';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scenesOf } from '../editor/shared/script-md.ts';
 import { edPrefix, sceneComp } from '../src/doc/comp-id.ts';
 import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCss, stillsJs, storyboardLesson, warningsHtml } from '../editor/server/storyboard.ts';
 import { runDir } from './lib/run-dir.mjs';
-import { bundleOptions } from './lib/bundler.ts';
+import { bundleOptions, bundleShapers } from './lib/bundler.ts';
+import { assetStamps, bundleCodeHash, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
 import { BROWSER, CONCURRENCY } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
-import { OUT } from '../editor/server/paths.ts';
+import { drawnScene } from '../editor/server/overview.ts';
+import { OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths.ts';
 
 // The project's plugins, before any document is read.
 await loadProject();
@@ -88,6 +94,21 @@ const { lesson, script, warnings } = loaded;
 // The render lint's warnings, a line each: the editor's job lists them (in Jobs), and the page says them at the top.
 for (const w of warnings) console.log(`storyboard: warning: ${w}`);
 
+// Stills kept from earlier runs: all of them gone if a file they may have drawn changed since (the stamps are written
+// once this run is done, so a file changed while it runs draws them again next time).
+const kept = join(OUT, '.storyboard', lessonId);
+mkdirSync(kept, { recursive: true });
+const stampsFile = join(kept, 'assets.json');
+const stamps = assetStamps(PUBLIC);
+if (changedAssets(existsSync(stampsFile) ? JSON.parse(readFileSync(stampsFile, 'utf8')) : {}, stamps).length)
+  for (const f of readdirSync(kept)) if (f.endsWith('.jpg')) rmSync(join(kept, f), { force: true });
+const used = new Set();
+/** A take by its size and change time: a take made again is a new file. */
+const takeStamp = (src) => {
+  const st = statSync(join(PUBLIC, src), { throwIfNoEntry: false });
+  return st ? `${st.size}:${Math.round(st.mtimeMs)}` : null;
+};
+
 console.log('bundling…');
 // The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
 const run = runDir('storyboard');
@@ -97,6 +118,7 @@ let browser = null;
 const secs = scenesOf(script);
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
+  const code = bundleCodeHash(join(run.dir, 'bundle'), { pkg: PKG, project: PROJECT }, bundleShapers());
   browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
   const comps = await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser });
   // The library as the bundle draws it: a scene's instances settle on their docs' own beats too.
@@ -111,28 +133,50 @@ try {
     }
     const beats = beatsOf(sec, scene, settle, library);
     const caps = captions(beats, lesson.fps);
-    // A scene's stills in one go, drawn in several tabs at once: one page load a tab, not a server and a page a still.
     const stills = new Map();
-    await renderFrames({
-      composition: comp,
-      serveUrl,
-      inputProps: {},
-      frames: [...new Set(beats.map((b) => b.frame))].sort((a, b) => a - b),
-      imageFormat: 'jpeg',
-      jpegQuality: 82,
-      scale: width / comp.width,
-      concurrency: CONCURRENCY,
-      puppeteerInstance: browser,
-      muted: true,
-      outputDir: null,
-      onStart: () => {},
-      onFrameUpdate: () => {},
-      onFrameBuffer: (buffer, frame) => {
-        stills.set(frame, buffer);
-        const beat = beats.find((b) => b.frame === frame);
-        console.log(`  ${done + stills.size}/${total} ${sec.id} ${beat?.cue ?? 'scene start'}`);
-      },
-    });
+    const got = (buffer, frame) => {
+      stills.set(frame, buffer);
+      const beat = beats.find((b) => b.frame === frame);
+      console.log(`  ${done + stills.size}/${total} ${sec.id} ${beat?.cue ?? 'scene start'}`);
+    };
+    // Each still by what it draws: the scene as the bundle has it, whatever is saved meanwhile.
+    const drawn = comp.props.scene;
+    const draws = { scene: drawnScene(drawn), lib: libraryOf(drawn, library), take: drawn.audio ? takeStamp(drawn.audio.src) : null };
+    const fileOf = (frame) => join(kept, `${sha256(JSON.stringify({ ...draws, frame, fps: comp.fps, size: [comp.width, comp.height, width], jpeg: 82, code }))}.jpg`);
+    const frames = [...new Set(beats.map((b) => b.frame))].sort((a, b) => a - b);
+    for (const f of frames) {
+      used.add(fileOf(f));
+      try {
+        got(readFileSync(fileOf(f)), f);
+      } catch {
+        // Not kept (or removed by another run meanwhile): drawn below.
+      }
+    }
+    // The rest in one go, drawn in several tabs at once: one page load a tab, not a server and a page a still.
+    const missing = frames.filter((f) => !stills.has(f));
+    if (missing.length)
+      await renderFrames({
+        composition: comp,
+        serveUrl,
+        inputProps: {},
+        frames: missing,
+        imageFormat: 'jpeg',
+        jpegQuality: 82,
+        scale: width / comp.width,
+        concurrency: CONCURRENCY,
+        puppeteerInstance: browser,
+        muted: true,
+        outputDir: null,
+        onStart: () => {},
+        onFrameUpdate: () => {},
+        onFrameBuffer: (buffer, frame) => {
+          const file = fileOf(frame);
+          // Whole or not there: a run stopped part way leaves a part, gone with the next run's unused stills.
+          writeFileSync(`${file}.${process.pid}.jpg`, buffer);
+          renameSync(`${file}.${process.pid}.jpg`, file);
+          got(buffer, frame);
+        },
+      });
     const tiles = beats.map((beat, i) => {
       const name = `${shown(sec.heading)}, ${beat.cue ? [...beat.also, beat.cue].map((c) => `@${c}`).join(', ') : 'scene start'}`;
       return stillHtml(`still-${done + i + 1}`, stills.get(beat.frame).toString('base64'), width, Math.round((width * comp.height) / comp.width), caps[i], name);
@@ -148,6 +192,9 @@ try {
   if (browser) await browser.close({ silent: true }).catch(() => {});
   run.remove();
 }
+// Stills this run didn't use are an earlier version of the video: gone, so the folder stays one storyboard's size.
+for (const f of readdirSync(kept)) if (f.endsWith('.jpg') && !used.has(join(kept, f))) rmSync(join(kept, f), { force: true });
+writeFileSync(stampsFile, JSON.stringify(stamps));
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${esc(lesson.id)} storyboard</title>

@@ -162,6 +162,8 @@ npx vo-studio storyboard welcome --width 1280
 
 Each cue's still is taken where its moves have settled, the same frame the Stage step parks on. Two cues that settle on the same frame share a still. Like a render, it refuses a video that is out of step or has errors, and lists the check's warnings at the top of the page.
 
+Stills are kept in `out/.storyboard/`, so the next run draws only the scenes whose staging changed. A change to a file in `public/`, or to code the render draws with, draws them all again, as it does a render's chunks.
+
 ## export
 
 ```sh

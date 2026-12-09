@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { CONFIG_FILE, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
 
@@ -74,3 +75,9 @@ export const bundleOptions = () => ({
   symlinkPublicDir: true,
   webpackOverride: webpackOverride as unknown as (c: object) => never,
 });
+
+/**
+ * What shapes a render's bundle without being in it, for its code's hash (scripts/lib/chunks.ts `bundleCodeHash`): this
+ * file, which sets webpack up, and the renderer's version.
+ */
+export const bundleShapers = (): string[] => [join(PKG, 'scripts/lib/bundler.ts'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
