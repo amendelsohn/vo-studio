@@ -906,7 +906,9 @@ const createLesson = (body: { id?: string; title: string; dir?: unknown }) => {
   if (!isScriptName(name)) throw new HttpError(400, `"${name}" would not be listed as a script: the project's scriptPattern doesn't take it. Set scriptSuffix in vo-studio.config.ts to match.`);
   const meta = lessonFromFileName(name);
   if (!LESSON_ID.test(meta.id)) throw new HttpError(400, 'the title makes no id of letters, digits and dashes: give an id');
-  if (listLessons().some((l) => l.id === meta.id)) throw new HttpError(409, `a video with the id ${meta.id} exists: give this one another id or title`);
+  // Whatever the case: on macOS and Windows, E12 and e12 would share a sidecar and a folder of takes.
+  const taken = listLessons().find((l) => l.id.toLowerCase() === meta.id.toLowerCase());
+  if (taken) throw new HttpError(409, `a video with the id ${taken.id} exists: give this one another id or title`);
   const where = newScriptDir(SCRIPTS_DIR, body.dir);
   if ('why' in where) throw new HttpError(400, where.why);
   const file = join(where.dir, name);

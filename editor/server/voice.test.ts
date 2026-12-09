@@ -337,3 +337,15 @@ describe('the sound settings', () => {
     assert.equal((await call('POST', '/api/sound/preview', { lesson: 'T1', scene: 'ladder', take: '2026-01-01T00-00-00-000Z', chain: DEFAULT_CHAIN })).status, 404);
   });
 });
+
+describe('a new video', () => {
+  test("can't take an id that differs from another's only in case: on macOS and Windows they would share files", async () => {
+    const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/lessons`, {
+      method: 'POST',
+      headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 't1', title: 'Another' }),
+    });
+    assert.equal(r.status, 409);
+    assert.match(((await r.json()) as { error: string }).error, /a video with the id T1 exists/);
+  });
+});
