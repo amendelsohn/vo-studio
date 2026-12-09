@@ -137,46 +137,50 @@ try {
   // The library as the bundle draws it: a scene's instances settle on their docs' own beats too.
   const library = [...comps.values()][0]?.props?.library;
   const total = secs.reduce((n, s) => n + beatsOf(s, lesson.scenes[s.id], settle, library).length, 0);
-  for (const sec of secs) {
-    const scene = lesson.scenes[sec.id];
+  let said = 0;
+  const got = (p, buffer, frame) => {
+    p.stills.set(frame, buffer);
+    const beat = p.beats.find((b) => b.frame === frame);
+    console.log(`  ${++said}/${total} ${p.sec.id} ${beat?.cue ?? 'scene start'}`);
+  };
+  // Each scene's beats, and its stills kept from earlier runs.
+  const plans = secs.flatMap((sec) => {
     const comp = comps.get(sec.id);
     if (!comp) {
       console.error(`  ${sec.id}: no composition (save the video in the editor), skipped`);
-      continue;
+      return [];
     }
-    const beats = beatsOf(sec, scene, settle, library);
-    const caps = captions(beats, lesson.fps);
-    const stills = new Map();
-    const got = (buffer, frame) => {
-      stills.set(frame, buffer);
-      const beat = beats.find((b) => b.frame === frame);
-      console.log(`  ${done + stills.size}/${total} ${sec.id} ${beat?.cue ?? 'scene start'}`);
-    };
+    const p = { sec, comp, beats: beatsOf(sec, lesson.scenes[sec.id], settle, library), stills: new Map() };
     // Each still by what it draws: the scene as the bundle has it, whatever is saved meanwhile.
     const drawn = comp.props.scene;
     const draws = { scene: drawnScene(drawn), lib: libraryOf(drawn, library) };
-    const fileOf = (frame) => join(kept, `${sha256(JSON.stringify({ ...draws, frame, fps: comp.fps, size: [comp.width, comp.height, width], jpeg: 82, code, ...(GL ? { gl: GL } : {}) }))}.jpg`);
-    const frames = [...new Set(beats.map((b) => b.frame))].sort((a, b) => a - b);
-    for (const f of frames) {
-      used.add(fileOf(f));
+    p.fileOf = (frame) => join(kept, `${sha256(JSON.stringify({ ...draws, frame, fps: comp.fps, size: [comp.width, comp.height, width], jpeg: 82, code, ...(GL ? { gl: GL } : {}) }))}.jpg`);
+    p.frames = [...new Set(p.beats.map((b) => b.frame))].sort((a, b) => a - b);
+    for (const f of p.frames) {
+      used.add(p.fileOf(f));
       try {
-        got(readFileSync(fileOf(f)), f);
+        got(p, readFileSync(p.fileOf(f)), f);
         reused++;
       } catch {
         // Not kept (or removed by another run meanwhile): drawn below.
       }
     }
-    // The rest in one go, drawn in several tabs at once: one page load a tab, not a server and a page a still.
-    const missing = frames.filter((f) => !stills.has(f));
-    if (missing.length)
+    return [p];
+  });
+  // The rest, each scene's in one go, drawn in several tabs at once: one page load a tab, not a server and a page a
+  // still. Two scenes at once, so one's pages load while the other's draw.
+  const todo = plans.filter((p) => p.frames.some((f) => !p.stills.has(f)));
+  let drawing = 0;
+  const draw = async () => {
+    for (let p; (p = todo[drawing++]); )
       await renderFrames({
-        composition: comp,
+        composition: p.comp,
         serveUrl,
         inputProps: {},
-        frames: missing,
+        frames: p.frames.filter((f) => !p.stills.has(f)),
         imageFormat: 'jpeg',
         jpegQuality: 82,
-        scale: width / comp.width,
+        scale: width / p.comp.width,
         concurrency: CONCURRENCY,
         puppeteerInstance: browser,
         muted: true,
@@ -184,14 +188,19 @@ try {
         onStart: () => {},
         onFrameUpdate: () => {},
         onFrameBuffer: (buffer, frame) => {
-          const file = fileOf(frame);
+          const file = p.fileOf(frame);
           // Whole or not there: written to a part first, which another run's prune leaves alone while it is new.
           const part = join(kept, `.${basename(file, '.jpg')}.${process.pid}.part`);
           writeFileSync(part, buffer);
           renameSync(part, file);
-          got(buffer, frame);
+          got(p, buffer, frame);
         },
       });
+  };
+  await Promise.all(Array.from({ length: Math.min(2, todo.length) }, draw));
+  for (const { sec, comp, beats, stills } of plans) {
+    const scene = lesson.scenes[sec.id];
+    const caps = captions(beats, lesson.fps);
     const tiles = beats.map((beat, i) => {
       const name = `${shown(sec.heading)}, ${beat.cue ? [...beat.also, beat.cue].map((c) => `@${c}`).join(', ') : 'scene start'}`;
       return stillHtml(`still-${done + i + 1}`, stills.get(beat.frame).toString('base64'), width, Math.round((width * comp.height) / comp.width), caps[i], name);
