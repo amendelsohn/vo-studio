@@ -30,7 +30,8 @@
 import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { BROWSER, BROWSERS, CONCURRENCY } from '../render-settings';
@@ -38,12 +39,11 @@ import { lessonOfComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
 import { listLessons } from '../editor/server/lessons';
-import { CONFIG_FILE, OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths';
-import { ensureProjectDirs, loadProject, resolveFromProject } from '../editor/server/project';
-import { plugins } from '../src/plugin/registry';
+import { OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths';
+import { ensureProjectDirs, loadProject } from '../editor/server/project';
 import { bundleOptions } from './lib/bundler';
 import { lessonInStep } from '../editor/server/storyboard';
-import { ENCODE, assetStamps, changedAssets, codeHash, planChunks, sha256, type Chunk } from './lib/chunks';
+import { ENCODE, assetStamps, bundleCodeHash, changedAssets, planChunks, sha256, type Chunk } from './lib/chunks';
 import { runDir } from './lib/run-dir.mjs';
 
 /**
@@ -54,38 +54,6 @@ import { runDir } from './lib/run-dir.mjs';
 const TRIES = 3;
 
 type Browser = Awaited<ReturnType<typeof openBrowser>>;
-
-/**
- * The project's own code a render draws with, so a change to any of it renders every chunk again: the project folder
- * (its config, and plugins kept in it), each installed package that says it is a plugin (the keyword `vo-studio-plugin`
- * in its package.json), and the folder of each plugin that names a server or editor half.
- */
-const projectCode = (): string[] => {
-  const dirs = new Set<string>([PROJECT]);
-  try {
-    const pkg = JSON.parse(readFileSync(join(PROJECT, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
-    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
-      const dir = join(PROJECT, 'node_modules', dep);
-      const man = join(dir, 'package.json');
-      if (existsSync(man) && ((JSON.parse(readFileSync(man, 'utf8')) as { keywords?: string[] }).keywords ?? []).includes('vo-studio-plugin')) dirs.add(realpathSync(dir));
-    }
-  } catch {
-    // No package.json, or one that can't be read: the project folder and the plugins' own halves still count.
-  }
-  for (const p of plugins())
-    for (const spec of [p.server, p.editor]) {
-      if (!spec) continue;
-      try {
-        let d = dirname(resolveFromProject(spec));
-        // Up to the package's own folder (the one with a package.json), no further than the project.
-        while (d !== dirname(d) && !existsSync(join(d, 'package.json')) && d !== PROJECT) d = dirname(d);
-        dirs.add(d === PROJECT ? dirname(resolveFromProject(spec)) : d);
-      } catch {
-        // A half that can't be found fails where it is loaded, with its own message.
-      }
-    }
-  return [...dirs];
-};
 
 const usage = (why: string): never => {
   console.error(`render-video: ${why} (usage: vo-studio render <video> [--master] [--out file.mp4] [--fresh])`);
@@ -257,7 +225,7 @@ const main = async () => {
     const srcs = [...new Set(Object.values(lesson.scenes).flatMap((s) => (s.audio ? [s.audio.src] : [])))];
     const takes = Object.fromEntries(srcs.map((src) => [src, existsSync(join(PUBLIC, src)) ? sha256(readFileSync(join(PUBLIC, src))) : null]));
     const takeStats = Object.fromEntries(srcs.map((src) => [src, takeStat(src)]));
-    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: codeHash(PKG, projectCode()), takes });
+    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle'), { pkg: PKG, project: PROJECT }, [join(PKG, 'scripts/lib/bundler.ts'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')]), takes });
     if (total !== composition.durationInFrames) throw new Error(`The plan is ${total} frames and ${comp} is ${composition.durationInFrames}: render-video.ts and the composition disagree on its length.`);
     const perFrame = ENCODE.sampleRate / lesson.fps;
     const have = (c: Chunk) => existsSync(join(dir, `${c.key}.ts`)) && existsSync(join(dir, `${c.key}.wav`));

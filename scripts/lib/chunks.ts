@@ -17,7 +17,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { drawnScene } from '../../editor/server/overview';
 import { clipStarts, videoDuration } from '../../src/doc/flow';
 import type { LessonDoc, Library, SceneDoc, Transition } from '../../src/doc/types';
@@ -83,7 +83,7 @@ export interface PlanInput {
   /** The composition's frame: 1920x1080 for Ed-<Video>-Video, 2560x1440 for -master. */
   width: number;
   height: number;
-  /** codeHash() of the renderer. */
+  /** bundleCodeHash() of the render's bundle. */
   code: string;
   /** Each take a scene plays (`scene.audio.src`), by its sha256; null for one that isn't there. */
   takes: Record<string, string | null>;
@@ -145,26 +145,37 @@ const walk = (dir: string, keep: (rel: string) => boolean, root = dir, out: stri
 };
 
 /**
- * The renderer's code, hashed: src/ (tests aside), its package manifest, and the project's own (its config, its plugins). Any change to it renders every chunk
- * again: what a component change draws differently can't be told from the files.
+ * The code a render draws with, hashed: each file its bundle was built from, as the bundle's source map lists them
+ * (the renderer, the packages it takes in, the project's config and plugins), and `also` (what shapes the bundle
+ * without being in it). A file no render draws with (a script, a plugin's server half, a test, the docs) changes
+ * nothing. Each is named from the package or the project, a package's own from its node_modules folder, never by
+ * where they are on the disk, so the same code in another folder keeps the chunks. With no source map, or one whose
+ * files can't be found (the entry point among them), the bundle itself: it holds the content too, so then every save
+ * renders every chunk again, which is slow but never wrong.
  */
-export const codeHash = (renderer: string, also: string[] = []): string => {
+export const bundleCodeHash = (bundleDir: string, roots: { pkg: string; project: string }, also: string[] = []): string => {
   const h = createHash('sha256');
-  // The project's own code: its config, and each plugin's source where that is a folder to read (`also`).
-  for (const dir of also) {
-    if (!existsSync(dir)) continue;
-    if (statSync(dir).isFile()) {
-      h.update(dir).update('\0').update(readFileSync(dir)).update('\0');
-      continue;
-    }
-    for (const rel of walk(dir, (r) => !/(^|\/)(node_modules|\.[^/]+|out|public|content|library)\//.test(r) && /\.(tsx?|mjs|json)$/.test(r) && !/\.test\.[cm]?tsx?$/.test(r)).sort())
-      h.update(join(dir, rel)).update('\0').update(readFileSync(join(dir, rel))).update('\0');
-  }
-  const files = walk(join(renderer, 'src'), (rel) => !/\.test\.[cm]?tsx?$/.test(rel))
-    .map((rel) => join('src', rel))
-    .concat(['package.json'])
-    .sort();
-  for (const rel of files) h.update(rel).update('\0').update(readFileSync(join(renderer, rel))).update('\0');
+  const whole = () => h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
+  const map = join(bundleDir, 'bundle.js.map');
+  if (!existsSync(map)) return whole();
+  // Webpack names each source from its context: the folder of the package's package.json, as Remotion's bundle() sets it.
+  const sources = (JSON.parse(readFileSync(map, 'utf8')) as { sources?: string[] }).sources ?? [];
+  const files = [...new Set([...sources.map((src) => resolve(roots.pkg, src)), ...also])].filter((f) => existsSync(f) && statSync(f).isFile());
+  if (!files.includes(join(roots.pkg, 'src', 'index.ts'))) return whole();
+  const inside = (root: string, f: string) => {
+    const rel = relative(root, f);
+    return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null;
+  };
+  const name = (f: string) => {
+    const nm = f.lastIndexOf(`${sep}node_modules${sep}`);
+    if (nm >= 0) return f.slice(nm + 1);
+    const own = inside(roots.project, f);
+    if (own) return `project/${own}`;
+    const pkg = inside(roots.pkg, f);
+    return pkg ? `vo-studio/${pkg}` : f;
+  };
+  const named = files.map((f) => [name(f), f] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [n, f] of named) h.update(n).update('\0').update(readFileSync(f)).update('\0');
   return h.digest('hex');
 };
 

@@ -57,7 +57,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const note = (o) => fs.appendFileSync(${JSON.stringify(CALLS)}, JSON.stringify(o) + '\\n');
 const tries = {};
-exports.bundle = async ({ outDir }) => (fs.mkdirSync(outDir, { recursive: true }), outDir);
+// A bundle of the renderer's entry point and the project's config, and of FAKE_BUNDLED's files (a JSON list), listed
+// in its source map as webpack names them: from the package's folder.
+exports.bundle = async ({ outDir }) => {
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, 'bundle.js'), '// the bundle');
+  const files = [${JSON.stringify(join(ROOT, 'vo-studio.config.ts'))}, ...JSON.parse(process.env.FAKE_BUNDLED || '[]')];
+  const sources = ['./src/index.ts', ...files.map((f) => path.relative(${JSON.stringify(PKG)}, f)), 'webpack/bootstrap'];
+  fs.writeFileSync(path.join(outDir, 'bundle.js.map'), JSON.stringify({ version: 3, sources }));
+  return outDir;
+};
 exports.openBrowser = async () => (note({ browser: true }), { close: async () => {} });
 exports.makeCancelSignal = () => ({ cancelSignal: () => {}, cancel: () => {} });
 exports.selectComposition = async ({ id }) => {
@@ -345,19 +354,28 @@ describe('a chunked render', () => {
       writeFileSync(join(ROOT, 'vo-studio.config.ts'), CONFIG);
     }
   });
-  test("a change to a plugin kept in the project's folder renders every chunk again, though the config never names its file", async () => {
+  test("a change to a plugin the bundle takes in renders every chunk again; to the project's other code, nothing", async () => {
     mkdirSync(join(ROOT, 'plugins'), { recursive: true });
+    mkdirSync(join(ROOT, 'scripts'), { recursive: true });
     writeFileSync(join(ROOT, 'plugins/local.tsx'), 'export const drawn = 1;\n');
+    writeFileSync(join(ROOT, 'plugins/server.ts'), 'export const served = 1;\n');
+    writeFileSync(join(ROOT, 'scripts/tool.mjs'), 'console.log(1);\n');
+    const env = { FAKE_BUNDLED: JSON.stringify([join(ROOT, 'plugins/local.tsx')]) };
     try {
-      await run();
-      const kept = await run();
+      await run([], env);
+      const kept = await run([], env);
       assert.equal(kept.calls.chunks.length, 0, 'nothing changed: every chunk is kept');
+      // A server half and a script: no render draws with them.
+      writeFileSync(join(ROOT, 'plugins/server.ts'), 'export const served = 2;\n');
+      writeFileSync(join(ROOT, 'scripts/tool.mjs'), 'console.log(2);\n');
+      assert.deepEqual((await run([], env)).calls.chunks, []);
       writeFileSync(join(ROOT, 'plugins/local.tsx'), 'export const drawn = 2;\n');
-      const r = await run();
+      const r = await run([], env);
       assert.equal(r.code, 0, r.out);
       assert.equal(r.calls.chunks.length, plan().chunks.length);
     } finally {
       rmSync(join(ROOT, 'plugins'), { recursive: true, force: true });
+      rmSync(join(ROOT, 'scripts/tool.mjs'), { force: true });
     }
   });
 
