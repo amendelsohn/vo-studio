@@ -728,7 +728,7 @@ export const VoiceMode: React.FC = () => {
   };
 
   const discard = async (t: TakeInfo, label: string) => {
-    if (!(await askConfirm(`Delete ${label}?`, { message: 'The recording is deleted from public/vo/takes. This cannot be undone.', ok: 'Delete', danger: true }))) return;
+    if (!(await askConfirm(`Delete ${label}?`, { message: `The recording is deleted from public/vo/${lessonId}/takes. This cannot be undone.`, ok: 'Delete', danger: true }))) return;
     try {
       await api.deleteTake(lessonId, sceneId, t.id);
       if (audition === t.id) setAudition(null);
@@ -912,8 +912,8 @@ export const VoiceMode: React.FC = () => {
           >
             Align
           </button>
-          <span className="auto-align" title="Align a take as soon as it goes into use">
-            <Check label="Auto-align" value={autoAlign} onChange={setAutoAlign} />
+          <span className="auto-align" title={s.alignerReady ? 'Align a take as soon as it goes into use' : 'The aligner is not installed: npx vo-studio aligner install (docs/aligner.md)'}>
+            <Check label="Auto-align" value={autoAlign && s.alignerReady} onChange={setAutoAlign} disabled={!s.alignerReady} />
           </span>
           <button className="fx-btn" onClick={() => setSoundOpen(true)} disabled={recording} title="VO processing: presets and effects" aria-label="Effects">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">

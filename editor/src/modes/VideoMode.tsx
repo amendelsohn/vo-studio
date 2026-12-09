@@ -773,7 +773,7 @@ export const VideoMode: React.FC = () => {
                   {j.status === 'running' && j.kind !== 'align' && (
                     <button
                       className="small ghost"
-                      title="Stop it. What it made so far is deleted; the last render stays as it was."
+                      title="Stop it. The last render stays as it was. A video render keeps the chunks it finished, so rendering again starts where it stopped."
                       onClick={() => api.cancelJob(j.id).then(s.trackJob, (e) => s.flash(`Could not cancel ${j.label}: ${(e as Error).message}`))}
                     >
                       Cancel

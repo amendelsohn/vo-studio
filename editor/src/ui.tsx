@@ -369,10 +369,11 @@ export const Select = <T extends string>({
 );
 
 /** `mixed`: some of a selection have it and some don't (drawn half-ticked); a click sets it on all of them. */
-export const Check: React.FC<{ value: boolean | undefined; onChange: (v: boolean) => void; label?: string; mixed?: boolean }> = ({ value, onChange, label, mixed }) => (
-  <label className="row" style={{ gap: 4, cursor: 'pointer' }}>
+export const Check: React.FC<{ value: boolean | undefined; onChange: (v: boolean) => void; label?: string; mixed?: boolean; disabled?: boolean }> = ({ value, onChange, label, mixed, disabled }) => (
+  <label className="row" style={{ gap: 4, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : undefined }}>
     <input
       type="checkbox"
+      disabled={disabled}
       checked={!!value}
       ref={(n) => {
         if (n) n.indeterminate = !!mixed;
