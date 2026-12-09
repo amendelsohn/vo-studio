@@ -66,7 +66,7 @@ Press Space to play the scene. Press Home to go back to the start.
 
 Move something:
 
-1. With the playhead at the start, drag the title down a little. The **Cue** tab says "At Start", so this changes how the scene opens.
+1. Press `,` (comma) to park on the start. The title fades in, so the playhead stops where it has come in rather than on the empty first frame. Drag the title down a little. The **Cue** tab says "At Start", so this changes how the scene opens.
 2. Press `.` (full stop) to step to the first cue. The button in the transport under the stage now reads **Editing @try**. The playhead is parked on that cue.
 3. Drag the title sideways. This time the change is a move: the title starts where you first put it and slides to the new place when the narration reaches "Open".
 4. Press Home, then Space, and watch it.
