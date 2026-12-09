@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runDir } from './lib/run-dir.mjs';
 import { bundleOptions } from './lib/bundler.ts';
-import { BROWSER, CONCURRENCY } from '../render-settings.ts';
+import { CONCURRENCY, browserOptions } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { OUT } from '../editor/server/paths.ts';
 
@@ -51,7 +51,7 @@ let failed = 0;
 let browser = null;
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-  browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+  browser = await openBrowser('chrome', browserOptions());
   const comps = (await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser })).filter((c) => c.id.startsWith('Lib-'));
   const targets = only ? comps.filter((c) => only.includes(c.id.slice(4))) : comps;
   if (only && targets.length !== only.length) usage(`no such doc: ${only.filter((o) => !comps.some((c) => c.id === `Lib-${o}`)).join(', ')}`);

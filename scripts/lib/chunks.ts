@@ -85,12 +85,14 @@ export interface PlanInput {
   height: number;
   /** bundleCodeHash() of the render's bundle (scripts/lib/bundler.ts). */
   code: string;
+  /** How the browser draws, when not Chrome's default (render-settings.ts GL). */
+  gl?: string;
   /** Each take a scene plays (`scene.audio.src`), by its sha256; null for one that isn't there. */
   takes: Record<string, string | null>;
 }
 
 /** The video's chunks in order, with its length. Their lengths add up to it. */
-export const planChunks = ({ lesson, library, width, height, code, takes }: PlanInput): { total: number; chunks: Chunk[] } => {
+export const planChunks = ({ lesson, library, width, height, code, gl, takes }: PlanInput): { total: number; chunks: Chunk[] } => {
   const total = videoDuration(lesson);
   const clips = clipStarts(lesson);
   const keys = clips.map((c) => clipKey(lesson, c.clip.ref, library, takes));
@@ -126,7 +128,7 @@ export const planChunks = ({ lesson, library, width, height, code, takes }: Plan
     chunks.push({
       from: a,
       to: b,
-      key: sha256(JSON.stringify({ encode: ENCODE, width, height, fps: lesson.fps, code, parts })),
+      key: sha256(JSON.stringify({ encode: ENCODE, width, height, fps: lesson.fps, code, parts, ...(gl ? { gl } : {}) })),
       label,
       scenes: shown.filter((r) => !r.startsWith('comp:')),
     });

@@ -1,3 +1,4 @@
+import type { ChromiumOptions } from '@remotion/renderer';
 import { cpus } from 'node:os';
 
 /**
@@ -19,4 +20,15 @@ export const BROWSERS = Math.max(1, Number(process.env.VO_STUDIO_BROWSERS) || Ma
  * `VO_STUDIO_BROWSER` names one already on the machine (a `chrome-headless-shell` binary), for a machine that can't
  * download it.
  */
-export const BROWSER: string | undefined = process.env.VO_STUDIO_BROWSER || undefined;
+const BROWSER: string | undefined = process.env.VO_STUDIO_BROWSER || undefined;
+
+/**
+ * How the browser draws (Chrome's --use-gl). Unset, Chrome's default, which draws the same pixels on every machine.
+ * `VO_STUDIO_GL=angle` draws on the GPU: on a 24-thread machine, a 20,000-frame video rendered in 133 s instead of 182 s.
+ * Its pixels differ a little from the default's (58.6 dB PSNR on average), so chunks and stills drawn with it are kept
+ * apart from the default's. Whether it works, and how much faster, depends on the machine's GPU and its driver.
+ */
+export const GL: string | undefined = process.env.VO_STUDIO_GL || undefined;
+
+/** How every render, storyboard and specimen sheet opens its browser. */
+export const browserOptions = () => ({ browserExecutable: BROWSER ?? null, chromiumOptions: GL ? { gl: GL as ChromiumOptions['gl'] } : {} });

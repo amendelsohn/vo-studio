@@ -37,7 +37,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { BROWSER, BROWSERS, CONCURRENCY } from '../render-settings';
+import { BROWSERS, CONCURRENCY, GL, browserOptions } from '../render-settings';
 import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
@@ -207,7 +207,7 @@ const renderScene = async (comp: string, out: string) => {
   console.log('Bundling…');
   const run = diskRun('render-scene');
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-  const chrome = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+  const chrome = await openBrowser('chrome', browserOptions());
   try {
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: chrome });
     const total = composition.durationInFrames;
@@ -315,14 +315,14 @@ const main = async () => {
   let browser: Browser | null = null;
   try {
     const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-    browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+    browser = await openBrowser('chrome', browserOptions());
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: browser });
     // Keyed by the video and library as the bundle has them: what the chunks draw, whatever is saved meanwhile.
     const { lesson, library } = composition.props as DocVideoProps;
     const srcs = [...new Set(Object.values(lesson.scenes).flatMap((s) => (s.audio ? [s.audio.src] : [])))];
     const takes = Object.fromEntries(srcs.map((src) => [src, existsSync(join(PUBLIC, src)) ? sha256(readFileSync(join(PUBLIC, src))) : null]));
     const takeStats = Object.fromEntries(srcs.map((src) => [src, takeStat(src)]));
-    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle')), takes });
+    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle')), gl: GL, takes });
     if (total !== composition.durationInFrames) throw new Error(`The plan is ${total} frames and ${comp} is ${composition.durationInFrames}: render-video.ts and the composition disagree on its length.`);
     const perFrame = ENCODE.sampleRate / lesson.fps;
     const have = (c: Chunk) => existsSync(join(dir, `${c.key}.ts`)) && existsSync(join(dir, `${c.key}.wav`));
@@ -405,7 +405,7 @@ const main = async () => {
               tabs = Math.max(1, Math.floor(tabs / 2));
               console.log(`${name} failed: ${why}. Trying it again with a new browser and ${tabs} ${tabs === 1 ? 'tab' : 'tabs'} (try ${attempt + 1} of ${TRIES}).`);
               await mine.close({ silent: true }).catch(() => {});
-              mine = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+              mine = await openBrowser('chrome', browserOptions());
             }
           }
           drawing.delete(w);
@@ -435,7 +435,7 @@ const main = async () => {
     // Several browsers when the machine has the cores: one hands back only so many frames a second, however many tabs it has.
     const first = browser;
     browser = null;
-    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', { browserExecutable: BROWSER ?? null })));
+    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', browserOptions())));
     await Promise.all([first, ...others].map((b, w) => draw(w, b)));
     if (failure) throw failure;
 

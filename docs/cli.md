@@ -139,7 +139,7 @@ Use `--fresh` when you replaced a file in `public/` with another of the same siz
 
 Before a whole-video render starts, the video is checked as `vo-studio check` checks it. A video out of step with its script, or with errors, is refused with the reason. A `--scene` render skips that check and draws the staging as saved; `--master` and `--fresh` have no effect on it.
 
-Renders need ffmpeg on the PATH to join the chunks. The first render on a machine downloads the headless browser Remotion draws with. On a machine that cannot download it, point `VO_STUDIO_BROWSER` at a `chrome-headless-shell` binary. `VO_STUDIO_CONCURRENCY` sets how many browser tabs draw at once, and `VO_STUDIO_BROWSERS` how many browsers. All three are in [Configuration](configuration.md#environment-variables).
+Renders need ffmpeg on the PATH to join the chunks. The first render on a machine downloads the headless browser Remotion draws with. On a machine that cannot download it, point `VO_STUDIO_BROWSER` at a `chrome-headless-shell` binary. `VO_STUDIO_CONCURRENCY` sets how many browser tabs draw at once, `VO_STUDIO_BROWSERS` how many browsers, and `VO_STUDIO_GL=angle` draws on the GPU, which may be faster. All four are in [Configuration](configuration.md#environment-variables).
 
 Only one render of the same video runs at a time. A render from the command line shares its chunks with the editor's Render button, but is not recorded on the editor's home page as the current render.
 

@@ -44,7 +44,7 @@ import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCs
 import { runDir } from './lib/run-dir.mjs';
 import { bundleCodeHash, bundleOptions } from './lib/bundler.ts';
 import { assetStamps, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
-import { BROWSER, CONCURRENCY } from '../render-settings.ts';
+import { CONCURRENCY, GL, browserOptions } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { drawnScene } from '../editor/server/overview.ts';
 import { OUT, PUBLIC } from '../editor/server/paths.ts';
@@ -119,7 +119,7 @@ const secs = scenesOf(script);
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
   const code = bundleCodeHash(join(run.dir, 'bundle'));
-  browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+  browser = await openBrowser('chrome', browserOptions());
   // Each scene's composition, a few at a time: getCompositions would hand back every composition in the project, each
   // with its props (the library again in each), over a second on a big project.
   const comps = new Map();
@@ -155,7 +155,7 @@ try {
     // Each still by what it draws: the scene as the bundle has it, whatever is saved meanwhile.
     const drawn = comp.props.scene;
     const draws = { scene: drawnScene(drawn), lib: libraryOf(drawn, library) };
-    const fileOf = (frame) => join(kept, `${sha256(JSON.stringify({ ...draws, frame, fps: comp.fps, size: [comp.width, comp.height, width], jpeg: 82, code }))}.jpg`);
+    const fileOf = (frame) => join(kept, `${sha256(JSON.stringify({ ...draws, frame, fps: comp.fps, size: [comp.width, comp.height, width], jpeg: 82, code, ...(GL ? { gl: GL } : {}) }))}.jpg`);
     const frames = [...new Set(beats.map((b) => b.frame))].sort((a, b) => a - b);
     for (const f of frames) {
       used.add(fileOf(f));
