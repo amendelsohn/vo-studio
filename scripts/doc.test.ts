@@ -117,6 +117,20 @@ describe('in step', () => {
     assert.equal(r.err, 'vo-studio: no command "frobnicate" (vo-studio help lists them), and no plugin of that name in this project.\n');
   });
 
+  test("a plugin's command that it doesn't have: says so, then lists the ones it has", () => {
+    write('vo-studio.config.ts', "export default { plugins: [{ name: 'meter', server: './meter.server.ts' }] };\n");
+    write('meter.server.ts', "export default { commands: { where: { summary: 'Print where', run: async () => { console.log('here'); } } } };\n");
+    try {
+      const r = voStudio('meter', 'nope');
+      assert.equal(r.code, 2, r.all);
+      assert.equal(r.err, 'vo-studio: meter has no command "nope". Its commands:\n');
+      assert.equal(r.out, 'vo-studio meter where        Print where\n');
+      assert.equal(voStudio('meter', 'where').out, 'here\n');
+    } finally {
+      for (const f of ['vo-studio.config.ts', 'meter.server.ts']) rmSync(join(ROOT, f));
+    }
+  });
+
   test('export writes what an exporter makes under out/export/<video>, and says which files', () => {
     const r = voStudio('export', 'T1', 'subtitles.srt');
     assert.equal(r.code, 0, r.all);

@@ -103,6 +103,7 @@ switch (cmd) {
     if (!ext) fail(`vo-studio: no command "${name}" (vo-studio help lists them), and no plugin of that name in this project.`, 2);
     const commands = ext!.commands ?? {};
     if (!sub || !commands[sub]) {
+      if (sub) console.error(`vo-studio: ${name} has no command "${sub}".${Object.keys(commands).length ? ' Its commands:' : ''}`);
       console.log(Object.keys(commands).length ? Object.entries(commands).map(([k, c]) => `vo-studio ${name} ${k.padEnd(12)} ${c.summary}`).join('\n') : `${name} has no commands.`);
       process.exit(sub ? 2 : 0);
     }
