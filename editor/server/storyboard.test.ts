@@ -132,6 +132,21 @@ describe('the script, found as the editor finds it', () => {
     assert.equal(readFileSync(SIDECAR, 'utf8'), synced, 'the sidecar is not written');
   });
 
+  test('a script named for its title alone: its title is its first heading, as that changes', async () => {
+    const { loadLesson, sidecarPath } = await import('./lessons');
+    const { writeJson } = await import('./paths');
+    const body = '\n\n## S1 · Opening %%scene:opening%%\n\nHi there.\n';
+    try {
+      write('scripts/welcome.md', `# Welcome${body}`);
+      writeJson(sidecarPath('welcome'), loadLesson('welcome').lesson);
+      write('scripts/welcome.md', `# Welcome to VO Studio${body}`);
+      assert.equal(loadLesson('welcome').lesson.title, 'Welcome to VO Studio');
+      assert.equal(storyboardLesson('welcome').lesson.title, 'Welcome to VO Studio');
+    } finally {
+      rmSync(sidecarPath('welcome'), { force: true });
+    }
+  });
+
   test('two scripts claim the video: the one the sidecar names, not the one that sorts first', () => {
     write('scripts/S0/T1 Old Draft.md', `${SCRIPT}\n## S3 · Draft only %%scene:draft-only%%\n\nDraft words.\n`);
     assert.equal(storyboardLesson('T1').lesson.script, REL);

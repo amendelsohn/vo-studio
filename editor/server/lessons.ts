@@ -139,8 +139,8 @@ export const loadLesson = (id: string): LoadedLesson => {
   // Two scripts with this id (a draft copy beside it): the one the sidecar names, not whichever sorts first.
   const meta = metas.find((m) => m.script === lesson.script) ?? metas[0];
   // The script is wherever the scripts folder has it now (renamed or moved outside the editor), not where the sidecar last saw it;
-  // and the title is its file's.
-  if (meta && lesson.script !== meta.script) {
+  // and the title is its file's (or its first heading's, for a file named for its title alone).
+  if (meta && (lesson.script !== meta.script || lesson.title !== meta.title)) {
     lesson.script = meta.script;
     lesson.title = meta.title;
   }
