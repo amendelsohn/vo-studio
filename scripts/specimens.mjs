@@ -16,13 +16,13 @@
  * draws them all again, as the storyboard's stills.
  */
 import { bundle } from '@remotion/bundler';
-import { getCompositions, openBrowser, renderStill } from '@remotion/renderer';
+import { getCompositions, renderStill } from '@remotion/renderer';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runDir } from './lib/run-dir.mjs';
 import { bundleCodeHash, bundleOptions } from './lib/bundler.ts';
 import { assetStamps, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
-import { CONCURRENCY, GL, browserOptions } from '../render-settings.ts';
+import { CONCURRENCY, GL, browserOptions, openChrome } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { OUT, PUBLIC } from '../editor/server/paths.ts';
 
@@ -73,7 +73,7 @@ let browser = null;
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
   const code = bundleCodeHash(join(run.dir, 'bundle'));
-  browser = await openBrowser('chrome', browserOptions());
+  browser = await openChrome();
   const comps = (await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser })).filter((c) => c.id.startsWith('Lib-'));
   const targets = only ? comps.filter((c) => only.includes(c.id.slice(4))) : comps;
   if (only && targets.length !== only.length) usage(`no such doc: ${only.filter((o) => !comps.some((c) => c.id === `Lib-${o}`)).join(', ')}`);

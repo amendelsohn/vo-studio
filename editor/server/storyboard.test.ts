@@ -873,6 +873,7 @@ export const selectComposition = async ({ id }) => {
   throw new Error('Error: Could not find composition with ID ' + id + '. Available compositions: ');
 };
 export const openBrowser = async () => ({ close: async () => {} });
+export const ensureBrowser = async () => ({ type: 'local-puppeteer-browser', path: '' });
 export const renderStill = async () => {};
 export const renderFrames = async () => {};
 `,
@@ -944,6 +945,7 @@ describe("the storyboard's stills, kept between runs", () => {
 import { join } from 'node:path';
 export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
 export const openBrowser = async () => ({ close: async () => {} });
+export const ensureBrowser = async () => ({ type: 'local-puppeteer-browser', path: '' });
 export const selectComposition = async ({ id }) => {
   const lesson = JSON.parse(readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));
   const scene = id.slice('Ed-T1-'.length);
@@ -1033,6 +1035,7 @@ describe("the specimens' stills, kept between runs", () => {
 import { join } from 'node:path';
 export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
 export const openBrowser = async () => ({ close: async () => {} });
+export const ensureBrowser = async () => ({ type: 'local-puppeteer-browser', path: '' });
 export const getCompositions = async () => {
   const library = JSON.parse(readFileSync(${JSON.stringify(LIB)}, 'utf8'));
   const docs = [...Object.values(library.components), ...Object.values(library.layouts)];

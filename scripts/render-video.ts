@@ -37,7 +37,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { BROWSERS, CONCURRENCY, GL, browserOptions } from '../render-settings';
+import { BROWSERS, CONCURRENCY, GL, browserOptions, openChrome } from '../render-settings';
 import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
@@ -209,7 +209,7 @@ const renderScene = async (comp: string, out: string) => {
   console.log('Bundling…');
   const run = diskRun('render-scene');
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-  const chrome = await openBrowser('chrome', browserOptions());
+  const chrome = await openChrome();
   const others: Browser[] = [];
   try {
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: chrome });
@@ -220,7 +220,7 @@ const renderScene = async (comp: string, out: string) => {
     const joinable = Number.isInteger(ENCODE.sampleRate / composition.fps) && ['ffmpeg', 'ffprobe'].every((t) => !spawnSync(t, ['-version'], { stdio: 'ignore' }).error);
     const parts = joinable ? Math.max(1, Math.min(BROWSERS, Math.floor(total / MIN_PART))) : 1;
     if (parts > 1) {
-      others.push(...(await Promise.all(Array.from({ length: parts - 1 }, () => openBrowser('chrome', browserOptions())))));
+      others.push(...(await Promise.all(Array.from({ length: parts - 1 }, () => openChrome()))));
       const drawn = Array.from({ length: parts }, () => 0);
       const { cancelSignal, cancel } = makeCancelSignal();
       const file = (i: number, ext: string) => join(run.dir, `${i}.${ext}`);
@@ -369,7 +369,7 @@ const main = async () => {
   let browser: Browser | null = null;
   try {
     const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-    browser = await openBrowser('chrome', browserOptions());
+    browser = await openChrome();
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: browser });
     // Keyed by the video and library as the bundle has them: what the chunks draw, whatever is saved meanwhile.
     const { lesson, library } = composition.props as DocVideoProps;
@@ -467,7 +467,7 @@ const main = async () => {
               tabs = Math.max(1, Math.floor(tabs / 2));
               console.log(`${name} failed: ${why}. Trying it again with a new browser and ${tabs} ${tabs === 1 ? 'tab' : 'tabs'} (try ${attempt + 1} of ${TRIES}).`);
               await mine.close({ silent: true }).catch(() => {});
-              mine = await openBrowser('chrome', browserOptions());
+              mine = await openChrome();
             }
           }
           drawing.delete(w);
@@ -495,7 +495,7 @@ const main = async () => {
       }
     };
     // Several browsers when the machine has the cores: one hands back only so many frames a second, however many tabs it has.
-    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', browserOptions())));
+    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openChrome()));
     const first = browser;
     browser = null;
     await Promise.all([first, ...others].map((b, w) => draw(w, b)));
