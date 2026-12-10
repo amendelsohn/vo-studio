@@ -4,9 +4,9 @@
 // render-video script are the fake, so no browser is needed. Run: node scripts/test.mjs editor/server/render.test
 import assert from 'node:assert/strict';
 import { spawnSync, type ChildProcess } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -395,6 +395,8 @@ describe('a render', () => {
 
   test('keeps what remotion makes in tmp in a directory of its own in out/.tmp, gone once the render ends: done, failed or cancelled', async () => {
     process.env.FAKE_TMP = '1';
+    // What tsx compiled, kept where it keeps it: linked in, it outlasts the render.
+    const tsx = `tsx-${process.geteuid?.() ?? userInfo().username}`;
     try {
       for (const [mode, end] of [['ok', 'done'], ['full', 'error'], ['hang', 'cancelled']] as const) {
         const { id } = await render(mode);
@@ -405,10 +407,13 @@ describe('a render', () => {
         assert.equal(dirname(own), join(OUT, '.tmp'), made);
         assert.match(basename(own), /^vo-studio-render-/);
         if (end === 'cancelled') {
+          const linked = existsSync(join(own, tsx)) && readlinkSync(join(own, tsx));
           await fakePid();
           await api('POST', `/api/jobs/${id}/cancel`);
+          assert.equal(linked, join(tmpdir(), tsx));
         }
         await until(() => !existsSync(own));
+        assert.ok(existsSync(join(tmpdir(), tsx)));
         assert.equal((await finished(id)).status, end);
       }
     } finally {

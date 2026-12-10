@@ -31,6 +31,27 @@ describe('a chunked render, again', () => {
     assert.deepEqual((await run()).calls.chunks, []);
   });
 
+  test('a file in public/ through a link (a shared folder) changed since the last render renders every chunk again', async () => {
+    const shared = join(SCRATCH.dir, 'shared-assets');
+    mkdirSync(shared, { recursive: true });
+    writeFileSync(join(shared, 'badge.png'), 'PNG');
+    rmSync(join(ROOT, 'public/shared'), { force: true });
+    symlinkSync(shared, join(ROOT, 'public/shared'));
+    // And one back to public/ itself, which is walked once.
+    symlinkSync(join(ROOT, 'public'), join(shared, 'loop'));
+    try {
+      await run();
+      utimesSync(join(shared, 'badge.png'), new Date(), new Date(Date.now() + 5000));
+      const r = await run();
+      assert.equal(r.code, 0, r.out);
+      assert.match(r.out, /^public\/shared\/badge\.png changed since the last render/m);
+      assert.equal(r.calls.chunks.length, plan().chunks.length);
+    } finally {
+      rmSync(join(ROOT, 'public/shared'), { force: true });
+      rmSync(shared, { recursive: true, force: true });
+    }
+  });
+
   test('a project named through a link to it keeps its chunks: webpack lists the files by where they really are', async () => {
     await run();
     const link = join(SCRATCH.dir, 'linked');

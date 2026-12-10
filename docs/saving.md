@@ -56,6 +56,7 @@ Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes. Undo covers everything: stage e
 - A run of the same small edit is one step: a string of arrow-key nudges, or typing in one field. In the voiceover, each sentence typed is a step.
 - The history is one list for the video and the library, whichever scene or doc is open. An undo that changes something you cannot see says what it did and where ("Undid adding Pill in S3 · Recap").
 - Undo works inside inspector fields and dialogs too.
+- The history lasts until the page reloads. Reloading or closing the tab starts a new one, and so does saving the project's config, which reloads the page. To go back further, use git (see [Committing from the editor](#committing-from-the-editor)).
 
 Two things are outside undo, because they change files that are not part of the document: putting a take in use, and detaching a take. To go back, use the other take. Deleting a take or a recording cannot be undone at all, and the editor asks first.
 

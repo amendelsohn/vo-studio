@@ -16,7 +16,7 @@
  * chunk again (render-video.ts compares them with the last run's), and so does --fresh.
  */
 import { createHash } from 'node:crypto';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { drawnScene } from '../../editor/server/overview';
 import { clipStarts, videoDuration } from '../../src/doc/flow';
@@ -136,12 +136,18 @@ export const planChunks = ({ lesson, library, width, height, code, gl, takes }: 
   return { total, chunks };
 };
 
-const walk = (dir: string, keep: (rel: string) => boolean, root = dir, out: string[] = []): string[] => {
+// A link (a folder of brand assets shared between projects) is what it points to: a change through it is a change to
+// what renders. A link back to a folder it is in is walked once.
+const walk = (dir: string, keep: (rel: string) => boolean, root = dir, out: string[] = [], up = new Set([realpathSync(dir)])): string[] => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     const rel = relative(root, p);
-    if (e.isDirectory()) walk(p, keep, root, out);
-    else if (e.isFile() && keep(rel)) out.push(rel);
+    // A link that can't be followed (to itself, or unreadable) draws nothing: skipped, as a broken one is.
+    const is = e.isSymbolicLink() ? (() => { try { return statSync(p, { throwIfNoEntry: false }); } catch { return undefined; } })() : e;
+    if (is?.isDirectory()) {
+      const real = realpathSync(p);
+      if (!up.has(real)) walk(p, keep, root, out, new Set([...up, real]));
+    } else if (is?.isFile() && keep(rel)) out.push(rel);
   }
   return out;
 };

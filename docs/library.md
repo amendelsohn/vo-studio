@@ -55,7 +55,7 @@ The Components and Layouts tabs browse the library's folders. Typing in the filt
 
 There are two ways to make a component or layout.
 
-From a scene: select the elements in Stage, open the **⋯** menu at the end of the transport, and choose **Make component** or **Make layout**. The selection becomes a library doc and an instance takes its place, so the scene looks the same. The cues the selection was timed to become the doc's internal cues, mapped back onto the same cues of the scene. Ctrl+Z puts the elements back and removes the doc. A locked element in the selection stays in the scene.
+From a scene: select the elements in Stage, open the **⋯** menu at the top of the scene editor, and choose **Make component** or **Make layout**. The selection becomes a library doc and an instance takes its place, so the scene looks the same. The cues the selection was timed to become the doc's internal cues, mapped back onto the same cues of the scene. Ctrl+Z puts the elements back and removes the doc. A locked element in the selection stays in the scene.
 
 Nothing becomes a slot by itself, apart from what a component inside the selection was already filling and what a plugin's element declares. Open the master and name the slots you want.
 

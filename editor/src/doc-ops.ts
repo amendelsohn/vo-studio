@@ -759,3 +759,24 @@ export const slotsIn = (els: DocElement[], lib?: Library): { name: string; kind:
   }
   return out;
 };
+
+/**
+ * The slots `els` draw, as the renderer does: an element hidden in Layers draws nothing (state.ts), and a slot passed
+ * through to an instance inside counts only when that instance draws the slot it fills. The render check (lint.ts) and
+ * the inspector's slot list (actions.ts) both read it, so they agree.
+ */
+export const drawnSlots = (els: DocElement[], docOf: DocOf, depth = 0): Set<string> => {
+  const out = new Set<string>();
+  for (const e of els) {
+    if (e.hidden) continue;
+    if (e.type !== 'instance') {
+      for (const x of slotsIn([e])) out.add(x.name);
+      continue;
+    }
+    const doc = docOf(e.ref);
+    if (!doc || depth >= 8) continue;
+    const inner = drawnSlots(doc.elements.map((c) => withOverride(c, e.overrides?.[c.id])), docOf, depth + 1);
+    for (const [k, v] of Object.entries(e.args ?? {})) if (v && typeof v === 'object' && '$param' in v && inner.has(k)) out.add((v as { $param: string }).$param);
+  }
+  return out;
+};

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NEVER, type CueRef, type DocElement, type Library } from '../../src/doc/types';
 import { parseScript, scenesOf } from '../shared/script-md';
-import { barLabelSlot, cueGroups, cuePillText, elementRows, frameX, LANE_H, NO_TAKE_H, nearestWord, onScreen, rulerTicks, tcLabel, topLanes, wordLabels, wordLayout, wordSpots, xFrame, zoomScroll } from './tracks';
+import { barLabelSlot, cueGroups, cuePillText, elementRows, frameX, LANE_H, NO_TAKE_H, nearestWord, onScreen, rulerTicks, tcLabel, topLanes, wordLayout, wordSpots, xFrame, zoomScroll } from './tracks';
 
 test('frame and x map onto each other across the track, clamped to the scene', () => {
   assert.equal(frameX(0, 300, 600), 0);
@@ -98,9 +98,7 @@ test("words: each with its paragraph, its offset there and its frame, counted as
   assert.equal(wordSpots(blocks, undefined).length, 0);
 });
 
-test('word labels: only those clear of the last one printed; a dragged cue lands on the nearest word', () => {
-  assert.deepEqual(wordLabels([0, 10, 40, 41, 90], [30, 30, 30, 30, 30], 4), [true, false, true, false, true]);
-  assert.deepEqual(wordLabels([], []), []);
+test('a dragged cue lands on the nearest word', () => {
   const spots = wordSpots(blocks, [0, 10, 20, 30, 40, 50]);
   assert.equal(nearestWord(spots, 0), 0);
   assert.equal(nearestWord(spots, 14), 1);
@@ -176,7 +174,6 @@ test('word layout: the word being spoken printed whole over the lane at rest, th
     rest.map((o) => (o.label ? 'L' : o.tick ? 't' : '-')),
     ['L', '-', 'L', '-', 'L', 'L', 'L'],
   );
-  assert.deepEqual(rest.map((o) => o.label), wordLabels(xs, ws, 4));
   // Speaking word 1: it prints whole; word 0 is cut to end 4px before it (6px); word 2 starts under it and goes.
   const at1 = wordLayout(xs, ws, { gap: 4, active: 1, min: 5 });
   assert.equal(at1[1].label, true);

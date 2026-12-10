@@ -16,7 +16,7 @@ import { sceneTarget, settleFrame } from '../shared/settle';
 import { editsBase, playFrame, poseAt, setTransform } from './doc-ops';
 import type { Docs } from './store';
 import { installTestProject } from './test-plugin';
-import { addCueAt, arrivedText, arrivingNames, cueMerge, cuesLeft, endsRun, noteEdge, freeCueName, joinLineAt, joinParagraphs, joinWhy, keepTrailingCues, landingWord, leftVOText, liftedText, markerRenameWhy, moveBlockAcross, moveBlockWithin, movedWhy, ownLineAbove, pastedNames, placeCue, renameCueInScene, renameMarkerAt, renameWhy, lineOf, pasteIn, pasteOver, pastedBlocks, pastedParagraphs, dropText, sameWord, sceneSection, segments, shiftText, stagedOn, typedOver, unplaceCue } from './vo-ops';
+import { addCueAt, arrivedText, arrivingNames, cueMerge, cuesLeft, endsRun, noteEdge, freeCueName, joinLineAt, joinParagraphs, joinWhy, keepTrailingCues, landingWord, leftVOText, liftedText, markerRenameWhy, moveBlockAcross, moveBlockWithin, movedWhy, pastedNames, placeCue, renameCueInScene, renameMarkerAt, renameWhy, lineOf, pasteIn, pasteOver, pastedBlocks, pastedParagraphs, dropText, sameWord, sceneSection, segments, shiftText, stagedOn, unplaceCue } from './vo-ops';
 
 const T = '[NEW VO: not approved]';
 const vo = (text: string): ScriptBlock => ({ kind: 'vo', text });
@@ -690,14 +690,6 @@ describe('cues taken out of the VO by editing', () => {
     assert.deepEqual(cuesLeft(bare, after, 'one'), []);
     assert.equal(leftVOText(after, 'one', ['a']), null);
   });
-
-  test('typing over a phrase that holds a chip keeps the chip, in front of the new words', () => {
-    const t = 'Now the pendulum %%cue:swings%%swings Wandering Blue at us.';
-    const start = t.indexOf('%%cue');
-    const end = t.indexOf(' at us');
-    assert.deepEqual(typedOver(t, start, end, 'a'), { text: 'Now the pendulum %%cue:swings%%a at us.', at: start + '%%cue:swings%%a'.length });
-    assert.equal(typedOver(t, 0, 3, 'Then'), null);
-  });
 });
 
 describe('pasteOver: what a paste into a VO paragraph leaves', () => {
@@ -709,7 +701,6 @@ describe('pasteOver: what a paste into a VO paragraph leaves', () => {
   test('pasted over a phrase that holds a chip, the chip stays in front of what is pasted, as when typed over', () => {
     const got = pasteOver(t, start, end, start, 'uno empieza', own);
     assert.deepEqual(got, { text: `${T2}Alpha %%cue:alpha%%uno empieza the paragraph.`, at: start + '%%cue:alpha%%uno empieza'.length });
-    assert.deepEqual(got && 'text' in got && got.text, typedOver(t, start, end, 'uno empieza')?.text);
   });
   test('a paste that brings the marker back puts it where the paste has it, once', () => {
     assert.deepEqual(pasteOver(t, start, end, start, 'one %%cue:alpha%%begins', own), { text: t, at: end });
@@ -1969,12 +1960,5 @@ describe('a word heard stays heard: a marker-only edit or a join that would hide
     assert.equal(joinWhy('Fifty %% off.', 'Then 100%% more.'), 'Joining these paragraphs would pair a `%%` left over with another and hide "%% off. Then 100%%". Take that `%%` out first.');
     assert.equal(joinWhy('Fifty %% off.', 'Then more.'), null);
     assert.equal(joinWhy('A %%note%% b.', 'C %%cue:k%%d.'), null);
-  });
-
-  test('ownLineAbove: an own-line cue goes above an earlier line when a comment runs on into its own', () => {
-    const t = 'Intro %%a note\nrunning on%% Target words.';
-    assert.ok(ownLineAbove(t, t.indexOf('Target')));
-    assert.ok(!ownLineAbove(t, t.indexOf('Intro')));
-    assert.ok(!ownLineAbove('Intro.\nTarget words.', 'Intro.\n'.length));
   });
 });

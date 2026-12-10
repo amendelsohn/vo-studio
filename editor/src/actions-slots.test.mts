@@ -61,6 +61,10 @@ describe("tiles from an asset library's tab", () => {
     // A rack shrinks its own way: its posters with its box, 0.6 of both.
     const row = A.newElement('test.rack', 300, 300) as RackEl;
     assert.deepEqual([row.w, row.h, row.posterWidth], [540, 240, Math.round(218 * 0.6)]);
+    // A text's box, 700 wide at scene size, scaled to fit inside it, as a video's is; a pill fits already.
+    const words = A.newElement('text', 300, 300);
+    assert.deepEqual([words.w, words.h], [540, Math.round(90 * (540 / 700))]);
+    assert.deepEqual([A.newElement('video', 300, 300).w, A.newElement('pill', 300, 300).w], [540, 260]);
   });
   test('with one empty element that takes the tile selected, a tile fills it', async () => {
     open(lesson({ a: scene([poster('e', 500, 500, null)]) }), { selection: ['e'] });

@@ -281,7 +281,7 @@ const TIMING_SOURCE: Record<ReturnType<typeof timingSource>, string> = {
 };
 
 /**
- * The transport's ⋯: the library actions, rare next to what the stage is for. Make component and Make layout need a
+ * The ⋯ at the top of the scene and element editors: the library actions, rare next to what the stage is for. Make component and Make layout need a
  * selection. The other modes' ⋯ (MoreMenu): Esc or a click outside shuts it, and Esc does nothing else.
  */
 const StageMenu: React.FC<{ picked: boolean; sceneTitle: string }> = ({ picked, sceneTitle }) => (

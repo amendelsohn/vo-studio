@@ -58,6 +58,19 @@ test("each scene's row in the list counts its cues as 1 cue, 2 cues (dogfood104)
   assert.match(metas[1], /· 2 cues$/);
 });
 
+test("staging kept for a scene whose marker changed, with a take: the panel says the old marker keeps the take, which Move doesn't", () => {
+  open('# L\n\n## S1 · One %%scene:one%%\n\nA %%cue:a%%word %%cue:b%%more.\n');
+  const l = useStore.getState().doc.lesson!;
+  const el = { id: 'h', type: 'text', x: 960, y: 540, w: 400, h: 80, rotation: 0, scale: 1, opacity: 1, text: 'h', enter: { cue: 'a', preset: 'rise' } };
+  const old = { ...structuredClone(l.scenes.one), title: 'S1 · One', cues: { a: {}, b: {} }, elements: [el], audio: { src: 'vo/L/old.m4a', duration: 2 } };
+  useStore.setState({ doc: { ...useStore.getState().doc, lesson: { ...l, scenes: { ...l.scenes, old } } } } as never);
+  const said = elementsIn(runComponent(ScriptMode, {}).out)
+    .filter((e) => e.props.className === 'hint')
+    .map((e) => text(e));
+  // The marker is in a <code> of its own, read after the words around it.
+  assert.ok(said.includes("It has a take. If S1's marker was changed from , change it back to keep the take; Move keeps only the staging.%%scene:old%%"), said.join('\n'));
+});
+
 test("beside the scene list, Home's link that opens the whole script in Obsidian, when the project names a vault", () => {
   open('# L\n\n## S1 · One %%scene:one%%\n\nA word.\n');
   const { doc } = useStore.getState();

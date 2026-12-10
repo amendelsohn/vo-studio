@@ -19,7 +19,10 @@ import { onInstall, projectConfig } from '../../src/plugin/registry';
 // `VO_STUDIO_PKG` first: the launcher and the server name the package for the scripts they start, and the tests name a
 // stand-in for it.
 export const PKG = process.env.VO_STUDIO_PKG ? resolve(process.env.VO_STUDIO_PKG) : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-export const PROJECT = resolve(process.env.VO_STUDIO_PROJECT || process.cwd());
+// Through any link, as git names it: a project reached by a link (or by /tmp on macOS, really /private/tmp) had every
+// path in the repository read as ../../link/…, so Commit… found nothing to commit, and staging named its script so.
+const named = resolve(process.env.VO_STUDIO_PROJECT || process.cwd());
+export const PROJECT = existsSync(named) ? realpathSync(named) : named;
 
 /** The git work tree the project is in, or null when it is in none: approvals and Commit need one. */
 export const GIT_ROOT: string | null = (() => {

@@ -147,6 +147,12 @@ export const loadLesson = (id: string): LoadedLesson => {
   const scriptPath = fromRepo(lesson.script);
   if (!existsSync(scriptPath)) throw new Error(`script not found: ${lesson.script}`);
   const md = readFileSync(scriptPath, 'utf8');
+  // Left mid-merge: both sides would be staged as VO, read twice in the render. A `=======` alone can be a heading's
+  // underline; `<<<<<<<` then `>>>>>>>` can only be git's.
+  const lines = md.split(/\r?\n/);
+  const conflict = lines.findIndex((l) => /^<{7}(?: |$)/.test(l));
+  if (conflict >= 0 && lines.slice(conflict).some((l) => /^>{7}(?: |$)/.test(l)))
+    throw new Error(`${lesson.script} has an unresolved merge conflict from line ${conflict + 1}: keep the lines you want, and delete the <<<<<<<, ======= and >>>>>>> lines`);
   const script = parseScript(md);
   adoptAlignments(lesson);
   const { orphans } = syncLesson(lesson, script);

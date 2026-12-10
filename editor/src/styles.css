@@ -721,12 +721,6 @@ button.danger-fill { background: var(--bad); border-color: var(--bad); color: va
 .lrow .links { display: inline-flex; gap: 8px; font-size: var(--fs-xs); }
 .lrow .links a { color: var(--faint); text-decoration: none; }
 .lrow .links a:hover { color: var(--text); text-decoration: underline; }
-/* Not scripted yet: the row sits back, in --faint. */
-.lrow.plan > *, .lrow.plan > .ltitle .lname { color: var(--faint); }
-.lrow.plan > * { padding-top: 4px; padding-bottom: 4px; font-size: var(--fs-sm); }
-.lrow.plan .planned { grid-column: span 5; gap: 10px; font-size: var(--fs-sm); }
-/* Start script shows on the row pointed at (or tabbed to), not on every outline-only row at once. */
-.lrow.plan:not(:hover):not(:focus-within) .planned button { visibility: hidden; }
 button.linkish { border: none; background: transparent; padding: 0; color: var(--text); font-weight: 600; cursor: pointer; text-align: left; }
 button.linkish:hover { color: var(--accent); text-decoration: underline; }
 .stepcell .bar { display: flex; gap: 3px; flex: 1; min-width: 40px; }

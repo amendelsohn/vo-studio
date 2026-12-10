@@ -3,23 +3,23 @@
 // Run: node scripts/test.mjs editor/src/label-rows
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fitLabel, labelRoom, labelRows } from './label-rows';
+import { labelRoom } from './label-rows';
 
 test('labels far apart share the top row', () => {
-  assert.deepEqual(labelRows([{ x: 0, w: 50 }, { x: 100, w: 50 }, { x: 200, w: 50 }], 6, 3), [0, 0, 0]);
+  assert.deepEqual(labelRoom([{ x: 0, w: 50 }, { x: 100, w: 50 }, { x: 200, w: 50 }], 6, 3).row, [0, 0, 0]);
 });
 
 test('a label that would print over the one before goes under it, and back up once there is room', () => {
   // @open at 0, @stamp 30 px on (about 1.4 s on a wide waveform), @next well clear of both.
-  assert.deepEqual(labelRows([{ x: 0, w: 50 }, { x: 30, w: 50 }, { x: 40, w: 50 }, { x: 300, w: 50 }], 6, 3), [0, 1, 2, 0]);
+  assert.deepEqual(labelRoom([{ x: 0, w: 50 }, { x: 30, w: 50 }, { x: 40, w: 50 }, { x: 300, w: 50 }], 6, 3).row, [0, 1, 2, 0]);
 });
 
 test('in any order, by where they sit', () => {
-  assert.deepEqual(labelRows([{ x: 30, w: 50 }, { x: 0, w: 50 }], 6, 3), [1, 0]);
+  assert.deepEqual(labelRoom([{ x: 30, w: 50 }, { x: 0, w: 50 }], 6, 3).row, [1, 0]);
 });
 
 test('past the rows there are, the row that ends soonest', () => {
-  assert.deepEqual(labelRows([{ x: 0, w: 50 }, { x: 10, w: 80 }, { x: 20, w: 50 }], 6, 2), [0, 1, 0]);
+  assert.deepEqual(labelRoom([{ x: 0, w: 50 }, { x: 10, w: 80 }, { x: 20, w: 50 }], 6, 2).row, [0, 1, 0]);
 });
 
 test('with every row taken, a label is cut where the next on its row starts, not printed over', () => {
@@ -33,13 +33,6 @@ test('with every row taken, a label is cut where the next on its row starts, not
 test('labels that fit keep all the room after them', () => {
   const { room } = labelRoom([{ x: 0, w: 50 }, { x: 100, w: 50 }], 6, 3);
   assert.deepEqual(room, [94, Infinity]);
-});
-
-test('a label cut to its room ends in an ellipsis, and is left out when not even a character fits', () => {
-  const w = (s: string) => s.length * 6;
-  assert.equal(fitLabel('@cur-resource', Infinity, w), '@cur-resource');
-  assert.equal(fitLabel('@cur-resource', 40, w), '@cur-…');
-  assert.equal(fitLabel('@cur-resource', 17, w), '');
 });
 
 test('with flip, a tight cluster pairs up: leftwards then rightwards on each row, none of them cut', () => {

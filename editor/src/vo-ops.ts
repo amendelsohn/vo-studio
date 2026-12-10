@@ -90,9 +90,6 @@ const inlineAt = (text: string, offset: number): number => {
   return at;
 };
 
-/** Whether an own-line marker for `offset` goes above an earlier line than the offset's own (`ownLineAt`): a comment runs on into that line. */
-export const ownLineAbove = (text: string, offset: number): boolean => ownLineAt(text, offset) < text.lastIndexOf('\n', Math.max(0, offset - 1)) + 1;
-
 /**
  * Put cue `id` at character `offset` of VO block `blockIndex` (offset in that
  * block's current text), removing it from wherever it was. Mutates the draft.
@@ -1145,16 +1142,6 @@ export const endsRun = (before: string, after: string): boolean => {
   return !!end && !(upTo[end.index] === '.' && end[0].length === 2 && ABBREVIATION.test(upTo.slice(0, end.index + 1)));
 };
 
-/**
- * Text typed over a selection (start..end) that holds cues: the cues stay, in
- * front of what's typed, so a reworded phrase keeps its timing. The new text
- * and the caret after the typing; null when the selection holds no cue.
- */
-export const typedOver = (text: string, start: number, end: number, typed: string): { text: string; at: number } | null => {
-  const kept = (text.slice(start, end).match(/%%cue:[A-Za-z0-9_-]+%%/g) ?? []).join('');
-  return kept ? { text: text.slice(0, start) + kept + typed + text.slice(end), at: start + kept.length + typed.length } : null;
-};
-
 /** The space that keeps `a` and `b` from running two words together, where they would. */
 const apart = (a: string, b: string) => (/\S$/.test(a) && /^\S/.test(b) ? ' ' : '');
 
@@ -1194,7 +1181,7 @@ const pctGap = (a: string, b: string) => ((/%*$/.exec(a)?.[0].length ?? 0) % 2 &
  * with a line break in it runs into no word either side, and leaves no line
  * with nothing on it. Cues in the
  * selection stay, in front of what is pasted, as they do when typed over
- * (`typedOver`), unless the paste brings their markers back itself. The
+ * (`overSelection`), unless the paste brings their markers back itself. The
  * paste's own cues are called what `name` says, given what the paragraph
  * keeps outside the selection; one it gives no name, or a second marker of a
  * name, goes. A NEW VO tag stays only where it opens a line. Paragraphs are

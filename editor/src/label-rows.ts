@@ -1,27 +1,8 @@
 /**
- * The row each label goes on, for labels drawn from `x` (left to right or not) `w` wide: the first row whose last label
- * ends `gap` or more before it, so two cues close together don't print over each other. Past `rows` rows, the one that
- * ends soonest.
- */
-export const labelRows = (labels: { x: number; w: number }[], gap: number, rows: number): number[] => {
-  const ends: number[] = [];
-  const out: number[] = new Array(labels.length);
-  const order = labels.map((_, i) => i).sort((a, b) => labels[a].x - labels[b].x);
-  for (const i of order) {
-    const { x, w } = labels[i];
-    let r = ends.findIndex((e) => x >= e + gap);
-    if (r < 0) r = ends.length < rows ? ends.length : ends.indexOf(Math.min(...ends));
-    ends[r] = x + w;
-    out[i] = r;
-  }
-  return out;
-};
-
-/**
  * Each label's row, which side of its tick it draws on, and its room: how wide it can draw there before the next label
  * on its row starts, less `gap` (Infinity when nothing follows it there).
  *
- * Without `flip`, every label draws to the right from `x` and takes the first row it fits on (labelRows). With `flip`, a
+ * Without `flip`, every label draws to the right from `x` and takes the first row it fits on. With `flip`, a
  * label may instead draw to the left, ending `flip` before `x` (the same distance from its tick on the other side), so a
  * tight cluster pairs up: the first of two cues close together reads leftwards and the second rightwards on one row,
  * and @fundamental @life @zero @wins a second apart fit two rows whole instead of being cut to "@f…". A label also
@@ -81,17 +62,4 @@ export const labelRoom = (
     put(i, ends.indexOf(Math.min(...ends)), false);
   });
   return { row, room, left };
-};
-
-/**
- * `text` cut to fit `room` by `measure`, ending in an ellipsis, or '' when not even its first character and the ellipsis
- * fit: the tick still marks the cue, and its name is a hover or the cue list away.
- */
-export const fitLabel = (text: string, room: number, measure: (s: string) => number): string => {
-  if (measure(text) <= room) return text;
-  for (let n = text.length - 1; n >= 2; n--) {
-    const cut = `${text.slice(0, n)}…`;
-    if (measure(cut) <= room) return cut;
-  }
-  return '';
 };

@@ -289,7 +289,7 @@ The **Library** tab of the scene editor is the palette.
 To reuse something you have built:
 
 1. Select the elements.
-2. Open the **⋯** menu at the end of the transport.
+2. Open the **⋯** menu at the top of the scene editor.
 3. Choose **Make component**, **Make layout**, or **Save as template** for the whole scene.
 
 The two library views in the top bar, **Layouts** (5) and **Components** (6), open a doc on its own canvas for editing.

@@ -1260,6 +1260,8 @@ npm install --save-dev tsx @types/node @types/react-dom
 npx tsx --test plugins/meter.test.tsx
 ```
 
+npm lifts `react-dom` and `@remotion/player` out of vo-studio's own dependencies into the project, where the test finds them. pnpm does not, so with pnpm add them too, at vo-studio's versions so the project still has one React: `pnpm add -D react-dom@19 @remotion/player@4.0.536`.
+
 `vo-studio/testing` puts enough of a browser in place for the editor's store and actions to load under Node. Import it first in a test file, before `vo-studio/editor` and before anything that imports it. It exports:
 
 | Export | What it is for |

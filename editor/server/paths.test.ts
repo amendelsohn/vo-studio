@@ -4,6 +4,7 @@
 // in a temp dir, the race made by hand. Run: node scripts/test.mjs editor/server/paths.test
 import assert from 'node:assert/strict';
 import fs, { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -155,4 +156,14 @@ test('a path inside a folder, or null for one that climbs out; and paths as docu
   assert.equal(projectRel(join(DIR, 'content/videos/T1.json')), 'content/videos/T1.json');
   assert.equal(projectRel(DIR), '.');
   assert.equal(paths.LESSONS_DIR, join(DIR, 'content/videos'));
+});
+
+test('a project reached through a link names its files from the repository as git does', () => {
+  const real = join(DIR, 'linked-real');
+  mkdirSync(real);
+  spawnSync('git', ['init', '-q'], { cwd: real });
+  symlinkSync(real, join(DIR, 'linked'));
+  const code = `const p = await import(${JSON.stringify(join(import.meta.dirname, 'paths.ts'))}); console.log(p.repoRel(p.fromRepo(p.repoRel(p.PROJECT + '/scripts/a.md'))));`;
+  const r = spawnSync(process.execPath, ['--import', paths.TSX, '--input-type=module', '-e', code], { encoding: 'utf8', env: { ...process.env, VO_STUDIO_PROJECT: join(DIR, 'linked') } });
+  assert.equal(r.stdout.trim(), 'scripts/a.md', r.stderr);
 });

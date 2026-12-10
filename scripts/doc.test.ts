@@ -2,7 +2,7 @@
 // project with its own scripts and sidecars. Run: node scripts/test.mjs scripts/doc.test
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +109,42 @@ describe('in step', () => {
     const r = voStudio('render', 'T1', '--scnee', 'opening');
     assert.equal(r.code, 2, r.all);
     assert.match(r.err, /^vo-studio render: unknown flag --scnee\nusage: vo-studio render /);
+  });
+
+  test("a command's --help prints the commands, and does nothing else: init --help made a project", () => {
+    const empty = join(ROOT, 'help-here');
+    mkdirSync(empty, { recursive: true });
+    try {
+      for (const args of [['init', '--help'], ['editor', '-h'], ['check', '--help']]) {
+        const r = voStudio('--project', empty, ...args);
+        assert.equal(r.code, 0, `${args.join(' ')}: ${r.all}`);
+        assert.match(r.out, /^vo-studio: script-first video editor/, args.join(' '));
+      }
+      assert.deepEqual(readdirSync(empty), []);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  test("init into a repo keeps its ignore file, adding the rules that keep takes and renders out of commits", () => {
+    const repo = join(ROOT, 'has-ignore');
+    mkdirSync(repo, { recursive: true });
+    writeFileSync(join(repo, '.gitignore'), '/node_modules\n*.tmp');
+    try {
+      for (let i = 0; i < 2; i++) assert.equal(voStudio('init', repo).code, 0);
+      const lines = readFileSync(join(repo, '.gitignore'), 'utf8').split('\n');
+      assert.deepEqual(lines.slice(0, 2), ['/node_modules', '*.tmp']);
+      for (const rule of ['out/', 'public/vo/*/takes/']) assert.equal(lines.filter((l) => l === rule).length, 1, rule);
+      assert.ok(!lines.includes('node_modules/'), 'node_modules was ignored already');
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  test('the editor names a flag it does not know, rather than handing it to Vite; --open it knows', () => {
+    const r = voStudio('editor', '--open', '--lock');
+    assert.equal(r.code, 2, r.all);
+    assert.match(r.err, /^vo-studio: unknown flag --lock: vo-studio editor \[--port n\]/);
   });
 
   test("a word that is no command is taken for a plugin's, and with no such plugin it says so", () => {
@@ -266,6 +302,17 @@ describe('an error printed is a non-zero exit, in every mode', () => {
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
     assert.match(r.err, /^ {2}error {3}content\/library\/layouts\/ly-torn\.json: not valid JSON/m);
+  });
+
+  test('a script left mid-merge fails the check, and sync stages neither side', () => {
+    const line = '%%cue:l1%%Climb the first, then %%cue:l2%%rest on the second.';
+    edit((t) => t.replace(line, `<<<<<<< HEAD\n${line}\n=======\n${line.replace('then ', '')}\n>>>>>>> theirs`));
+    for (const mode of ['check', 'sync']) {
+      const r = voStudio(mode, 'T1');
+      assert.equal(r.code, 1, `${mode}: ${r.all}`);
+      assert.match(r.err, /T1: scripts\/S1\/T1 Test Video\.md has an unresolved merge conflict from line 15: /, mode);
+    }
+    assert.equal(readFileSync(SIDECAR, 'utf8'), synced);
   });
 
   test('VO effects settings that are not valid JSON fail the check: every recording would. A sync reads none of them', () => {
