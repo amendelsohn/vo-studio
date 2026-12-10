@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -83,6 +83,14 @@ const ffmpeg = (args: string[]) =>
     p.on('close', (code) => (code === 0 ? resolve(err) : reject(new Error(err.trim().split('\n').pop() || `ffmpeg exited ${code}`))));
   });
 
+let coder: string[] | undefined;
+/**
+ * How this ffmpeg is told to encode AAC. Before ffmpeg 9 its default coder is the two-loop one, and its fast coder takes
+ * a take in a quarter of the time and a render's sound in two thirds, nearer the source; from 9 the default (nmr) is
+ * quicker than either, and is kept. Asked once: the answer is part of a render's encoded-sound key.
+ */
+export const aacCoder = () => (coder ??= /\bnmr\b/.test(spawnSync('ffmpeg', ['-hide_banner', '-h', 'encoder=aac'], { encoding: 'utf8' }).stdout ?? '') ? [] : ['-aac_coder', 'fast']);
+
 /** Integrated loudness in LUFS. Silence, or a take too short to measure, reads -70. */
 export const loudness = async (file: string): Promise<number> => {
   const m = [...(await ffmpeg(['-i', file, '-af', 'ebur128=framelog=verbose', '-f', 'null', '-'])).matchAll(/Integrated loudness:\s+I:\s+(-?[\d.]+|-inf) LUFS/g)].pop();
@@ -126,7 +134,7 @@ export const processTake = async (src: string, out: string, chain: VoChain = rea
         gain += (target - got) / perDb;
       }
     }
-    await ffmpeg(['-v', 'error', '-i', last, ...(out.endsWith('.wav') ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '160k']), out]);
+    await ffmpeg(['-v', 'error', '-i', last, ...(out.endsWith('.wav') ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '160k', ...aacCoder()]), out]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

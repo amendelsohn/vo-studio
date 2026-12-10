@@ -46,6 +46,7 @@ import { OUT, PUBLIC } from '../editor/server/paths';
 import { ensureProjectDirs, loadProject } from '../editor/server/project';
 import { bundleCodeHash, bundleOptions } from './lib/bundler';
 import { lessonInStep } from '../editor/server/storyboard';
+import { aacCoder } from '../editor/server/vo-chain';
 import { ENCODE, assetStamps, changedAssets, planChunks, sha256, type Chunk } from './lib/chunks';
 import { runDir } from './lib/run-dir.mjs';
 
@@ -125,7 +126,7 @@ const takeStat = (src: string) => {
 };
 
 /** How the sound is encoded: part of the encoded sound's key. */
-const SOUND = ['-c:a', 'aac', '-b:a', '320k'];
+const soundArgs = () => ['-c:a', 'aac', '-b:a', '320k', ...aacCoder()];
 
 /** ffmpeg, saying "Encoded <frame>/<total>" as its progress passes the last frame `said`. */
 const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: number) =>
@@ -152,7 +153,7 @@ const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: num
  */
 const joinChunks = async (keys: string[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
   const said = { frame: 0 };
-  const hash = createHash('sha256').update(JSON.stringify(SOUND));
+  const hash = createHash('sha256').update(JSON.stringify(soundArgs()));
   // What it sounds like, not how its WAVs are laid out: a chunk drawn in parts has a header of its own.
   for (const k of keys) {
     const { fmt, data } = readWav(join(dir, `${k}.wav`));
@@ -164,7 +165,7 @@ const joinChunks = async (keys: string[], dir: string, run: string, out: string,
     const list = join(run, 'sound.txt');
     writeFileSync(list, keys.map((k) => `file '${join(dir, `${k}.wav`)}'`).join('\n') + '\n');
     const encoding = part(key, 'm4a');
-    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...SOUND, '-y', encoding], said, total, fps);
+    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...soundArgs(), '-y', encoding], said, total, fps);
     renameSync(encoding, sound);
   }
   const ts = `concat:${keys.map((k) => join(dir, `${k}.ts`)).join('|')}`;
