@@ -72,7 +72,7 @@ export default defineConfig({
 
 ### `frame` and `wpm`
 
-These set the frame size, frame rate and word-clock pace a video gets when its staging is first made. A video that already has staging keeps its own; change those in the staging file, or the pace in the Video step.
+These set the frame size, frame rate and word-clock pace a video gets when its staging is first made. A video that already has staging keeps its own. Change the pace in the Video step, or change either in the staging file and then run `vo-studio sync <video>` so its timing follows.
 
 ```ts
 frame: { width: 1080, height: 1920, fps: 30 },   // vertical
