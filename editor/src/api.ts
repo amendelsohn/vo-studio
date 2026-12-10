@@ -257,7 +257,7 @@ export const api = {
   /** The take through `chain`, and only levelled to the same loudness, for listening side by side. */
   previewSound: (lesson: string, scene: string, take: string, chain: VoChain) => call<SoundPreview>('POST', '/api/sound/preview', { lesson, scene, take, chain }),
   /** Make the video's takes other settings made again, with the saved ones. */
-  applySound: (lesson: string) => call<{ made: { scene: string; id: string; inUse: boolean }[] }>('POST', `/api/sound/${lesson}/apply`),
+  applySound: (lesson: string) => call<{ made: { scene: string; id: string; inUse: boolean }[]; failed: { scene: string; id: string; error: string }[] }>('POST', `/api/sound/${lesson}/apply`),
   info: () => call<{ locked: boolean; alignerReady: boolean }>('GET', '/api/info'),
   /** `keep`: unused downloaded assets the page still holds, which the commit keeps and so lists. */
   status: (lesson: string, keep: string[] = []) =>

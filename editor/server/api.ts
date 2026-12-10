@@ -1207,7 +1207,7 @@ const applySound = async (lesson: string) => {
   const run = remakeTakes(lesson);
   applying = run;
   try {
-    return { made: await run };
+    return await run;
   } finally {
     applying = null;
   }

@@ -228,12 +228,21 @@ export const remakeTakes = async (lesson: string, all = false) => {
   const { chain } = readSound();
   const dir = takesDir(lesson);
   const made: { scene: string; id: string; inUse: boolean }[] = [];
+  // A take that can't be made again (its recording gone or unreadable) is named, and the rest are made: else every
+  // Apply stopped at it, before the takes after it.
+  const failed: { scene: string; id: string; error: string }[] = [];
   for (const t of lessonTakes(lesson)) {
     if (t.current && !all) continue;
     const take = join(dir, `${t.scene}.${t.id}.m4a`);
     const cur = join(PUBLIC, 'vo', lesson, `${t.scene}.m4a`);
     const part = join(dir, `.${t.scene}.${t.id}.part.m4a`);
-    await processTake(recordingOf(lesson, t.scene, t.id), part, chain);
+    try {
+      await processTake(recordingOf(lesson, t.scene, t.id), part, chain);
+    } catch (e) {
+      rmSync(part, { force: true });
+      failed.push({ scene: t.scene, id: t.id, error: (e as Error).message });
+      continue;
+    }
     // Asked only now: another take may have been put in use while this one was made, or this one.
     const inUse = sameFile(take, cur);
     renameSync(part, take);
@@ -241,5 +250,5 @@ export const remakeTakes = async (lesson: string, all = false) => {
     if (inUse) writeAtomic(cur, readFileSync(take));
     made.push({ scene: t.scene, id: t.id, inUse });
   }
-  return made;
+  return { made, failed };
 };

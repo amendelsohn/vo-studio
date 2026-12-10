@@ -302,6 +302,18 @@ describe('the sound settings', () => {
     assert.equal(applied.made?.length, 1);
     assert.equal((await call('GET', '/api/sound/T1')).stale, 0);
   });
+  test("a take whose recording can't be read is named, and Apply makes the rest", async () => {
+    type Up = { id: string };
+    const a = await call<Up>('POST', '/api/audio/T1/ladder', tone(), 'audio/wav');
+    const b = await call<Up>('POST', '/api/audio/T1/ladder', tone(), 'audio/wav');
+    await call('PUT', '/api/sound/T1', { chain: { ...DEFAULT_CHAIN, denoise: { on: false } }, presets: [] });
+    writeFileSync(join(VO, 'takes', `ladder.${a.id}.orig.wav`), 'not audio');
+    const applied = await call<{ made: { id: string }[]; failed: { id: string; error: string }[] }>('POST', '/api/sound/T1/apply');
+    assert.equal(applied.status, 200, JSON.stringify(applied));
+    assert.deepEqual([applied.made.map((t) => t.id), applied.failed.map((t) => t.id)], [[b.id], [a.id]]);
+    assert.equal((await call('GET', '/api/sound/T1')).stale, 1);
+    assert.deepEqual(readdirSync(join(VO, 'takes')).filter((f) => f.includes('.part.')), []);
+  });
   test("what is saved is brought into range, and a saved preset can't take a built-in one's name", async () => {
     const r = await call('PUT', '/api/sound/T1', {
       chain: { ...DEFAULT_CHAIN, compressor: { ...DEFAULT_CHAIN.compressor, ratio: 99, attack: 'fast' } },
