@@ -383,3 +383,22 @@ describe('an export', () => {
     assert.deepEqual(body, { files: ['out/export/T1/T1.srt'], urls: ['/out/export/T1/T1.srt'] });
   });
 });
+
+describe('a file served from public/', () => {
+  test('a Range past either end is cut to the file, as RFC 9110 has it; one that starts past it is refused', async () => {
+    mkdirSync(join(ROOT, 'public'), { recursive: true });
+    writeFileSync(join(ROOT, 'public/range.bin'), '0123456789');
+    try {
+      const get = async (range: string) => {
+        const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/range.bin`, { headers: { Range: range }, signal: AbortSignal.timeout(3000) });
+        return [r.status, r.headers.get('content-range'), await r.text()];
+      };
+      assert.deepEqual(await get('bytes=-99'), [206, 'bytes 0-9/10', '0123456789']);
+      assert.deepEqual(await get('bytes=4-99'), [206, 'bytes 4-9/10', '456789']);
+      assert.deepEqual(await get('bytes=-3'), [206, 'bytes 7-9/10', '789']);
+      assert.deepEqual(await get('bytes=10-'), [416, 'bytes */10', '']);
+    } finally {
+      rmSync(join(ROOT, 'public/range.bin'), { force: true });
+    }
+  });
+});

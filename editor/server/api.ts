@@ -2434,9 +2434,10 @@ const serveStatic = (req: IncomingMessage, res: ServerResponse, url: string): bo
   res.setHeader('Accept-Ranges', 'bytes');
   res.setHeader('Cache-Control', 'no-cache');
   if (range) {
-    const start = range[1] ? Number(range[1]) : size - Number(range[2]);
-    const end = range[1] && range[2] ? Number(range[2]) : size - 1;
-    if (start >= size || end >= size || start > end) {
+    // As RFC 9110 has it: a suffix longer than the file is all of it, and an end past the file is its last byte.
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
       res.statusCode = 416;
       res.setHeader('Content-Range', `bytes */${size}`);
       res.end();
