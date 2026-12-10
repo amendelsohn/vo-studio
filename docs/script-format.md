@@ -77,7 +77,7 @@ The heading has three parts:
 - The title.
 - The scene marker, `%%scene:<id>%%`. The id is letters, digits, `-` and `_`.
 
-The marker is what ties a scene to its staging and its takes. With the marker in place you can retitle the heading or move the whole section, and nothing is lost. You do not have to write it yourself. A heading without one gets an id made from its title (lower case, hyphens, at most 40 characters, the `S1 ·` prefix left out), and the editor writes the marker into the heading the first time it saves the script.
+The marker is what ties a scene to its staging and its takes. With the marker in place you can retitle the heading or move the whole section, and nothing is lost. You do not have to write it yourself. A heading without one gets an id made from its title (lower case, hyphens, at most 40 characters, the `S1 ·` prefix left out), and the editor writes the marker into the heading the first time it saves the script or its staging. Opening a script the editor has no staging for yet does that.
 
 Some rules follow from that:
 
