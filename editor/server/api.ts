@@ -11,7 +11,7 @@ import type { LessonDoc, Library, LibraryDoc, SceneTemplateDoc } from '../../src
 import { hasOpenTag, isTagged } from '../../src/doc/vo';
 import type { Level } from '../shared/level';
 import { STAGES, normalizeChain, type VoChain } from '../shared/vo-chain';
-import { REVIEWED, lessonFromFileName, lineKind, parseScript, serializeScript, unescapeVO, type ScriptDoc } from '../shared/script-md';
+import { REVIEWED, lessonFromFileName, lineKind, parseScript, serializeScript, slug, unescapeVO, type ScriptDoc } from '../shared/script-md';
 import { lessComments } from '../shared/lock';
 import { approvals, becomeYours, heardUntagged, lineKey, newStrayPct, norm, protectedLines, reviewedKept, scriptRenamedFrom, spokenByLine, unseenNewVO, untaggedNewVO, voReading, type KeptLine, type Reading, type StrayPct } from './approvals';
 
@@ -895,7 +895,10 @@ const createLesson = (body: { id?: string; title: string; dir?: unknown }) => {
   const title = body.title?.trim();
   if (!title) throw new HttpError(400, 'a title is required');
   if (/[\\/\x00-\x1f]|\.\./.test(title)) throw new HttpError(400, 'a title cannot contain slashes, ".." or control characters');
-  const code = (body.id ?? '').trim();
+  let code = (body.id ?? '').trim();
+  // A title that opens with what reads as a code ("5 Mistakes…", "3D Printing") would lose it to the id: the title
+  // as a slug is the code then, so the file reads back as all of the title.
+  if (!code && lessonFromFileName(`${title}.md`).title !== title) code = slug(title);
   if (code && !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(code)) throw new HttpError(400, 'an id is letters, digits and dashes (E12, 2024-03)');
   if (code && !/\d/.test(code)) throw new HttpError(400, 'an id needs a digit in it (E12), so it can be told from the first word of a title; leave it empty to use the title');
   // The file is named for the id and the title, with the project's suffix if it has one, so that it reads back as both.

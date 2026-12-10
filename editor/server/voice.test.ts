@@ -348,6 +348,26 @@ describe('a new video', () => {
     assert.equal(r.status, 409);
     assert.match(((await r.json()) as { error: string }).error, /a video with the id T1 exists/);
   });
+  test('a title that opens with a number keeps it, and its id is the title, not the number', async () => {
+    const made: string[] = [];
+    try {
+      for (const title of ['5 Mistakes New Investors Make', '5 Ways to Save', '3D Printing Basics']) {
+        const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/lessons`, {
+          method: 'POST',
+          headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title }),
+        });
+        const body = (await r.json()) as { id: string; title: string; script: string; error?: string };
+        assert.equal(r.status, 200, body.error);
+        made.push(body.script);
+        assert.equal(body.title, title);
+        assert.match(readFileSync(join(ROOT, body.script), 'utf8'), new RegExp(`^# ${title}\n`));
+        assert.equal(loadLesson(body.id).lesson.title, title);
+      }
+    } finally {
+      for (const f of made) rmSync(join(ROOT, f), { force: true });
+    }
+  });
 });
 
 describe('an export', () => {
