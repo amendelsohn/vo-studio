@@ -35,7 +35,7 @@ const main = async () => {
   for (const f of readdirSync(dir)) {
     const scene = /^([A-Za-z0-9_-]+)\.m4a$/.exec(f)?.[1];
     if (scene && !made.some((t) => t.scene === scene && t.inUse) && !failed.some((t) => t.scene === scene))
-      console.warn(`  ${scene}: the take in use isn't one of its takes. Open the scene in Voiceover mode, which adds it to them, and run this again.`);
+      console.warn(`  ${scene}: the take in use isn't one of its takes, and its recording isn't kept here: record it again for these settings.`);
   }
 };
 main().catch((e: Error) => {

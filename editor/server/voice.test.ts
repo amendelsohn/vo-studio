@@ -320,6 +320,20 @@ describe('the sound settings', () => {
     assert.equal((await call('GET', '/api/sound/T1')).stale, 1);
     assert.deepEqual(readdirSync(join(VO, 'takes')).filter((f) => f.includes('.part.')), []);
   });
+  test("a take in use with no takes kept (a clone's) joins them as made by the settings saved, and Apply won't treat it twice", async () => {
+    const up = await call<{ id: string }>('POST', '/api/audio/T1/ladder', tone(), 'audio/wav');
+    assert.equal((await call('POST', `/api/takes/T1/ladder/${up.id}/use`)).status, 200);
+    const inUse = readFileSync(join(VO, 'ladder.m4a'));
+    rmSync(join(VO, 'takes'), { recursive: true });
+    assert.equal((await call<{ takes: unknown[] }>('GET', '/api/takes/T1/ladder')).takes.length, 1);
+    assert.equal((await call('GET', '/api/sound/T1')).stale, 0);
+    await call('PUT', '/api/sound/T1', { chain: { ...DEFAULT_CHAIN, denoise: { on: false } }, presets: [] });
+    const applied = await call<{ made: unknown[]; failed: { scene: string; error: string }[] }>('POST', '/api/sound/T1/apply');
+    assert.deepEqual(applied.made, []);
+    assert.deepEqual(applied.failed.map((t) => t.scene), ['ladder']);
+    assert.match(applied.failed[0].error, /recording isn't kept here/);
+    assert.ok(readFileSync(join(VO, 'ladder.m4a')).equals(inUse), 'the take in use was treated again');
+  });
   test("what is saved is brought into range, and a saved preset can't take a built-in one's name", async () => {
     const r = await call('PUT', '/api/sound/T1', {
       chain: { ...DEFAULT_CHAIN, compressor: { ...DEFAULT_CHAIN.compressor, ratio: 99, attack: 'fast' } },

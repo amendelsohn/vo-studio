@@ -1045,6 +1045,11 @@ const listTakes = (lesson: string, scene: string): { takes: TakeInfo[] } => {
     const id = takeId(statSync(cur).mtime);
     writeAtomic(takePath(lesson, scene, id, 'm4a'), readFileSync(cur));
     if (existsSync(inUse(lesson, scene, 'words.json'))) writeAtomic(takePath(lesson, scene, id, 'words.json'), readFileSync(inUse(lesson, scene, 'words.json')));
+    // Made, most likely, with the settings saved beside it: a clone has the take in use and content/vo-chain.json, not
+    // takes/. Marked so, it isn't listed as made with other settings, and Apply won't treat the voice a second time.
+    try {
+      markTake(lesson, scene, id, readSound().chain);
+    } catch {}
     all = ids();
   }
   return {

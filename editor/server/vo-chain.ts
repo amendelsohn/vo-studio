@@ -216,6 +216,9 @@ export const recordingOf = (lesson: string, scene: string, id: string): string =
   if (!t) throw new Error(`no take ${scene} ${id} in ${lesson}`);
   const dir = takesDir(lesson);
   if (t.orig) return join(dir, t.orig);
+  // Settings made it, and its recording isn't here (it joined the takes from the one in use, as in a clone): made again
+  // from the take, the voice would be treated twice.
+  if (existsSync(join(dir, `${scene}.${id}.chain`))) throw new Error('its recording isn\'t kept here, and making it from the take would treat the voice twice: record it again for these settings');
   const orig = join(dir, `${scene}.${id}.orig.m4a`);
   copyFileSync(join(dir, `${scene}.${id}.m4a`), orig);
   return orig;
