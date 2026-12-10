@@ -192,6 +192,16 @@ describe('the starting point', () => {
     writeFileSync(join(PROJECT, 'approved lines.md'), `${AI_LINE}\n`);
     assert.equal(badge('wrap-up', 'Agent drafted'), 'draft', 'with no rule, nothing in it is approved');
   });
+
+  test("a project's own .gitattributes for .md doesn't stop the blame reading past cues", () => {
+    writeFileSync(FILE, read().replace(O, 'Author %%cue:x%%approved line below the marker.'));
+    writeFileSync(join(ROOT, '.gitattributes'), '*.md diff=markdown\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'author: a cue, and attributes');
+    assert.equal(badge('middle', 'Author'), 'approved');
+    assert.equal(badge('wrap-up', L), 'approved');
+    assert.equal(badge('wrap-up', 'Agent drafted'), 'draft');
+  });
 });
 
 describe('legitimate locked saves', () => {

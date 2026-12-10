@@ -897,6 +897,10 @@ const attributesFile = () => {
   return attrs;
 };
 
+/** The empty tree's id in the repository's hash. */
+let empty = '';
+const emptyTree = () => (empty ||= spawnSync('git', ['hash-object', '-t', 'tree', '--stdin'], { cwd: REPO, encoding: 'utf8', input: '' }).stdout.trim());
+
 const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const FILTER = join(PKG, 'editor', 'server', 'blame-filter.ts');
 
@@ -943,7 +947,9 @@ const blameShas = (rel: string, of: { rev: string } | { text: string }): string[
     ...('rev' in of ? [of.rev] : ['--contents', '-']), '--', rel,
   ];
   const input = 'text' in of ? of.text.split('\n').map(lineWords).join('\n') : undefined;
-  const r = spawnSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 << 20, input });
+  // The project's own .gitattributes ranks above core.attributesFile, and a `*.md diff=markdown` in it would take the
+  // textconv away: attributes are read from the empty tree instead (git 2.40 on; an older git ignores it).
+  const r = spawnSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 64 << 20, input, env: { ...process.env, ...(emptyTree() && { GIT_ATTR_SOURCE: emptyTree() }) } });
   const shaOf: string[] = [];
   if (r.status !== 0) return shaOf;
   for (const l of r.stdout.split('\n')) {
