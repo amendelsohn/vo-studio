@@ -201,16 +201,24 @@ export const addElements = (els: DocElement[], opts: { enterAtCue?: boolean; atB
 
 /**
  * A new element of a type at (x, y), at its default size, or, going into a frame too small for that (a component's
- * own, 600 by 600 when new), as big as fits inside it with a margin when its definition draws at its box's size.
+ * own, 600 by 600 when new), as big as fits inside it with a margin: a core element's box (a text's, a video's) scaled
+ * down, a plugin's when its definition draws at its box's size.
  */
 export const newElement = (type: ElementType | (string & {}), x: number, y: number, extra?: Partial<DocElement>): DocElement => {
   const el = makeElement(type, x, y, extra);
   const t = canvasTarget(st());
-  const def = elementDef(el.type);
-  // Only one that says how it shrinks or keeps an aspect: anything else lands at its own size, as it always has.
-  if (!t || !def || (!def.shrink && !def.heightFor)) return el;
+  if (!t) return el;
   const k = Math.min(1, (t.size.w * 0.9) / el.w, (t.size.h * 0.9) / el.h);
   if (k >= 1) return el;
+  const def = elementDef(el.type);
+  // A table's height is its rows' at its type size: it keeps its size, to be set by hand. An instance fits as it goes in.
+  if (!def && el.type !== 'table' && el.type !== 'instance') {
+    el.w = Math.round(el.w * k);
+    el.h = Math.round(el.h * k);
+    return el;
+  }
+  // A plugin's only when it says how it shrinks or keeps an aspect: any other lands at its own size, as it always has.
+  if (!def || (!def.shrink && !def.heightFor)) return el;
   const shrunk = def.shrink?.(el as AnyElement, k);
   if (shrunk) return Object.assign(el, shrunk);
   el.w = Math.round(el.w * k);
