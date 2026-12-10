@@ -50,7 +50,12 @@ export interface SoundFile {
 
 export const readSound = (): SoundFile => {
   if (!existsSync(FILE)) return { chain: DEFAULT_CHAIN, presets: [] };
-  const raw = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<SoundFile>;
+  let raw: Partial<SoundFile>;
+  try {
+    raw = JSON.parse(readFileSync(FILE, 'utf8'));
+  } catch (e) {
+    throw new Error(`content/vo-chain.json, the VO effects settings, is not valid JSON (${(e as Error).message}): fix it, or delete it for the default settings`);
+  }
   return {
     chain: normalizeChain(raw.chain),
     presets: (Array.isArray(raw.presets) ? raw.presets : []).flatMap((p) => (p && typeof p.name === 'string' && p.name.trim() ? [{ name: p.name.trim(), chain: normalizeChain(p.chain) }] : [])),

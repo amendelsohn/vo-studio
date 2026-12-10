@@ -1084,8 +1084,8 @@ const saveAudio = async (lesson: string, scene: string, data: Buffer, type: stri
   const orig = takePath(lesson, scene, id, `orig.${ext}`);
   mkdirSync(dirname(out), { recursive: true });
   const part = join(dirname(out), `.${scene}.${id}.part.m4a`);
-  writeFileSync(orig, data);
   const { chain } = readSound();
+  writeFileSync(orig, data);
   try {
     try {
       await processTake(orig, part, chain);

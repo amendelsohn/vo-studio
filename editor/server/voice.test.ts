@@ -252,6 +252,12 @@ describe('what a take read, kept beside it', () => {
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${a.id}`)).status, 200);
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${b.id}`)).status, 409);
   });
+  test('VO effects settings that are not valid JSON are named, and a recording sent leaves nothing behind', async () => {
+    writeFileSync(join(ROOT, 'content/vo-chain.json'), '<<<<<<< HEAD\n');
+    const r = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    assert.match(String(r.error), /^content\/vo-chain\.json, the VO effects settings, is not valid JSON/);
+    assert.deepEqual(readdirSync(join(VO, 'takes')), []);
+  });
   test("an upload ffmpeg can't read leaves nothing behind", async () => {
     const bad = await api('POST', '/api/audio/T1/ladder', Buffer.from('not audio'));
     assert.equal(bad.status, 400);

@@ -55,16 +55,17 @@ for (const l of all) codes.set(l.id, [...(codes.get(l.id) ?? []), l.script]);
 const twice = [...codes].filter(([id, files]) => files.length > 1 && (!only || id === only));
 const staged = all.filter((l, i) => l.staged && all.findIndex((x) => x.id === l.id) === i && (!only || l.id === only) && (!tracked || inGit.has(l.id)));
 
-// Every JSON under content/ must parse: one broken file breaks the whole Remotion bundle.
+// Every JSON under content/ must parse: one broken file breaks the whole Remotion bundle (vo-chain.json, every
+// recording and Apply).
 const broken = new Set<string>();
-for (const dir of ['videos', 'library/components', 'library/layouts', 'library/templates'])
-  for (const f of listJson(join(CONTENT, dir)))
-    try {
-      JSON.parse(readFileSync(f, 'utf8'));
-    } catch (e) {
-      broken.add(f);
-      console.error(`  error   ${relative(PROJECT, f)}: not valid JSON (${(e as Error).message})`);
-    }
+const sound = join(CONTENT, 'vo-chain.json');
+for (const f of [...['videos', 'library/components', 'library/layouts', 'library/templates'].flatMap((d) => listJson(join(CONTENT, d))), ...(existsSync(sound) ? [sound] : [])])
+  try {
+    JSON.parse(readFileSync(f, 'utf8'));
+  } catch (e) {
+    broken.add(f);
+    console.error(`  error   ${relative(PROJECT, f)}: not valid JSON (${(e as Error).message})`);
+  }
 if (only && !staged.length) {
   const named = all.find((l) => l.id === only);
   if (named?.staged) {
