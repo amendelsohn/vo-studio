@@ -181,6 +181,27 @@ describe('the starting point', () => {
     assert.equal(badge('middle', O), 'approved');
     assert.equal(badge('wrap-up', 'Agent drafted'), 'draft');
   });
+
+  test("the file of approved lines is read from its first --- line on, which may be its first line, CRLF or not", async () => {
+    // The config names the file: loaded as the server loads it on its first request.
+    await (await import('./project')).loadProject();
+    for (const sample of [`---\n\n${AI_LINE}\n`, `# Mine\r\n\r\n---\r\n\r\n${AI_LINE}\r\n`, `---\r\n${AI_LINE}\r\n`]) {
+      writeFileSync(join(PROJECT, 'approved lines.md'), sample);
+      assert.equal(badge('wrap-up', 'Agent drafted'), 'approved', JSON.stringify(sample));
+    }
+    writeFileSync(join(PROJECT, 'approved lines.md'), `${AI_LINE}\n`);
+    assert.equal(badge('wrap-up', 'Agent drafted'), 'draft', 'with no rule, nothing in it is approved');
+  });
+
+  test("a project's own .gitattributes for .md doesn't stop the blame reading past cues", () => {
+    writeFileSync(FILE, read().replace(O, 'Author %%cue:x%%approved line below the marker.'));
+    writeFileSync(join(ROOT, '.gitattributes'), '*.md diff=markdown\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'author: a cue, and attributes');
+    assert.equal(badge('middle', 'Author'), 'approved');
+    assert.equal(badge('wrap-up', L), 'approved');
+    assert.equal(badge('wrap-up', 'Agent drafted'), 'draft');
+  });
 });
 
 describe('legitimate locked saves', () => {

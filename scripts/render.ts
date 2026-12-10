@@ -50,7 +50,8 @@ if (scene) {
 }
 // Where the command was run: a relative --out is from there, not from this package's folder.
 const from = process.env.VO_STUDIO_CWD ?? process.cwd();
-const env = { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT };
+// The config's misspelt settings are said above, not again by the render.
+const env = { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, VO_STUDIO_SETTINGS_SAID: '1' };
 const comp = scene ? sceneComp(id, scene) : videoComp(id, master);
 const file = out ? resolve(from, out) : join(OUT, `${comp}.mp4`);
 const r = spawnSync(process.execPath, [...NODE_TS, join(PKG, 'scripts/render-video.ts'), comp, file, ...(fresh ? ['--fresh'] : [])], { cwd: PKG, stdio: 'inherit', env });

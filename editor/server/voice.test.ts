@@ -48,6 +48,9 @@ const voiced = () => Object.fromEntries(scenes().map((s) => [s.id, s.voiced]));
 before(async () => {
   // The server takes its project when its paths are first imported: named here, before.
   process.env.VO_STUDIO_PROJECT = ROOT;
+  // An importer whose video is titled with the text it is given.
+  write('vo-studio.config.ts', "export default { plugins: [{ name: 'imp', server: './imp.server.ts' }] };\n");
+  write('imp.server.ts', "export default { importers: [{ id: 'imp.title', label: 'Title', run: async ({ text }) => ({ title: text, markdown: '## S1 · One %%scene:one%%\\n\\nHello.\\n' }) }] };\n");
   ({ loadLesson } = await import('./lessons'));
   const { handle } = await import('./api');
   srv = createServer((q, r) => void handle(q, r).then((ok: boolean) => ok || ((r.statusCode = 404), r.end())));
@@ -179,7 +182,7 @@ describe("the homepage's Staged column", () => {
 
 describe('what a take read, kept beside it', () => {
   const H = { 'X-Vo-Studio-Editor': '1' };
-  type Res = { status: number; error?: string; id?: string; read?: string; takes?: { id: string; read?: string }[] };
+  type Res = { status: number; error?: string; id?: string; read?: string; takes?: { id: string; read?: string; current?: boolean }[] };
   const api = async (method: string, path: string, body?: Buffer): Promise<Res> => {
     const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}${path}`, {
       method,
@@ -240,6 +243,14 @@ describe('what a take read, kept beside it', () => {
     assert.equal((await api('POST', `/api/takes/T1/ladder/${id}/use`)).status, 400);
     assert.deepEqual(readFileSync(join(VO, 'ladder.m4a')), before);
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${id}`)).status, 200);
+  });
+  test('a recording sent twice is two takes alike: either can be deleted, and the last of them, in use, not', async () => {
+    const a = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    const b = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    assert.equal((await api('POST', `/api/takes/T1/ladder/${b.id}/use`)).status, 200);
+    assert.deepEqual((await api('GET', '/api/takes/T1/ladder')).takes?.map((t) => t.current), [true, true]);
+    assert.equal((await api('DELETE', `/api/takes/T1/ladder/${a.id}`)).status, 200);
+    assert.equal((await api('DELETE', `/api/takes/T1/ladder/${b.id}`)).status, 409);
   });
   test("an upload ffmpeg can't read leaves nothing behind", async () => {
     const bad = await api('POST', '/api/audio/T1/ladder', Buffer.from('not audio'));
@@ -369,6 +380,28 @@ describe('a new video', () => {
       for (const f of made) rmSync(join(ROOT, f), { force: true });
     }
   });
+  test("an import is held to a new video's checks: an id another has in another case, an id no file can hold", async () => {
+    const imp = async (body: object) => {
+      const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/import/imp.title`, {
+        method: 'POST',
+        headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { status: r.status, ...((await r.json()) as { lesson?: string; script?: string; error?: string }) };
+    };
+    const t1 = await imp({ text: 'Another', videoId: 't1' });
+    assert.equal(t1.status, 409, t1.error ?? '');
+    assert.match(t1.error!, /a video with the id T1 exists/);
+    assert.equal((await imp({ text: 'Another', videoId: 'a b' })).status, 400);
+    const ok = await imp({ text: 'Rates: a primer?' });
+    try {
+      assert.equal(ok.status, 200, ok.error ?? '');
+      assert.equal(ok.script, 'scripts/Rates- a primer-.md');
+      assert.ok(loadLesson(ok.lesson!).lesson.scenes.one);
+    } finally {
+      if (ok.script) rmSync(join(ROOT, ok.script), { force: true });
+    }
+  });
 });
 
 describe('an export', () => {
@@ -381,5 +414,24 @@ describe('an export', () => {
     const body = (await r.json()) as { files: string[]; urls: (string | null)[]; error?: string };
     assert.equal(r.status, 200, JSON.stringify(body));
     assert.deepEqual(body, { files: ['out/export/T1/T1.srt'], urls: ['/out/export/T1/T1.srt'] });
+  });
+});
+
+describe('a file served from public/', () => {
+  test('a Range past either end is cut to the file, as RFC 9110 has it; one that starts past it is refused', async () => {
+    mkdirSync(join(ROOT, 'public'), { recursive: true });
+    writeFileSync(join(ROOT, 'public/range.bin'), '0123456789');
+    try {
+      const get = async (range: string) => {
+        const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/range.bin`, { headers: { Range: range }, signal: AbortSignal.timeout(3000) });
+        return [r.status, r.headers.get('content-range'), await r.text()];
+      };
+      assert.deepEqual(await get('bytes=-99'), [206, 'bytes 0-9/10', '0123456789']);
+      assert.deepEqual(await get('bytes=4-99'), [206, 'bytes 4-9/10', '456789']);
+      assert.deepEqual(await get('bytes=-3'), [206, 'bytes 7-9/10', '789']);
+      assert.deepEqual(await get('bytes=10-'), [416, 'bytes */10', '']);
+    } finally {
+      rmSync(join(ROOT, 'public/range.bin'), { force: true });
+    }
   });
 });

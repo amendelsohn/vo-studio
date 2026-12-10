@@ -1,4 +1,4 @@
-import type { ChromiumOptions } from '@remotion/renderer';
+import { ensureBrowser, openBrowser, type ChromiumOptions, type OnBrowserDownload } from '@remotion/renderer';
 import { cpus } from 'node:os';
 
 /**
@@ -32,8 +32,29 @@ export const GL: string | undefined = process.env.VO_STUDIO_GL || undefined;
 const GLS = ['swangle', 'angle', 'egl', 'swiftshader', 'vulkan', 'angle-egl'];
 if (GL && !GLS.includes(GL)) throw Object.assign(new Error(`VO_STUDIO_GL=${GL} is not one of ${GLS.join(', ')}`), { vo: true });
 
+/** The first render after installing downloads the browser: said plainly, where Remotion's own words point at its API. */
+const onBrowserDownload: OnBrowserDownload = () => {
+  console.log('Downloading the browser that renders draw in. This happens once.');
+  let said = 0;
+  return {
+    version: null,
+    onProgress: ({ downloadedBytes, totalSizeInBytes, percent }) => {
+      if (downloadedBytes < said + 25e6 && percent !== 1) return;
+      said = downloadedBytes;
+      console.log(`  ${Math.round(downloadedBytes / 1e6)} of ${Math.round(totalSizeInBytes / 1e6)} MB`);
+    },
+  };
+};
+
 /**
  * How every render, storyboard and specimen sheet opens its browser. Passed to each render call too: Remotion opens
  * a browser of its own, with the call's options, to replace one that crashed.
  */
-export const browserOptions = () => ({ browserExecutable: BROWSER ?? null, chromiumOptions: GL ? { gl: GL as ChromiumOptions['gl'] } : {} });
+export const browserOptions = () => ({ browserExecutable: BROWSER ?? null, chromiumOptions: GL ? { gl: GL as ChromiumOptions['gl'] } : {}, onBrowserDownload });
+
+let ensured: Promise<unknown> | null = null;
+/** A browser to draw in, downloaded first if this machine has none yet (`openBrowser` alone says so in Remotion's words). */
+export const openChrome = async () => {
+  await (ensured ??= ensureBrowser({ browserExecutable: BROWSER ?? null, onBrowserDownload }));
+  return openBrowser('chrome', browserOptions());
+};

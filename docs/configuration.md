@@ -16,7 +16,7 @@ export default defineConfig({
 });
 ```
 
-`defineConfig` only adds type checking. The file may also be named `vo-studio.config.tsx`, `.mts`, `.js` or `.mjs`. Commands read it each time they run. A running editor watches the file: when you save it, the editor's server reads it again and the page reloads with the new values.
+`defineConfig` only adds type checking, and nothing checks types when the file is read. A field vo-studio doesn't have, such as a misspelt `scriptsuffix` or `theme.acent`, does nothing, so every command and the editor name it when they read the file, with the field it was likely meant to be. The file may also be named `vo-studio.config.tsx`, `.mts`, `.js` or `.mjs`. Commands read it each time they run. A running editor watches the file: when you save it, the editor's server reads it again and the page reloads with the new values.
 
 Restart the editor in one case: after you add a plugin that has an editor half, or change which module a plugin names for it. The page finds those modules when the editor starts. A plugin's server half is loaded again whenever the config file is saved, so saving the config is also how you pick up an edit to one. If a plugin still misbehaves after a config change, restart the editor. See [Plugins](plugins.md).
 
@@ -72,7 +72,7 @@ export default defineConfig({
 
 ### `frame` and `wpm`
 
-These set the frame size, frame rate and word-clock pace a video gets when its staging is first made. A video that already has staging keeps its own; change those in the staging file, or the pace in the Video step.
+These set the frame size, frame rate and word-clock pace a video gets when its staging is first made. A video that already has staging keeps its own. Change the pace in the Video step, or change either in the staging file and then run `vo-studio sync <video>` so its timing follows.
 
 ```ts
 frame: { width: 1080, height: 1920, fps: 30 },   // vertical

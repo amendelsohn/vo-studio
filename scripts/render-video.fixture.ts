@@ -68,6 +68,7 @@ exports.bundle = async ({ outDir, webpackOverride }) => {
   return outDir;
 };
 exports.openBrowser = async () => (note({ browser: true }), { close: async () => {} });
+exports.ensureBrowser = async () => ({ type: 'local-puppeteer-browser', path: '' });
 exports.makeCancelSignal = () => ({ cancelSignal: () => {}, cancel: () => {} });
 exports.selectComposition = async ({ id }) => {
   const lesson = JSON.parse(fs.readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));

@@ -35,7 +35,7 @@
  * Runs under tsx, for the editor's server code.
  */
 import { bundle } from '@remotion/bundler';
-import { openBrowser, renderFrames, selectComposition } from '@remotion/renderer';
+import { renderFrames, selectComposition } from '@remotion/renderer';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { scenesOf } from '../editor/shared/script-md.ts';
@@ -44,7 +44,7 @@ import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCs
 import { runDir } from './lib/run-dir.mjs';
 import { bundleCodeHash, bundleOptions } from './lib/bundler.ts';
 import { assetStamps, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
-import { CONCURRENCY, GL, browserOptions } from '../render-settings.ts';
+import { CONCURRENCY, GL, browserOptions, openChrome } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { drawnScene } from '../editor/server/overview.ts';
 import { OUT, PUBLIC } from '../editor/server/paths.ts';
@@ -119,7 +119,7 @@ const secs = scenesOf(script);
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
   const code = bundleCodeHash(join(run.dir, 'bundle'));
-  browser = await openBrowser('chrome', browserOptions());
+  browser = await openChrome();
   // Each scene's composition, a few at a time: getCompositions would hand back every composition in the project, each
   // with its props (the library again in each), over a second on a big project.
   const comps = new Map();

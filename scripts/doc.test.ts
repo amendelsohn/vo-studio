@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { scratchDir } from '../editor/server/test-scratch';
@@ -86,13 +86,15 @@ describe('in step', () => {
   });
 
   test('the project is the folder the command is run in, or the one --project or VO_STUDIO_PROJECT names', () => {
-    const elsewhere = (args: string[], env: Record<string, string> = {}) => {
+    const elsewhere = (args: string[], env: Record<string, string> = {}, cwd = PKG) => {
       const base = { ...process.env, ...env };
       if (!env.VO_STUDIO_PROJECT) delete base.VO_STUDIO_PROJECT;
-      return spawnSync(process.execPath, [join(PKG, 'bin/vo-studio.mjs'), ...args], { cwd: PKG, encoding: 'utf8', env: base });
+      return spawnSync(process.execPath, [join(PKG, 'bin/vo-studio.mjs'), ...args], { cwd, encoding: 'utf8', env: base });
     };
     assert.match(elsewhere(['list', '--project', ROOT]).stdout, /^T1 Test Video$/m);
     assert.match(elsewhere(['list'], { VO_STUDIO_PROJECT: ROOT }).stdout, /^T1 Test Video$/m);
+    // A relative one is from the folder the command is run in, as --project's is.
+    assert.match(elsewhere(['list'], { VO_STUDIO_PROJECT: basename(ROOT) }, dirname(ROOT)).stdout, /^T1 Test Video$/m);
     const none = elsewhere(['list', '--project', join(ROOT, 'no-such-folder')]);
     assert.equal(none.status, 2);
     assert.match(none.stderr, /^vo-studio: no such folder: /);
@@ -113,6 +115,20 @@ describe('in step', () => {
     const r = voStudio('frobnicate');
     assert.equal(r.code, 2, r.all);
     assert.equal(r.err, 'vo-studio: no command "frobnicate" (vo-studio help lists them), and no plugin of that name in this project.\n');
+  });
+
+  test("a plugin's command that it doesn't have: says so, then lists the ones it has", () => {
+    write('vo-studio.config.ts', "export default { plugins: [{ name: 'meter', server: './meter.server.ts' }] };\n");
+    write('meter.server.ts', "export default { commands: { where: { summary: 'Print where', run: async () => { console.log('here'); } } } };\n");
+    try {
+      const r = voStudio('meter', 'nope');
+      assert.equal(r.code, 2, r.all);
+      assert.equal(r.err, 'vo-studio: meter has no command "nope". Its commands:\n');
+      assert.equal(r.out, 'vo-studio meter where        Print where\n');
+      assert.equal(voStudio('meter', 'where').out, 'here\n');
+    } finally {
+      for (const f of ['vo-studio.config.ts', 'meter.server.ts']) rmSync(join(ROOT, f));
+    }
   });
 
   test('export writes what an exporter makes under out/export/<video>, and says which files', () => {
@@ -150,8 +166,55 @@ describe('a video with no sidecar', () => {
     assert.equal(r.code, 0, r.all);
     assert.match(r.err, /warning T1: no staging yet, so it can't render: open it in the editor once, or run `vo-studio sync T1`/);
     assert.equal(r.out, 'vo-studio check: 0 videos in step, no render errors; not staged yet: T1\n');
-    // --tracked (a shared check) leaves out what isn't in git, staged or not.
-    assert.doesNotMatch(voStudio('check', '--tracked').err, /no staging yet/);
+    // --tracked (a shared check) reads what is in git: in a project that isn't, it says so rather than pass on nothing.
+    const outside = voStudio('check', '--tracked');
+    assert.equal(outside.code, 1, outside.all);
+    assert.equal(outside.err, 'vo-studio check: --tracked checks the videos whose staging is in git, and this project is not in a git repository.\n');
+    assert.match(voStudio('sync', '--tracked').err, /^vo-studio sync: --tracked/);
+    // In git, it leaves out what isn't, staged or not.
+    spawnSync('git', ['init', '-q'], { cwd: ROOT });
+    try {
+      const inGit = voStudio('check', '--tracked');
+      assert.equal(inGit.code, 0, inGit.all);
+      assert.doesNotMatch(inGit.err, /no staging yet/);
+    } finally {
+      rmSync(join(ROOT, '.git'), { recursive: true, force: true });
+    }
+  });
+
+  test('sync writes the ids it gave headings with no marker into them, and nothing else in the script', () => {
+    const rel = 'scripts/T2 Bare.md';
+    const md = '# T2 Bare\r\n\r\nNotes.\r\n\r\n## Intro\r\n\r\nHello  there,\r\nwrapped.\r\n\r\n## Notes\r\n\r\nNot a scene.\r\n\r\n## Intro\r\n\r\nAgain.';
+    write(rel, md);
+    try {
+      const r = voStudio('sync', 'T2');
+      assert.equal(r.code, 0, r.all);
+      assert.equal(r.out, "T2: scene markers written into scripts/T2 Bare.md's headings\nsynced T2 (made content/videos/T2.json)\n");
+      assert.equal(readFileSync(join(ROOT, rel), 'utf8'), md.replace('## Intro\r', '## Intro %%scene:intro%%\r').replace('## Intro\r', '## Intro %%scene:intro-2%%\r'));
+      assert.equal(voStudio('sync', 'T2').out, 'vo-studio sync: T2 was in step already\n');
+    } finally {
+      rmSync(join(ROOT, rel));
+      rmSync(join(ROOT, 'content/videos/T2.json'), { force: true });
+    }
+  });
+
+  test('a setting the config misspells is named, with the one it meant, and the command runs on', () => {
+    write('vo-studio.config.ts', "export default { scriptsuffix: ' - Script', theme: { acent: '#fff', accent: '#000' }, review: { approval: true } };\n");
+    try {
+      const r = voStudio('check', 'T1');
+      assert.equal(r.code, 0, r.all);
+      assert.equal(
+        r.err,
+        [
+          'vo-studio: vo-studio.config.ts: scriptsuffix is not a setting, so nothing reads it: did you mean scriptSuffix?',
+          'vo-studio: vo-studio.config.ts: review.approval is not a setting, so nothing reads it: did you mean review.approvals?',
+          'vo-studio: vo-studio.config.ts: theme.acent is not a setting, so nothing reads it: did you mean theme.accent?',
+          '',
+        ].join('\n'),
+      );
+    } finally {
+      rmSync(join(ROOT, 'vo-studio.config.ts'));
+    }
   });
 
   test('no script is that video: every mode says so, listing the videos there are, and makes nothing', () => {

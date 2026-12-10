@@ -17,7 +17,7 @@ const HOOKS = pathToFileURL(join(PKG, 'bin/hooks.mjs')).href;
 const VITE = join(dirname(req.resolve('vite/package.json')), 'bin/vite.js');
 
 const argv = process.argv.slice(2);
-let project = process.env.VO_STUDIO_PROJECT || process.cwd();
+let project = resolve(process.env.VO_STUDIO_PROJECT || process.cwd());
 const at = argv.indexOf('--project');
 if (at >= 0) {
   project = resolve(argv[at + 1] ?? '.');

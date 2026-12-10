@@ -296,19 +296,18 @@ npx vo-studio storyboard welcome
 
 `vo-studio check` loads the config and every plugin, so a plugin that throws on import fails here. It does not typecheck. The storyboard renders a still per cue through the same code as a full render, which makes it the quickest way to see an element drawn outside the editor.
 
-To typecheck, the project needs TypeScript and React's types, which `vo-studio init` does not install:
+To typecheck, run the starter's `typecheck` script. `vo-studio init` puts TypeScript and React's types in the project's `devDependencies`:
 
 ```sh
-npm install --save-dev typescript @types/react
-npx tsc --noEmit
+npm run typecheck
 ```
 
-The starter's `tsconfig.json` covers `vo-studio.config.ts` and `plugins/`. Add `@types/node` when you write a server half. For an editor half, add `"DOM.Iterable"` to `lib` in `tsconfig.json`: VO Studio ships as TypeScript source, so `tsc` reads the editor's own files and they need it.
+The starter's `tsconfig.json` covers `vo-studio.config.ts` and `plugins/`. Add `@types/node` when you write a server half.
 
 Two things to know while you iterate:
 
 - A running editor reloads when the shared part or the editor half changes. A changed server half is loaded again when you save `vo-studio.config.ts` or restart the editor. A plugin newly added to the config needs a restart for its editor half to load.
-- A whole-video render keeps chunks from earlier renders and redraws only what changed. It notices a change to any code file in the project folder (the config, a plugin kept in `plugins/`), to an installed package whose `package.json` has the keyword `vo-studio-plugin`, and to the folder of any plugin that names an `editor` or `server` half. `--fresh` redraws everything.
+- A whole-video render keeps chunks from earlier renders and redraws only what changed. A change to any code the render draws with (the config, a plugin's drawing code, or what they import) redraws every chunk. A plugin's server or editor half is code no render takes in, so a change to it redraws nothing. `--fresh` redraws everything.
 
 ## How an element is drawn
 
@@ -1257,7 +1256,7 @@ test('its definition names the cues its marks wait on', () => {
 ```
 
 ```sh
-npm install --save-dev tsx
+npm install --save-dev tsx @types/node @types/react-dom
 npx tsx --test plugins/meter.test.tsx
 ```
 

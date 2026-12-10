@@ -91,7 +91,7 @@ Checks, without changing anything, that each video is ready to render. It exits 
 
 It also prints warnings, which do not change the exit status. Among them: staging that waits on a cue the voiceover does not have, an empty slot, a move still playing when its scene ends, a marker that looks like a cue or scene marker and is not one, staging kept for a scene the script no longer has, and a script with no staging yet (written outside the editor), which can't render until it is opened in the editor or synced.
 
-`--tracked` checks only the videos whose staging file is in git, so a scratch video on one machine cannot fail a shared check.
+`--tracked` checks only the videos whose staging file is in git, so a scratch video on one machine cannot fail a shared check. In a project that is not in git, it says so and exits 1.
 
 ```sh
 npx vo-studio check welcome
@@ -105,7 +105,7 @@ Use it before a render, and as a test in continuous integration.
 vo-studio sync [video]
 ```
 
-Brings staging in step with scripts and writes it. Run it after a script was edited outside the editor. It re-times every scene from the script, the take in use and its alignment, adds an empty entry for each new scene, and keeps the staging of scenes the script dropped.
+Brings staging in step with scripts and writes it. Run it after a script was edited outside the editor. It re-times every scene from the script, the take in use and its alignment, adds an empty entry for each new scene, and keeps the staging of scenes the script dropped. A scene heading with no `%%scene:id%%` marker gets one written into the script, as the editor does on its first save, so that retitling the heading later keeps the scene's staging. Only those heading lines change.
 
 With a video named, it also makes the staging file for a script that has none. With no name, it syncs every video that already has staging.
 
@@ -113,7 +113,7 @@ With a video named, it also makes the staging file for a script that has none. W
 npx vo-studio sync E12
 ```
 
-It prints `synced <id>` for each file it wrote and nothing for files already in step.
+It prints `synced <id>` for each staging file it wrote, and a line for each script it gave markers to.
 
 ## render
 
