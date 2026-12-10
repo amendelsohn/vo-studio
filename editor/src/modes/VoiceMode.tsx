@@ -696,11 +696,13 @@ export const VoiceMode: React.FC = () => {
     if (peak !== undefined) takePeaks.set(noteKey(lessonId, sceneId, t.id), peak);
     const trouble = takeTrouble(t.duration, wordCount, peak);
     // A scene's first take goes straight into use, unless it can't be a reading (an R pressed twice, a muted microphone).
-    // After that the one in use stays until you pick another. The scene as it is now: with R free, a take recorded just
+    // After that the one in use stays until you pick another, unless it reads other words than the scene has now
+    // ("script changed"): a take of these words replaces it. The scene as it is now: with R free, a take recorded just
     // before this one may have gone into use (or be going) meanwhile.
     const st = useStore.getState();
     const now = st.lessonId === lessonId ? st.doc.lesson?.scenes[sceneId] : scene;
-    const first = !now?.audio && !voiceJobs(lessonId, sceneId).includes(USING);
+    const outread = !!now?.audio && !!staleTake(now.audio.read, vo) && !staleTake(t.read, vo);
+    const first = (!now?.audio || outread) && !voiceJobs(lessonId, sceneId).includes(USING);
     if (first && !trouble) return await use(t.id);
     if (here()) {
       setAudition(t.id);

@@ -3,8 +3,8 @@
 import './test-browser';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
-import { parseScript } from '../shared/script-md';
-import { newLesson, syncLesson } from '../shared/sync';
+import { parseScript, sceneVO, scenesOf } from '../shared/script-md';
+import { newLesson, readKey, syncLesson } from '../shared/sync';
 import { VoiceMode } from './modes/VoiceMode';
 import { useStore } from './store';
 import { loudest, takeTrouble } from './take-check';
@@ -40,12 +40,12 @@ describe('uploading a take into a scene with none in use', () => {
   const lesson = newLesson({ id: 'L', title: 'L', script: 'x.md' });
   syncLesson(lesson, script, () => undefined);
   let posted: string[] = [];
-  const serve = (duration: number) => {
+  const serve = (duration: number, read?: string) => {
     posted = [];
     g.fetch = async (url: string, init?: { method?: string }) => {
       if (init?.method === 'POST') posted.push(url);
       const body = url.startsWith('/api/audio/')
-        ? { id: 't1', src: 'public/vo/L/takes/t1.m4a', duration, aligned: false, current: false }
+        ? { id: 't1', src: 'public/vo/L/takes/t1.m4a', duration, aligned: false, current: false, ...(read ? { read } : {}) }
         : url.endsWith('/use')
           ? { src: 'public/vo/L/one.m4a', duration, take: 't1' }
           : url.startsWith('/api/takes/')
@@ -78,6 +78,16 @@ describe('uploading a take into a scene with none in use', () => {
     decodes(0.4);
     await upload();
     assert.ok(posted.some((u) => u.endsWith('/t1/use')), posted.join(' '));
+  });
+  test('a take of the words as they are replaces one in use that reads others (the script changed); one that fits stays', async () => {
+    const read = readKey(sceneVO(scenesOf(script)[0]));
+    for (const [was, replaced] of [['4-0000000', true], [read, false]] as const) {
+      lesson.scenes.one.audio = { src: 'public/vo/L/one.m4a', duration: 3, take: 't0', read: was };
+      serve(6, read);
+      decodes(0.4);
+      await upload();
+      assert.equal(posted.some((u) => u.endsWith('/t1/use')), replaced, `${was}: ${posted.join(' ')}`);
+    }
   });
   test('an R pressed twice is kept, not put in use, and the flash says why', async () => {
     serve(0.02);
