@@ -105,7 +105,7 @@ Use it before a render, and as a test in continuous integration.
 vo-studio sync [video]
 ```
 
-Brings staging in step with scripts and writes it. Run it after a script was edited outside the editor. It re-times every scene from the script, the take in use and its alignment, adds an empty entry for each new scene, and keeps the staging of scenes the script dropped.
+Brings staging in step with scripts and writes it. Run it after a script was edited outside the editor. It re-times every scene from the script, the take in use and its alignment, adds an empty entry for each new scene, and keeps the staging of scenes the script dropped. A scene heading with no `%%scene:id%%` marker gets one written into the script, as the editor does on its first save, so that retitling the heading later keeps the scene's staging. Only those heading lines change.
 
 With a video named, it also makes the staging file for a script that has none. With no name, it syncs every video that already has staging.
 
@@ -113,7 +113,7 @@ With a video named, it also makes the staging file for a script that has none. W
 npx vo-studio sync E12
 ```
 
-It prints `synced <id>` for each file it wrote and nothing for files already in step.
+It prints `synced <id>` for each staging file it wrote, and a line for each script it gave markers to.
 
 ## render
 

@@ -181,6 +181,22 @@ describe('a video with no sidecar', () => {
     }
   });
 
+  test('sync writes the ids it gave headings with no marker into them, and nothing else in the script', () => {
+    const rel = 'scripts/T2 Bare.md';
+    const md = '# T2 Bare\r\n\r\nNotes.\r\n\r\n## Intro\r\n\r\nHello  there,\r\nwrapped.\r\n\r\n## Notes\r\n\r\nNot a scene.\r\n\r\n## Intro\r\n\r\nAgain.';
+    write(rel, md);
+    try {
+      const r = voStudio('sync', 'T2');
+      assert.equal(r.code, 0, r.all);
+      assert.equal(r.out, "T2: scene markers written into scripts/T2 Bare.md's headings\nsynced T2 (made content/videos/T2.json)\n");
+      assert.equal(readFileSync(join(ROOT, rel), 'utf8'), md.replace('## Intro\r', '## Intro %%scene:intro%%\r').replace('## Intro\r', '## Intro %%scene:intro-2%%\r'));
+      assert.equal(voStudio('sync', 'T2').out, 'vo-studio sync: T2 was in step already\n');
+    } finally {
+      rmSync(join(ROOT, rel));
+      rmSync(join(ROOT, 'content/videos/T2.json'), { force: true });
+    }
+  });
+
   test('a setting the config misspells is named, with the one it meant, and the command runs on', () => {
     write('vo-studio.config.ts', "export default { scriptsuffix: ' - Script', theme: { acent: '#fff', accent: '#000' }, review: { approval: true } };\n");
     try {

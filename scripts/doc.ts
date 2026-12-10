@@ -20,10 +20,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { listLessons, loadLesson, noSidecar, sidecarPath } from '../editor/server/lessons';
-import { CONTENT, GIT_ROOT, LESSONS_DIR, PROJECT, REPO, listJson, repoRel, writeJson } from '../editor/server/paths';
+import { CONTENT, GIT_ROOT, LESSONS_DIR, PROJECT, REPO, listJson, repoRel, writeAtomic, writeJson } from '../editor/server/paths';
 import { loadProject } from '../editor/server/project';
 import { whyOutOfStep } from '../editor/server/storyboard';
-import { badMarkers, pairedApart } from '../editor/shared/script-md';
+import { badMarkers, pairedApart, serializeScript } from '../editor/shared/script-md';
 import { migrateLesson } from '../src/doc/migrate';
 
 import { lint, lintLibrary } from '../editor/server/lint';
@@ -80,6 +80,7 @@ if (only && !staged.length) {
   }
 }
 let stale = 0;
+let markedScripts = 0;
 let errorCount = 0;
 // In every mode: a list or a sync read one of the two, and which one can change under it.
 for (const [id, files] of twice) console.error(`  error   ${id}: ${files.length} scripts claim it (${files.join(', ')}). Rename or move all but one.`);
@@ -145,6 +146,17 @@ for (const meta of staged) {
     for (const e of errors) console.error(`  error   ${e}`);
     errorCount += errors.length;
   }
+  // The ids it gave headings with no marker, written into them as the editor writes them on its first save: a heading
+  // retitled in a text editor afterwards keeps its scene's staging and takes. Only heading lines change.
+  if (mode === 'sync') {
+    const md = readFileSync(loaded.scriptPath, 'utf8');
+    const marked = serializeScript(loaded.script);
+    if (marked !== md) {
+      writeAtomic(loaded.scriptPath, marked);
+      markedScripts++;
+      console.log(`${meta.id}: scene markers written into ${lesson.script}'s headings`);
+    }
+  }
   if (before === after) continue;
   stale++;
   if (mode === 'sync') {
@@ -169,4 +181,4 @@ if (mode === 'check') {
 }
 if (errorCount || broken.size) process.exit(1);
 // A sync that had nothing to write says so: silence read as nothing having run.
-if (mode === 'sync' && !stale && staged.length) console.log(`vo-studio sync: ${staged.length === 1 ? `${staged[0].id} was` : `all ${staged.length} videos were`} in step already`);
+if (mode === 'sync' && !stale && !markedScripts && staged.length) console.log(`vo-studio sync: ${staged.length === 1 ? `${staged[0].id} was` : `all ${staged.length} videos were`} in step already`);
