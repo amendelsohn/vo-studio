@@ -64,7 +64,8 @@ exports.bundle = async ({ outDir, webpackOverride }) => {
   fs.writeFileSync(path.join(outDir, 'bundle.js'), '// the bundle');
   const files = [${JSON.stringify(join(PKG, 'src/index.ts'))}, ${JSON.stringify(join(ROOT, 'vo-studio.config.ts'))}, ${JSON.stringify(SIDECAR)}, ...JSON.parse(process.env.FAKE_BUNDLED || '[]')];
   const { plugins } = webpackOverride({});
-  for (const p of plugins) p.apply({ hooks: { afterEmit: { tap: (_, fn) => fn({ outputOptions: { path: outDir }, fileDependencies: new Set(files) }) } } });
+  const hooks = { afterEmit: { tap: (_, fn) => fn({ outputOptions: { path: outDir }, fileDependencies: new Set(files) }) }, compilation: { tap: () => {} } };
+  for (const p of plugins) p.apply({ hooks });
   return outDir;
 };
 exports.openBrowser = async () => (note({ browser: true }), { close: async () => {} });
