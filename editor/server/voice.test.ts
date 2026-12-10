@@ -358,7 +358,7 @@ describe('a new video', () => {
           body: JSON.stringify({ title }),
         });
         const body = (await r.json()) as { id: string; title: string; script: string; error?: string };
-        assert.equal(r.status, 200, body.error);
+        assert.equal(r.status, 200, body.error ?? '');
         made.push(body.script);
         assert.equal(body.title, title);
         assert.match(readFileSync(join(ROOT, body.script), 'utf8'), new RegExp(`^# ${title}\n`));
