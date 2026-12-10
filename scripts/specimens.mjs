@@ -17,6 +17,7 @@
  */
 import { bundle } from '@remotion/bundler';
 import { getCompositions, renderStill } from '@remotion/renderer';
+import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runDir } from './lib/run-dir.mjs';
@@ -25,9 +26,19 @@ import { assetStamps, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
 import { CONCURRENCY, GL, browserOptions, openChrome } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { OUT, PUBLIC } from '../editor/server/paths.ts';
+import { unreadableContent } from '../editor/server/lessons.ts';
 
 await loadProject();
 ensureProjectDirs();
+
+const FFMPEG = !spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error;
+/** `png` as a JPEG `w` pixels wide, at `out`: its exit code, 0 when it made it. */
+const scaled = (png, out, w) =>
+  new Promise((done) => {
+    const p = spawn('ffmpeg', ['-v', 'error', '-y', '-i', png, '-vf', `scale=${w}:-1:flags=lanczos`, '-q:v', '3', out], { stdio: 'ignore' });
+    p.on('error', () => done(1));
+    p.on('exit', (code) => done(code ?? 1));
+  });
 
 const usage = (why) => {
   console.error(`specimens: ${why} (usage: vo-studio specimens [--only id,id] [--width 640])`);
@@ -64,6 +75,11 @@ const used = new Set();
 let reused = 0;
 const started = Date.now();
 
+const unreadable = unreadableContent();
+if (unreadable.length) {
+  for (const u of unreadable) console.error(u);
+  process.exit(1);
+}
 console.log('bundling…');
 // The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
 const run = runDir('specimens');
@@ -96,7 +112,11 @@ try {
           // Whole or not there: drawn to parts first, which another run's prune leaves alone while they are new.
           const part = (ext) => join(kept, `.${key}.${process.pid}.${ext}`);
           await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: part('png'), frame, puppeteerInstance: browser, overwrite: true });
-          await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: part('jpeg'), frame, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
+          // The thumbnail scaled from the drawing, by ffmpeg when there is one: drawn again, it loaded a page of its own,
+          // as long as the drawing took.
+          const thumbWidth = Math.round((comp.width * width) / 1920);
+          if (!FFMPEG || (await scaled(part('png'), part('jpeg'), thumbWidth)))
+            await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: part('jpeg'), frame, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
           renameSync(part('png'), png);
           renameSync(part('jpeg'), thumb);
         }
@@ -140,8 +160,6 @@ for (const f of readdirSync(kept)) {
   const stale = f.startsWith('.') && Date.now() - made > 600_000;
   if ((!only && drawing.test(f) && !used.has(f.split('.')[0]) && made < started) || stale) rmSync(p, { force: true });
 }
-// Thumbnails an earlier version wrote beside the PNGs.
-for (const f of readdirSync(outDir)) if (/^\..+\.jpeg$/.test(f)) rmSync(join(outDir, f), { force: true });
 writeFileSync(stampsFile, JSON.stringify(stamps));
 
 const sections = [...groups.entries()]

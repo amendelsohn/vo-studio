@@ -45,6 +45,23 @@ const headingOf = (file: string): string | undefined => {
 export const sidecarPath = (id: string) => join(LESSONS_DIR, `${id}.json`);
 
 /**
+ * Every JSON file under content/ a render's bundle takes in that doesn't parse, a line each, as `check` names them.
+ * The bundle reads them all, so one failed it in twenty lines of webpack's: a render, storyboard or specimens run says
+ * these first.
+ */
+export const unreadableContent = (): string[] =>
+  ['videos', 'library/components', 'library/layouts', 'library/templates'].flatMap((d) =>
+    listJson(join(CONTENT, d)).flatMap((f) => {
+      try {
+        JSON.parse(readFileSync(f, 'utf8'));
+        return [];
+      } catch (e) {
+        return [`${relative(PROJECT, f)}: not valid JSON (${(e as Error).message}). Fix it, or move it out of content/, to render.`];
+      }
+    }),
+  );
+
+/**
  * Why video `id` has no sidecar, for the command line: it has a script but no staging yet, and what makes it; or no
  * script is that video, and the ones there are.
  */

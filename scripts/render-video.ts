@@ -42,7 +42,7 @@ import { BROWSERS, CONCURRENCY, GL, browserOptions, openChrome } from '../render
 import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint, lintVideos } from '../editor/server/lint';
-import { listLessons, loadLesson } from '../editor/server/lessons';
+import { listLessons, loadLesson, unreadableContent } from '../editor/server/lessons';
 import { OUT, PUBLIC } from '../editor/server/paths';
 import { ensureProjectDirs, loadProject } from '../editor/server/project';
 import { bundleCodeHash, bundleOptions } from './lib/bundler';
@@ -62,7 +62,7 @@ const TRIES = 3;
  * The fewest frames a part of a chunk is drawn in. A render with little to draw (an edit to one scene) splits a chunk
  * longer than its share of the browsers into parts they draw at once; each costs about half a second to start.
  */
-const MIN_PART = 240;
+const MIN_PART = 120;
 
 type Browser = Awaited<ReturnType<typeof openBrowser>>;
 
@@ -377,6 +377,8 @@ const main = async () => {
   if (clash.length) throw new Error(`Not rendering ${comp}: ${clash.join('; ')}`);
   // Where it is written: as given (from the folder the command was run in), else out/ in the project.
   const outFile = pos[1] ? resolve(pos[1]) : join(OUT, `${comp}.mp4`);
+  const unreadable = unreadableContent();
+  if (unreadable.length) throw new Error(unreadable.join('\n'));
   if (scene) return renderScene(comp, outFile);
   // Before anything is drawn: without ffmpeg the chunks render and then can't be joined (a scene is drawn whole then).
   if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');

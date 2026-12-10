@@ -930,7 +930,7 @@ export const renderFrames = async () => {};
 });
 
 /**
- * The storyboard with Remotion stubbed: each scene of the sidecar on disk is a composition, and renderFrames hands back
+ * The storyboard with Remotion stubbed: the video's composition has the sidecar on disk, and renderFrames hands back
  * a still naming its composition and frame, noting each in CALLS.
  */
 describe("the storyboard's stills, kept between runs", () => {
@@ -948,10 +948,9 @@ export const openBrowser = async () => ({ close: async () => {} });
 export const ensureBrowser = async () => ({ type: 'local-puppeteer-browser', path: '' });
 export const selectComposition = async ({ id }) => {
   const lesson = JSON.parse(readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));
-  const scene = id.slice('Ed-T1-'.length);
-  if (!lesson.scenes[scene]) throw new Error('Error: Could not find composition with ID ' + id);
+  if (id !== 'Ed-T1-Video') throw new Error('Error: Could not find composition with ID ' + id);
   const library = { components: {}, layouts: {}, templates: {} };
-  return { id, width: 1920, height: 1080, fps: lesson.fps, durationInFrames: lesson.scenes[scene].timing.end, props: { scene: lesson.scenes[scene], library } };
+  return { id, width: 1920, height: 1080, fps: lesson.fps, durationInFrames: 1, props: { lesson, library } };
 };
 export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
   for (const f of frames) {

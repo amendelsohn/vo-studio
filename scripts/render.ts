@@ -4,10 +4,11 @@
  * A video's stitched cut renders in cached chunks (render-video.ts): only what changed since the last render is drawn
  * again. `--master` is the publish render, at 4/3 the frame size. `--scene` renders one scene's composition straight.
  */
+import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { sceneComp, videoComp } from '../src/doc/comp-id';
 import { OUT, PKG, PROJECT } from '../editor/server/paths';
-import { listLessons, loadLesson } from '../editor/server/lessons';
+import { listLessons, loadLesson, noSidecar, sidecarPath } from '../editor/server/lessons';
 import { loadProject } from '../editor/server/project';
 import { lint } from '../editor/server/lint';
 import { publishChecks } from '../editor/server/overview';
@@ -18,6 +19,11 @@ const take = (name: string) => {
   const i = args.indexOf(name);
   if (i < 0) return undefined;
   const v = args[i + 1];
+  // `--scene` with nothing after it rendered the whole video.
+  if (!v || v.startsWith('-')) {
+    console.error(`vo-studio render: ${name} needs a value`);
+    process.exit(2);
+  }
   args.splice(i, 2);
   return v;
 };
@@ -41,6 +47,11 @@ if (!id || extra.length || unknown.length) {
 await loadProject();
 if (!listLessons().some((l) => l.id === id)) {
   console.error(`No video ${id}. Videos: ${listLessons().map((l) => l.id).join(', ') || 'none yet'}.`);
+  process.exit(1);
+}
+// A scene's composition is made from the staging, as the video's is: without it, Remotion listed every composition.
+if (!existsSync(sidecarPath(id))) {
+  console.error(noSidecar(id));
   process.exit(1);
 }
 if (scene) {
