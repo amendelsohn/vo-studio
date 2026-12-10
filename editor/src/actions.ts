@@ -9,7 +9,7 @@ import { NONE_EMPTIED, instanceFills, resolveArg, slotField, slotOf, withSlot } 
 import { cameraAt } from '../../src/doc/DocScene';
 import { flowOf, transitionInto } from '../../src/doc/flow';
 import { DEFAULT_ENTER, animStart, applyProps, drawnDefault, elementState, instanceCue, mergeProps, type ElementState, type TimeCtx } from '../../src/doc/render/state';
-import { awaitsWord, baseEl, cloneFresh, cueShowing, cueToSee, cuesUsed, editPose, editsBase, fitTable, freeCueNames, keepInstanceAspect, libId, makeElement, makeInstance, mapContentCues, newId, nextRound, playFrame, poseAt, poseBefore, renameCueIn, renameCuesIn, renameSlotIn, resolvePath, sceneToTemplate, scopeAt, setProps, setTransform, sizesInEffect, slotsIn, splitPath, startsIn, windowEnd, type Clock } from './doc-ops';
+import { awaitsWord, baseEl, cloneFresh, cueShowing, cueToSee, cuesUsed, drawnSlots, editPose, editsBase, fitTable, freeCueNames, keepInstanceAspect, libId, makeElement, makeInstance, mapContentCues, newId, nextRound, playFrame, poseAt, poseBefore, renameCueIn, renameCuesIn, renameSlotIn, resolvePath, sceneToTemplate, scopeAt, setProps, setTransform, sizesInEffect, slotsIn, splitPath, startsIn, windowEnd, type Clock } from './doc-ops';
 import { ApiError, api } from './api';
 import { holds, marksOn, passHolds, passingIn, rekeyMarks, rekeyUse, timedTo, usesIn, type Rekey, type Use } from './rekey';
 import type { RekeyLesson } from '../server/rekey';
@@ -1560,26 +1560,6 @@ export const heldFor = (lib: Library, doc: LibraryDoc | undefined, overrides: In
   return undefined;
 };
 
-/**
- * The slots `els` draw, as the render check reads them (lint.ts shownSlots): an element hidden in Layers draws nothing,
- * and a slot passed through to an instance inside counts only where that instance draws the slot it fills.
- */
-const drawnSlots = (els: DocElement[], lib: Library, depth = 0): Set<string> => {
-  const out = new Set<string>();
-  for (const e of els) {
-    if (e.hidden) continue;
-    if (e.type !== 'instance') {
-      for (const x of slotsIn([e])) out.add(x.name);
-      continue;
-    }
-    const doc = findLibraryDoc(lib, e.ref);
-    if (!doc || depth >= 8) continue;
-    const inner = drawnSlots(doc.elements.map((c) => withOverride(c, e.overrides?.[c.id])), lib, depth + 1);
-    for (const [k, v] of Object.entries(e.args ?? {})) if (v && typeof v === 'object' && '$param' in v && inner.has(k)) out.add((v as { $param: string }).$param);
-  }
-  return out;
-};
-
 /** Whether `e` draws or reads slot `name` itself: what its own slot fills, a slot its definition holds or follows, a chart bar's height. */
 const readsSlot = (e: DocElement, name: string): boolean =>
   e.slot === name || moreSlots(e).some((x) => x.name === name) || !!follows(e, name) || (e.type === 'shape' && e.heightOf === name);
@@ -1603,7 +1583,7 @@ const passedDefault = (els: DocElement[], name: string, lib: Library, depth = 0)
       if (!doc || depth >= 8) return null;
       const kids = doc.elements.map((c) => withOverride(c, e.overrides?.[c.id]));
       const def = doc.params.find((p) => p.name === k)?.default;
-      const shows = def === undefined ? passedDefault(kids, k, lib, depth + 1) : drawnSlots(kids, lib).has(k) ? { card: def } : {};
+      const shows = def === undefined ? passedDefault(kids, k, lib, depth + 1) : drawnSlots(kids, docsIn(lib)).has(k) ? { card: def } : {};
       if (!shows) return null;
       if (!('card' in shows)) continue;
       if ('card' in card && card.card !== shows.card) return null;
@@ -1628,7 +1608,7 @@ export const defaultAssetsShown = (t: CanvasTarget, path: string): { param: stri
   // Hidden, or inside one hidden, it draws nothing.
   if (path.split('/').some((_, i, ids) => resolvePath(t.elements, ids.slice(0, i + 1).join('/'), t.library)?.hidden)) return [];
   const kids = doc.elements.map((c) => withOverride(c, el.overrides?.[c.id]));
-  const drawn = drawnSlots(kids, t.library);
+  const drawn = drawnSlots(kids, docsIn(t.library));
   return doc.params.flatMap((p) => {
     const kind = assetKind(p.kind);
     if (!kind || el.args?.[p.name] !== undefined) return [];

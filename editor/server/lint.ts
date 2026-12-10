@@ -13,7 +13,7 @@ import type { CheckCtx, CheckDef } from '../../src/plugin/types';
 import { loadLibDocs, readSidecar } from './lessons';
 import { CONTENT, LESSONS_DIR, PUBLIC, listJson, readJson } from './paths';
 import { assetLabel, layerName } from '../src/names';
-import { slotsIn } from '../src/doc-ops';
+import { drawnSlots, slotsIn } from '../src/doc-ops';
 import { sceneComp, videoComp } from '../../src/doc/comp-id';
 import { startsAt } from '../shared/sync';
 
@@ -179,26 +179,6 @@ const childrenOf = (e: InstanceEl, doc: LibraryDoc): DocElement[] =>
   e.overrides ? doc.elements.map((c) => withOverride(c, e.overrides?.[c.id])) : doc.elements;
 
 /**
- * The slots `els` draw, as the renderer does: an element hidden in Layers draws nothing (state.ts), and a slot passed
- * through to an instance inside counts only when that instance draws the slot it fills.
- */
-const shownSlots = (els: DocElement[], docs: Record<string, LibraryDoc>, depth = 0): Set<string> => {
-  const out = new Set<string>();
-  for (const e of els) {
-    if (e.hidden) continue;
-    if (e.type !== 'instance') {
-      for (const x of slotsIn([e])) out.add(x.name);
-      continue;
-    }
-    const doc = docs[e.ref];
-    if (!doc || depth >= 8) continue;
-    const inner = shownSlots(childrenOf(e, doc), docs, depth + 1);
-    for (const [k, v] of Object.entries(e.args ?? {})) if (v && typeof v === 'object' && '$param' in v && inner.has(k)) out.add((v as { $param: string }).$param);
-  }
-  return out;
-};
-
-/**
  * What is still playing when the scene ends, cut off at the seam: an entrance, exit or move, or what a plugin's
  * element animates itself (a chart still drawing). A shelf cue never plays, and is reported as waiting instead.
  */
@@ -240,7 +220,7 @@ const overrun = (e: DocElement, sc: SceneDoc, where: string, docs: Record<string
  * fills, nor this use's override), each said by its path. Said as the slot that can be picked: a slot passed through
  * from one around it that nothing fills either is that one's, as far up as the chain goes; one with none around it is
  * the inner instance's, picked by selecting it, or in the doc that holds it when that is too deep to select in a scene.
- * Only where an element draws it (shownSlots), and not a default that is one of the kind's special values (a card
+ * Only where an element draws it (drawnSlots), and not a default that is one of the kind's special values (a card
  * face down, say): that one is meant. Text defaults are often meant to stay, so they aren't said. A slot counts when
  * its parameter's kind is an asset kind a plugin registered, and each kind is said in its own words. `shows`: the scene
  * instance's own slots, with no default, that show a default from inside, so not empty.
@@ -257,7 +237,7 @@ const defaultAssets = (top: InstanceEl, docs: Record<string, LibraryDoc>, where:
     // Deeper than this the renderer draws nothing.
     if (!doc || e.hidden || depth > 8) return;
     const kids = childrenOf(e, doc);
-    const shown = shownSlots(kids, docs, depth + 1);
+    const shown = drawnSlots(kids, (r) => docs[r], depth + 1);
     const here: Pick = { path, doc: doc.name, named: !!e.name, holder, samples: new Map(), slots: new Set() };
     picks.push(here);
     const args = argsOf(e, doc, outer, path.join(' > '));
