@@ -35,6 +35,9 @@ describe('newSceneId', () => {
   test('from the title', async () => {
     assert.equal(await newSceneId('The Color Wheel', null, script()), 'the-color-wheel');
   });
+  test('not a name every object has', async () => {
+    assert.equal(await newSceneId('Constructor', null, script()), 'constructor-2');
+  });
   test('not one the script has', async () => {
     assert.equal(await newSceneId('Ladder', null, script()), 'ladder-2');
   });
@@ -137,6 +140,14 @@ describe('syncLesson', () => {
     syncLesson(lesson, parseScript(typed), () => undefined);
     assert.deepEqual(lesson.order, ['ladder', 'recap-2']);
     assert.equal(lesson.scenes.recap, undefined);
+  });
+  test("a scene titled or marked with a name every object has (Constructor, __proto__) gets an id of its own, and its staging", () => {
+    const lesson = newLesson({ id: 'X', title: 'x', script: 'x.md' });
+    syncLesson(lesson, parseScript('## S1 · Constructor\n\nSome words.\n\n## S2 · Hi %%scene:__proto__%%\n\nMore words.\n\n## S3 · Yo %%scene:toString%%\n\nLast.\n'), () => undefined);
+    assert.deepEqual(lesson.order, ['constructor-2', '__proto__-2', 'toString-2']);
+    for (const id of lesson.order) assert.ok(Object.hasOwn(lesson.scenes, id) && lesson.scenes[id].elements, id);
+    assert.equal(({} as { title?: string }).title, undefined, 'nothing landed on every object');
+    assert.equal((Object as unknown as { title?: string }).title, undefined);
   });
 });
 

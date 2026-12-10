@@ -447,8 +447,8 @@ const rekeyRoute = (b: RekeyBody) => {
 };
 
 /**
- * Videos the locked editor made (`createLesson`): the only ones a rename of a library slot or cue may rewrite from
- * it. In memory, like `mine`: after a restart every video is the author's.
+ * Videos the locked editor made (`createLesson`, `runImporter`): the only ones a rename of a library slot or cue may
+ * rewrite from it. In memory, like `mine`: after a restart every video is the author's.
  */
 const made = (g.__voStudioMade ??= new Set<string>());
 
@@ -1179,6 +1179,11 @@ const PREVIEW_SECONDS = 60;
  * A take through these settings, and the same take only levelled to the same loudness (so the louder one doesn't
  * win the comparison), as WAVs under out/vo-preview/ for the dialog's player. Made once per take and settings.
  */
+/**
+ * Previews being made, by file: one asked for again before it's done (the levelled recording is the same for every
+ * setting but loudness, and the dialog asks as the settings change) waits for it, rather than writing the same file.
+ */
+const makingPreview = new Map<string, Promise<void>>();
 const previewSound = async (b: { lesson?: string; scene?: string; take?: string; chain?: unknown }) => {
   const lesson = String(b.lesson ?? '');
   const scene = String(b.scene ?? '');
@@ -1193,9 +1198,15 @@ const previewSound = async (b: { lesson?: string; scene?: string; take?: string;
   const make = async (c: VoChain) => {
     const file = join(PREVIEWS, `${sha(`${src}:${statSync(src).mtimeMs}:${JSON.stringify(c)}`).slice(0, 16)}.wav`);
     if (!existsSync(file)) {
-      const part = `${file}.part.wav`;
-      await processTake(src, part, c, PREVIEW_SECONDS);
-      renameSync(part, file);
+      let made = makingPreview.get(file);
+      if (!made) {
+        const part = `${file}.part.wav`;
+        made = processTake(src, part, c, PREVIEW_SECONDS)
+          .then(() => renameSync(part, file))
+          .finally(() => makingPreview.delete(file));
+        makingPreview.set(file, made);
+      }
+      await made;
     }
     return { src: `/out/vo-preview/${basename(file)}`, ...(await soundStats(file)) };
   };
@@ -2229,9 +2240,9 @@ const pluginRoute = async (req: IncomingMessage, name: string, key: string, rest
 const runImporter = async (id: string, b: { text?: string; fileName?: string; videoId?: string; title?: string }) => {
   const found = (await importers()).find((x) => x.imp.id === id);
   if (!found) throw new HttpError(404, `no importer "${id}"`);
-  const made = await found.imp.run({ text: String(b.text ?? ''), fileName: b.fileName }, projectPaths(found.plugin));
+  const got = await found.imp.run({ text: String(b.text ?? ''), fileName: b.fileName }, projectPaths(found.plugin));
   // An importer's title can be anything a file name can't hold.
-  const title = ((b.title ?? '').trim() || made.title.trim() || 'Imported').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-');
+  const title = ((b.title ?? '').trim() || got.title.trim() || 'Imported').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-');
   const dir = SCRIPTS_DIR;
   mkdirSync(dir, { recursive: true });
   const code = newVideoCode(b.videoId, title);
@@ -2243,12 +2254,17 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
     if (next.meta.id === was) throw new HttpError(409, `a video with the id ${videoWithId(was)?.id} exists: give this one another id or title`);
   }
   const file = join(dir, next.name);
-  writeAtomic(file, made.markdown.endsWith('\n') ? made.markdown : `${made.markdown}\n`);
+  const text = got.markdown.endsWith('\n') ? got.markdown : `${got.markdown}\n`;
+  // As a new video's: the locked editor wrote every line, its VO new until approved, and the video is one it made.
+  const md = LOCKED ? tagNewVO(text, '') : text;
+  writeAtomic(file, md);
   const lesson = next.meta.id;
+  if (LOCKED) recordWrite(file, '', md);
+  if (LOCKED) made.add(lesson);
   // Staging the importer gave: laid on the scenes the script's headings made, by scene id.
-  if (made.scenes && Object.keys(made.scenes).length) {
+  if (got.scenes && Object.keys(got.scenes).length) {
     const loaded = loadLesson(lesson);
-    for (const [sid, sc] of Object.entries(made.scenes)) if (loaded.lesson.scenes[sid]) loaded.lesson.scenes[sid].elements = sc.elements as never;
+    for (const [sid, sc] of Object.entries(got.scenes)) if (loaded.lesson.scenes[sid]) loaded.lesson.scenes[sid].elements = sc.elements as never;
     writeJson(sidecarPath(lesson), loaded.lesson);
   }
   return { lesson, script: repoRel(file) };

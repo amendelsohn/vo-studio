@@ -8,7 +8,7 @@ import { computeTiming } from '../../src/doc/timing';
 import type { LessonDoc, SceneDoc, SceneTiming } from '../../src/doc/types';
 import { cueIdsIn, voTokens } from '../../src/doc/vo';
 import { compName } from '../../src/doc/comp-id';
-import { sceneVO, scenesOf, slug, type ScriptDoc } from './script-md';
+import { inherited, sceneVO, scenesOf, slug, type ScriptDoc } from './script-md';
 
 export const emptyScene = (title: string): SceneDoc => ({
   title,
@@ -176,7 +176,7 @@ export const newSceneId = async (title: string, lesson: LessonDoc | null | undef
   const named = new Set(scenesOf(script).map((s) => compName(s.id)));
   const base = slug(title);
   let id = base;
-  for (let n = 2; taken.has(id) || named.has(compName(id)) || (await hasTakes(id)); n++) id = `${base}-${n}`;
+  for (let n = 2; taken.has(id) || inherited(id) || named.has(compName(id)) || (await hasTakes(id)); n++) id = `${base}-${n}`;
   return id;
 };
 
