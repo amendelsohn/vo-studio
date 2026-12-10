@@ -91,6 +91,31 @@ describe('a take with words the script does not have', () => {
   });
 });
 
+describe('scripts in other alphabets', () => {
+  // Each read word for word: the aligner hands back one word a script word, as the script splits them.
+  const cases: Record<string, string> = {
+    French: 'Le %%cue:a%%marché a baissé hier soir.',
+    German: 'Die %%cue:a%%Straße ist heute geschlossen.',
+    Russian: 'Сегодня %%cue:a%%рынок упал очень сильно.',
+    Greek: 'Σήμερα η %%cue:a%%αγορά έπεσε πολύ.',
+    Hindi: 'आज %%cue:a%%बाज़ार बहुत गिरा।',
+    Korean: '오늘 %%cue:a%%시장이 크게 떨어졌다.',
+    Japanese: '今日は %%cue:a%%市場が 大きく 下がりました。',
+  };
+  for (const [lang, vo] of Object.entries(cases))
+    test(`${lang}: the take is aligned and the cue lands on its word`, () => {
+      const words = vo.replace(/%%[^%]*%%/g, '').split(/\s+/).filter(Boolean);
+      const transcript = words.map((w, i) => ({ text: w, start: 1 + i * 0.5, end: 1.4 + i * 0.5 }));
+      const t = computeTiming({ vo, fps: 30, wpm: 150, audioDuration: 1 + words.length * 0.5, transcript });
+      assert.equal(t.source, 'aligned', JSON.stringify(t.problems));
+      const at = vo.split('%%cue:a%%')[0].split(/\s+/).filter(Boolean).length;
+      assert.equal(t.frames.a, Math.round((1 + at * 0.5) * 30));
+    });
+  test('a word in another alphabet is a word, its marks and all', () => {
+    assert.deepEqual(unitsOf(['рынок,', 'が', 'बाज़ार']).map((u) => u.w), ['рынок', 'が', 'बाज़ार'].map((w) => w.normalize('NFKD')));
+  });
+});
+
 describe('alignSequences', () => {
   // Words under four letters, so a pair costs 0 or 3 (no near-misses) and the cheapest alignment is plain edit distance.
   const VOCAB = ['the', 'a', 'for', 'one', 'two', 'red', 'so', 'it', 'um'];

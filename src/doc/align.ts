@@ -17,7 +17,8 @@ const canon = (w: string) => (SMALL.includes(w) ? String(SMALL.indexOf(w)) : w i
 export const partsOf = (tok: string): string[] => {
   const t = tok.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[‘’ʼ`]/g, "'");
   if (Object.hasOwn(SYMBOL, t)) return [SYMBOL[t]];
-  return (t.match(/[a-z0-9']+|[=+×&]+/g) ?? [])
+  // Letters of any alphabet, with the marks that are part of them (a Devanagari vowel sign, a kana's voicing mark).
+  return (t.match(/[\p{L}\p{M}\p{N}']+|[=+×&]+/gu) ?? [])
     .map((p) => SYMBOL[p] ?? p.replace(/'/g, ''))
     .filter(Boolean)
     .map(canon);
