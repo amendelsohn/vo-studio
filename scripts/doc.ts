@@ -39,7 +39,7 @@ if (!['check', 'sync', 'list'].includes(mode)) {
 // The project's plugins, before any document is read: reading one runs their migrations, checking one asks their elements.
 await loadProject();
 if (tracked && !GIT_ROOT) {
-  console.error('vo-studio check: --tracked checks the videos whose staging is in git, and this project is not in a git repository.');
+  console.error(`vo-studio ${mode}: --tracked checks the videos whose staging is in git, and this project is not in a git repository.`);
   process.exit(1);
 }
 const inGit = new Set(

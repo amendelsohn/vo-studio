@@ -129,7 +129,7 @@ const load = async (): Promise<LoadedProject> => {
   } catch (e) {
     throw loadFailure(configName || 'The project config', e);
   }
-  for (const w of unknownSettings(config)) console.warn(`vo-studio: ${configName}: ${w}`);
+  if (!process.env.VO_STUDIO_SETTINGS_SAID) for (const w of unknownSettings(config)) console.warn(`vo-studio: ${configName}: ${w}`);
   configurePaths(config as { scripts?: string; scriptPattern?: string });
   readManifests();
   const server = new Map<string, ServerExtension>();

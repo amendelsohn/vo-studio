@@ -170,6 +170,7 @@ describe('a video with no sidecar', () => {
     const outside = voStudio('check', '--tracked');
     assert.equal(outside.code, 1, outside.all);
     assert.equal(outside.err, 'vo-studio check: --tracked checks the videos whose staging is in git, and this project is not in a git repository.\n');
+    assert.match(voStudio('sync', '--tracked').err, /^vo-studio sync: --tracked/);
     // In git, it leaves out what isn't, staged or not.
     spawnSync('git', ['init', '-q'], { cwd: ROOT });
     try {
