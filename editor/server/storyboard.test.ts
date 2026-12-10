@@ -170,15 +170,15 @@ describe('a sidecar out of step with the script', () => {
     edit((t) => t.replace('is about three.', 'is about %%cue:three%%three.').replace('## Open flags', '## S3 · Recap %%scene:recap%%\n\nNow you know.\n\n## Open flags'));
     const why = refusal();
     assert.match(why, /^T1: sidecar is out of step with scripts\/S1\/T1 Test Video\.md/);
-    assert.match(why, /scene opening: @three in the script, not in the sidecar/);
-    assert.match(why, /scene recap: in the script, not in the sidecar/);
+    assert.match(why, /scene opening: @three in the script, not in its staging/);
+    assert.match(why, /scene recap: in the script, not in its staging/);
     assert.match(why, /Run `vo-studio sync T1` or open it in the editor/);
     assert.equal(readFileSync(SIDECAR, 'utf8'), synced);
   });
 
   test('VO reworded with no new cue: refused, since its cues land elsewhere', () => {
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
-    assert.match(refusal(), /scene ladder: changed in the script since the sidecar was synced/);
+    assert.match(refusal(), /scene ladder: changed in the script since its staging was synced/);
   });
 
   test('a heading retitled: in step, since no render draws a heading; another change is refused naming only its scene', () => {
@@ -186,7 +186,7 @@ describe('a sidecar out of step with the script', () => {
     assert.ok(storyboardLesson('T1'));
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
     const why = refusal();
-    assert.match(why, /scene ladder: changed in the script since the sidecar was synced/);
+    assert.match(why, /scene ladder: changed in the script since its staging was synced/);
     assert.doesNotMatch(why, /scene opening/);
   });
 
@@ -206,7 +206,7 @@ describe('a sidecar out of step with the script', () => {
 
   test('a scene taken out of the script', () => {
     edit((t) => t.replace(/## S2 · Ladder[\s\S]*?(?=## Open flags)/, ''));
-    assert.match(refusal(), /scene ladder: in the sidecar, no longer in the script/);
+    assert.match(refusal(), /scene ladder: in the staging, no longer in the script/);
   });
 
   test('after `vo-studio sync`, it goes through', () => {

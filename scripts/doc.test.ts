@@ -243,22 +243,22 @@ describe('check says what is out of step, scene by scene', () => {
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
     assert.match(r.err, /^T1: its staging is out of step with scripts\/S1\/T1 Test Video\.md:$/m);
-    assert.match(r.err, /^ {2}scene opening: @three in the script, not in the sidecar$/m);
-    assert.match(r.err, /^ {2}scene ladder: @l2 in the sidecar, no longer in the script$/m);
-    assert.match(r.err, /^ {2}scene recap: in the script, not in the sidecar$/m);
+    assert.match(r.err, /^ {2}scene opening: @three in the script, not in its staging$/m);
+    assert.match(r.err, /^ {2}scene ladder: @l2 in its staging, no longer in the script$/m);
+    assert.match(r.err, /^ {2}scene recap: in the script, not in its staging$/m);
     assert.match(r.err, /^Run `vo-studio sync T1` or open it in the editor\.$/m);
   });
 
   test('VO reworded, its cues on other words', () => {
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
-    assert.match(voStudio('check', 'T1').err, /^ {2}scene ladder: changed in the script since the sidecar was synced$/m);
+    assert.match(voStudio('check', 'T1').err, /^ {2}scene ladder: changed in the script since its staging was synced$/m);
   });
 
   test('what no render draws: a heading retitled, a hand-formatted file', () => {
     edit((t) => t.replace('## S1 · Opening %%scene:opening%%', '## S1 · Every step counts %%scene:opening%%'));
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
-    assert.match(r.err, /^ {2}scene opening: heading "S1 · Every step counts" in the script, "S1 · Opening" in the sidecar$/m);
+    assert.match(r.err, /^ {2}scene opening: heading "S1 · Every step counts" in the script, "S1 · Opening" in its staging$/m);
     write(REL, SCRIPT);
     writeFileSync(SIDECAR, JSON.stringify(side()));
     assert.match(voStudio('check', 'T1').err, /^ {2}nothing a render draws: the file is laid out as an older editor or a hand edit left it$/m);
@@ -269,7 +269,7 @@ describe('check says what is out of step, scene by scene', () => {
     rmSync(join(ROOT, REL));
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
-    assert.match(r.err, /^ {2}the script is scripts\/S9\/T1 Test Video\.md now; the sidecar names scripts\/S1\/T1 Test Video\.md$/m);
+    assert.match(r.err, /^ {2}the script is scripts\/S9\/T1 Test Video\.md now; the staging names scripts\/S1\/T1 Test Video\.md$/m);
     assert.equal(voStudio('sync', 'T1').code, 0);
     assert.equal(side().script, 'scripts/S9/T1 Test Video.md');
     assert.equal(voStudio('check', 'T1').code, 0);

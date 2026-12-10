@@ -784,8 +784,8 @@ describe('a sidecar out of step with its script', () => {
         (r.body as { error: string }).error,
         [
           `Not rendering ${comp}: its staging (content/videos/T1.json) is out of step with ${REL}, so it would not show the script as it is:`,
-          '  scene opening: @three in the script, not in the sidecar',
-          '  scene close: in the script, not in the sidecar',
+          '  scene opening: @three in the script, not in its staging',
+          '  scene close: in the script, not in its staging',
           'Open the video in the editor, or run `vo-studio sync T1`, then render again.',
         ].join('\n'),
       );
