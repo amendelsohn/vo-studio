@@ -304,6 +304,17 @@ describe('an error printed is a non-zero exit, in every mode', () => {
     assert.match(r.err, /^ {2}error {3}content\/library\/layouts\/ly-torn\.json: not valid JSON/m);
   });
 
+  test('a script left mid-merge fails the check, and sync stages neither side', () => {
+    const line = '%%cue:l1%%Climb the first, then %%cue:l2%%rest on the second.';
+    edit((t) => t.replace(line, `<<<<<<< HEAD\n${line}\n=======\n${line.replace('then ', '')}\n>>>>>>> theirs`));
+    for (const mode of ['check', 'sync']) {
+      const r = voStudio(mode, 'T1');
+      assert.equal(r.code, 1, `${mode}: ${r.all}`);
+      assert.match(r.err, /T1: scripts\/S1\/T1 Test Video\.md has an unresolved merge conflict from line 15: /, mode);
+    }
+    assert.equal(readFileSync(SIDECAR, 'utf8'), synced);
+  });
+
   test('VO effects settings that are not valid JSON fail the check: every recording would. A sync reads none of them', () => {
     write('content/vo-chain.json', '<<<<<<< HEAD\n');
     const r = voStudio('check', 'T1');
