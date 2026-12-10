@@ -26,7 +26,7 @@ Exit status is 0 on success. It is 1 when something is wrong with the project: a
 vo-studio init [dir]
 ```
 
-Starts a project in `dir`, or in the current folder. It copies the starter: a config file, a sample script with its staging, an example plugin, a `.gitignore`, and the docs of the starter library into `content/library/`. Files that already exist are left as they are, so it is safe to run in a folder that has things in it. The project's `package.json` is named after the folder.
+Starts a project in `dir`, or in the current folder. It copies the starter: a config file, a sample script with its staging, an example plugin, a `.gitignore`, and the docs of the starter library into `content/library/`. Files that already exist are left as they are, so it is safe to run in a folder that has things in it. A `.gitignore` already there is kept, with the starter's rules it lacks added, so takes and renders stay out of commits. The project's `package.json` is named after the folder.
 
 ```sh
 npx vo-studio@latest init my-channel

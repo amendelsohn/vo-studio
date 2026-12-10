@@ -126,6 +126,21 @@ describe('in step', () => {
     }
   });
 
+  test("init into a repo keeps its ignore file, adding the rules that keep takes and renders out of commits", () => {
+    const repo = join(ROOT, 'has-ignore');
+    mkdirSync(repo, { recursive: true });
+    writeFileSync(join(repo, '.gitignore'), '/node_modules\n*.tmp');
+    try {
+      for (let i = 0; i < 2; i++) assert.equal(voStudio('init', repo).code, 0);
+      const lines = readFileSync(join(repo, '.gitignore'), 'utf8').split('\n');
+      assert.deepEqual(lines.slice(0, 2), ['/node_modules', '*.tmp']);
+      for (const rule of ['out/', 'public/vo/*/takes/']) assert.equal(lines.filter((l) => l === rule).length, 1, rule);
+      assert.ok(!lines.includes('node_modules/'), 'node_modules was ignored already');
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   test('the editor names a flag it does not know, rather than handing it to Vite', () => {
     const r = voStudio('editor', '--lock');
     assert.equal(r.code, 2, r.all);
