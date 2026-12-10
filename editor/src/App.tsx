@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { copySelection, deleteSelection, duplicateSelection, escapeStage, nudge, paste, reorder } from './actions';
-import { api, type LessonMeta } from './api';
+import { api } from './api';
 import { GoTo } from './goto';
 import { useLayout } from './layout';
-import type { UnitStatus } from '../server/overview';
-import { lessonOrder, scenesOf } from '../shared/script-md';
+import { scenesOf } from '../shared/script-md';
 import { stepStates, useLessonStatus } from './step-state';
 import { CommitDialog, openCommit } from './commit-dialog';
 import { ModeBoundary } from './ErrorBoundary';

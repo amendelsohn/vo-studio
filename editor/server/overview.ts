@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { compName, edPrefix, lessonOfComp, sceneComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLesson } from '../../src/doc/migrate';

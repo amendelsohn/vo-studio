@@ -3,7 +3,6 @@ import { closeSync, copyFileSync, createReadStream, existsSync, fstatSync, lstat
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
-import { gzipSync } from 'node:zlib';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLibraryDoc } from '../../src/doc/migrate';

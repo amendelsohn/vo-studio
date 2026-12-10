@@ -25,9 +25,6 @@ export const registerPics = (keys: readonly string[]): void => {
   for (const k of keys) pics.add(k);
 };
 
-/** Forget every picture. */
-export const resetPics = (): void => pics.clear();
-
 /** The file under `public/` a picture is drawn from. */
 export const picFile = (key: string): string => `pics/${key}.png`;
 

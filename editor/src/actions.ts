@@ -1,5 +1,4 @@
 import { current, isDraft, original, produce } from 'immer';
-import { spring } from 'remotion';
 import { assetKind, elementDef } from '../../src/plugin/registry';
 import type { AnyElement, CueRef, DocElement, ElementType, EnterPreset, InstanceEl, Library, LibraryDoc, SceneDoc, ShapeEl, Step, TableEl, TextEl, Transform } from '../../src/doc/types';
 import { CLEARED, NEVER, findLibraryDoc, isCleared, withOverride } from '../../src/doc/types';

@@ -29,7 +29,6 @@ export type CueRef = string | null;
 export const NEVER = 10_000_000;
 
 export type EnterPreset = 'none' | 'fade' | 'pop' | 'rise' | 'drop' | 'slide-left' | 'slide-right' | 'grow' | 'flip';
-export type ExitPreset = EnterPreset;
 export type Ease = 'spring' | 'smooth' | 'linear' | 'snap';
 
 export interface Anim {
