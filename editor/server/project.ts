@@ -4,7 +4,7 @@ import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { installProject, manifestDefs, plugins, projectConfig } from '../../src/plugin/registry';
 import type { ProjectPaths, ServerExtension } from '../../src/plugin/server';
-import type { ProjectConfig } from '../../src/plugin/types';
+import type { ProjectConfig, ThemeTokens } from '../../src/plugin/types';
 import { CONFIG_FILE, CONTENT, OUT, PROJECT, PUBLIC, SCRIPTS_DIR, configurePaths } from './paths';
 
 /**
@@ -89,6 +89,36 @@ export const loadFailure = (what: string, e: unknown): Error & { vo: true } => {
   return Object.assign(new Error(`${what} could not be loaded: ${why}`, { cause: e }), { vo: true as const });
 };
 
+/** The settings a config can hold, and those under `review` and `theme`: the types keep these lists whole. */
+const SETTINGS: Record<keyof ProjectConfig, true> = { name: true, plugins: true, scripts: true, scriptPattern: true, theme: true, fonts: true, frame: true, wpm: true, scriptSuffix: true, background: true, outro: true, review: true, language: true, obsidianVault: true };
+const REVIEW: Record<keyof NonNullable<ProjectConfig['review']>, true> = { approvals: true, approvedLines: true, tag: true };
+const THEME: Record<keyof ThemeTokens, true> = { bgTop: true, bgBottom: true, text: true, textDim: true, ink: true, accent: true, good: true, warn: true, bad: true, plateRgb: true, font: true, fontHand: true };
+
+/** Edits from `a` to `b`, up to 3: a misspelling is one or two (one in a short name, or `fps` would be `wpm`). */
+const edits = (a: string, b: string) => {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) row = row.reduce<number[]>((next, _, j) => [...next, j ? Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i], []);
+  return row[b.length];
+};
+
+/** What the config has that no setting is, one line each: nothing reads a misspelt setting, and nothing else would say so. */
+export const unknownSettings = (config: ProjectConfig): string[] => {
+  const out: string[] = [];
+  const look = (o: unknown, known: object, at: string) => {
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return;
+    for (const k of Object.keys(o)) {
+      if (Object.hasOwn(known, k)) continue;
+      const like = Object.keys(known).find((x) => x.toLowerCase() === k.toLowerCase()) ?? Object.keys(known).find((x) => edits(x.toLowerCase(), k.toLowerCase()) <= (k.length > 4 ? 2 : 1));
+      out.push(`${at}${k} is not a setting, so nothing reads it${like ? `: did you mean ${at}${like}?` : ' (docs/configuration.md lists them)'}`);
+    }
+  };
+  look(config, SETTINGS, '');
+  look(config.review, REVIEW, 'review.');
+  look(config.theme, THEME, 'theme.');
+  return out;
+};
+
 const load = async (): Promise<LoadedProject> => {
   const configName = CONFIG_FILE ? relative(PROJECT, CONFIG_FILE) : '';
   let config: ProjectConfig;
@@ -99,6 +129,7 @@ const load = async (): Promise<LoadedProject> => {
   } catch (e) {
     throw loadFailure(configName || 'The project config', e);
   }
+  for (const w of unknownSettings(config)) console.warn(`vo-studio: ${configName}: ${w}`);
   configurePaths(config as { scripts?: string; scriptPattern?: string });
   readManifests();
   const server = new Map<string, ServerExtension>();

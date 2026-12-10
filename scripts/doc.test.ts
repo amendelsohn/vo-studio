@@ -181,6 +181,25 @@ describe('a video with no sidecar', () => {
     }
   });
 
+  test('a setting the config misspells is named, with the one it meant, and the command runs on', () => {
+    write('vo-studio.config.ts', "export default { scriptsuffix: ' - Script', theme: { acent: '#fff', accent: '#000' }, review: { approval: true } };\n");
+    try {
+      const r = voStudio('check', 'T1');
+      assert.equal(r.code, 0, r.all);
+      assert.equal(
+        r.err,
+        [
+          'vo-studio: vo-studio.config.ts: scriptsuffix is not a setting, so nothing reads it: did you mean scriptSuffix?',
+          'vo-studio: vo-studio.config.ts: review.approval is not a setting, so nothing reads it: did you mean review.approvals?',
+          'vo-studio: vo-studio.config.ts: theme.acent is not a setting, so nothing reads it: did you mean theme.accent?',
+          '',
+        ].join('\n'),
+      );
+    } finally {
+      rmSync(join(ROOT, 'vo-studio.config.ts'));
+    }
+  });
+
   test('no script is that video: every mode says so, listing the videos there are, and makes nothing', () => {
     write('scripts/S2/T2 Another.md', SCRIPT);
     for (const mode of ['check', 'sync', 'list']) {
