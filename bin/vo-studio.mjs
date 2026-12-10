@@ -43,6 +43,7 @@ const HELP = `vo-studio: script-first video editor
   vo-studio plugins               the project's plugins and what each adds
   vo-studio aligner [install]     is the aligner installed? install installs it (about 7.5 GB)
   vo-studio <plugin> <command>    a plugin's own command
+  vo-studio --version             this vo-studio's version
 
   --project <dir>               the project folder, when it isn't the current one
 `;
@@ -122,6 +123,11 @@ switch (cmd) {
   case '--help':
   case '-h':
     console.log(HELP);
+    break;
+  case 'version':
+  case '--version':
+  case '-v':
+    console.log(req('./package.json').version);
     break;
   case 'init':
     code = await run('scripts/init.ts', rest, { VO_STUDIO_PROJECT: resolve(rest.find((a) => !a.startsWith('--')) ?? project) });

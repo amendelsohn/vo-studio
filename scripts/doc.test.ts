@@ -98,6 +98,17 @@ describe('in step', () => {
     assert.match(none.stderr, /^vo-studio: no such folder: /);
   });
 
+  test('--version, -v and version print the version, for a bug report', () => {
+    const { version } = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8')) as { version: string };
+    for (const v of ['--version', '-v', 'version']) assert.deepEqual([voStudio(v).code, voStudio(v).out], [0, `${version}\n`], v);
+  });
+
+  test('render names a flag it does not know, before the usage', () => {
+    const r = voStudio('render', 'T1', '--scnee', 'opening');
+    assert.equal(r.code, 2, r.all);
+    assert.match(r.err, /^vo-studio render: unknown flag --scnee\nusage: vo-studio render /);
+  });
+
   test("a word that is no command is taken for a plugin's, and with no such plugin it says so", () => {
     const r = voStudio('frobnicate');
     assert.equal(r.code, 2, r.all);

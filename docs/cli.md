@@ -6,6 +6,8 @@ Everything the `vo-studio` command does, with its flags. Run it from the project
 npx vo-studio help
 ```
 
+`npx vo-studio --version` prints the version installed, for a bug report.
+
 ## Shared behaviour
 
 Every command works on the project in the current folder. To point it somewhere else, add `--project <dir>` anywhere on the line, or set `VO_STUDIO_PROJECT`.

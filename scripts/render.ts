@@ -30,7 +30,9 @@ const fresh = has('--fresh');
 const scene = take('--scene');
 const out = take('--out');
 const [id, ...extra] = args;
-if (!id || extra.length) {
+const unknown = args.filter((a) => a.startsWith('-'));
+if (!id || extra.length || unknown.length) {
+  if (unknown.length) console.error(`vo-studio render: unknown flag ${unknown.join(', ')}`);
   console.error('usage: vo-studio render <video> [--master] [--scene <id>] [--out file.mp4] [--fresh]');
   process.exit(2);
 }
