@@ -3,7 +3,7 @@
 // Run: node scripts/test.mjs editor/src/vo-editable.test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chipBack, chipEdge, editRange, offsetOf, overSelection, toHTML, untagBare } from './vo/VoEditable';
+import { chipBack, chipEdge, editRange, offsetOf, overSelection, toHTML, untagAll, untagBare } from './vo/VoEditable';
 
 const TAG = '[NEW VO: not approved] ';
 
@@ -56,6 +56,11 @@ test('a line whose words all go loses its tag with them: no line is left holding
   assert.deepEqual(untagBare(`${TAG}\n${TAG}`, 0), { text: `\n${TAG}`, at: 0 });
   assert.deepEqual(untagBare(`${TAG}A.`, TAG.length), { text: `${TAG}A.`, at: TAG.length });
   assert.deepEqual(untagBare('Plain.\n', 7), { text: 'Plain.\n', at: 7 });
+});
+
+test('Mark reviewed takes every NEW VO tag off a paragraph, as each chip’s ✕ does, and none a `%%` comment holds', () => {
+  assert.equal(untagAll(`%%cue:a%%${TAG}One.\n${TAG}Two %%[NEW VO kept]%%.`), '%%cue:a%%One.\nTwo %%[NEW VO kept]%%.');
+  assert.equal(untagAll('Plain.'), 'Plain.');
 });
 
 test('typed over, a cue in the selection stays in front of what is typed; deleted, it goes', () => {

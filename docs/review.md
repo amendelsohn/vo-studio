@@ -62,7 +62,7 @@ A reviewed marker is a sign-off inside the script:
 
 Every voiceover line above the last marker in the file counts as approved, whoever committed it. That is how you approve an assistant's draft without retyping it: read it, then mark it.
 
-In the Script step, **Mark reviewed here…** at the foot of a scene adds a marker after that scene, dated today as `YYYY-MM-DD`. The button is shown only while the review workflow is on, and never in the locked editor. Because a marker covers everything above it in the whole script, the dialog first lists every paragraph that is not approved yet, so you see what you are signing.
+In the Script step, **Mark reviewed here…** at the foot of a scene adds a marker after that scene, dated today as `YYYY-MM-DD`. The button is shown only while the review workflow is on, and never in the locked editor. Because a marker covers everything above it in the whole script, the dialog first lists every paragraph that is not approved yet, so you see what you are signing. It also takes the NEW VO tag off every line above the marker (a tagged line is a draft wherever it sits), and those lines count as approved once you commit.
 
 If an AI-assisted commit later changes a line above the marker, that line shows **changed since review**.
 

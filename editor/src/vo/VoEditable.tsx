@@ -66,6 +66,18 @@ export const untagBare = (text: string, at: number): { text: string; at: number 
   return { text: text.slice(0, start) + text.slice(start, end).replace(TAG, '') + text.slice(end), at: start + head.length };
 };
 
+/** `text` with every NEW VO tag taken off, as each chip's ✕ would. A `[NEW VO` inside a `%%` comment is the comment's. */
+export const untagAll = (text: string): string => {
+  let out = '';
+  let from = 0;
+  for (const m of pctMasked(text).matchAll(/%%[\s\S]*?%%|\[NEW VO[^\]]*\] ?/g))
+    if (m[0].startsWith('[NEW VO')) {
+      out += text.slice(from, m.index);
+      from = m.index + m[0].length;
+    }
+  return out + text.slice(from);
+};
+
 /**
  * `typed` typed over the selection start..end of a VO paragraph, or with none, Backspace or Delete over it: the
  * paragraph after and where the caret goes. Only `editRange` changes. Typed over, the cues in it stay, in front of
