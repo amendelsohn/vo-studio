@@ -180,6 +180,9 @@ or on localhost. --cert and --key serve https.`}
     // The editor runs without ffmpeg, but a take can't be saved nor a video rendered: said now, not at the first recording.
     if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error)
       console.warn('vo-studio: ffmpeg is not on the PATH. The editor opens, but saving a take and rendering need it: see docs/quick-start.md.');
+    // Without git it can't tell an approved line from an uncommitted one, so every line it didn't write is kept.
+    if (locked && spawnSync('git', ['--version'], { stdio: 'ignore' }).error)
+      console.warn('vo-studio: git is not on the PATH. The locked editor needs it to know which lines are approved: until it can run git, it changes only lines it wrote itself.');
     // Stopped (Ctrl+C, or SIGTERM from a service manager such as systemd) is how the editor ends, not a failure.
     let stopped = false;
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (stopped = true));

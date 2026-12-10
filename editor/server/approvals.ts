@@ -899,7 +899,7 @@ const attributesFile = () => {
 
 /** The empty tree's id in the repository's hash. */
 let empty = '';
-const emptyTree = () => (empty ||= spawnSync('git', ['hash-object', '-t', 'tree', '--stdin'], { cwd: REPO, encoding: 'utf8', input: '' }).stdout.trim());
+const emptyTree = () => (empty ||= spawnSync('git', ['hash-object', '-t', 'tree', '--stdin'], { cwd: REPO, encoding: 'utf8', input: '' }).stdout?.trim() ?? '');
 
 const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const FILTER = join(PKG, 'editor', 'server', 'blame-filter.ts');
