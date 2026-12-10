@@ -34,7 +34,11 @@ cpSync(join(PKG, 'templates', 'library'), join(PROJECT, 'content', 'library'), {
   filter: (src) => !/\.(md|gitkeep)$/.test(src),
 });
 
-// The project is named for its folder, and depends on this package as it was installed here.
+// The project is named for its folder, in the editor as in package.json, and depends on this package as it was
+// installed here.
+const configFile = join(PROJECT, 'vo-studio.config.ts');
+if (!had.has('vo-studio.config.ts'))
+  writeFileSync(configFile, readFileSync(configFile, 'utf8').replace("name: 'My channel'", () => `name: '${basename(PROJECT).replace(/[\\']/g, '\\$&')}'`));
 const pkgFile = join(PROJECT, 'package.json');
 if (!had.has('package.json') && existsSync(pkgFile)) {
   const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { name: string; dependencies: Record<string, string> };
@@ -50,7 +54,7 @@ const where = relative(process.env.VO_STUDIO_CWD ?? process.cwd(), PROJECT) || '
 const again = [...had].some((f) => /^vo-studio\.config\.[cm]?[jt]sx?$/.test(f));
 console.log(`${again ? `${where === '.' ? 'This folder' : where} was a VO Studio project already: only starter files it was missing were added${ignored.length ? '' : ', and nothing of its own changed'}.` : `A VO Studio project is in ${where === '.' ? 'this folder' : where}.`}${ignored.length ? `\n.gitignore was kept, with ${ignored.join(', ')} added to it.` : ''}
 
-${where === '.' ? '' : `  cd ${where}\n`}  npm install        (or pnpm install)
+${where === '.' ? '' : `  cd ${/[\s'&()]/.test(where) ? `"${where}"` : where}\n`}  npm install        (or pnpm install)
   npx vo-studio editor
 
 Then open http://localhost:5180. The sample video "welcome" is in scripts/welcome.md.`);

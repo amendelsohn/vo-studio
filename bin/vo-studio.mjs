@@ -5,13 +5,20 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import * as nodeModule from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// Every command runs through hooks.mjs, which needs `registerHooks` (Node 22.15): on an older Node it dies with a
+// SyntaxError that doesn't say why, and npm only warns of the package's `engines`.
+if (!nodeModule.registerHooks) {
+  console.error(`vo-studio needs Node 22.15 or newer (23.5 or newer on Node 23); this is Node ${process.version}.`);
+  process.exit(1);
+}
+
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const req = createRequire(join(PKG, 'package.json'));
+const req = nodeModule.createRequire(join(PKG, 'package.json'));
 const TSX = pathToFileURL(join(dirname(req.resolve('tsx/package.json')), 'dist/loader.mjs')).href;
 const HOOKS = pathToFileURL(join(PKG, 'bin/hooks.mjs')).href;
 const VITE = join(dirname(req.resolve('vite/package.json')), 'bin/vite.js');
@@ -144,8 +151,12 @@ switch (cmd) {
   case 'editor': {
     needsProject();
     const args = [...rest];
-    const port = flag(args, '--port');
-    const locked = has(args, '--locked');
+    // The flags, or the environment variables they set (docs/configuration.md), which the port check goes by too.
+    const portFlag = flag(args, '--port');
+    const port = portFlag ?? (process.env.VO_STUDIO_PORT || undefined);
+    if (port !== undefined && !(/^\d+$/.test(port) && +port >= 1 && +port <= 65535))
+      usage(`${portFlag === undefined ? 'VO_STUDIO_PORT' : '--port'} is "${port}": a port is a number from 1 to 65535`);
+    const locked = has(args, '--locked') || process.env.VO_STUDIO_LOCKED === '1';
     // On the network: see docs/self-hosting.md. The names it answers to beyond localhost, and https.
     const host = hostFlag(args);
     if (hostFlag(args) !== undefined) usage('--host is given more than once');

@@ -377,6 +377,9 @@ describe('the sound settings', () => {
       assert.equal(r.headers.get('content-type'), 'audio/wav');
     }
     assert.ok(Math.abs(p.processed.lufs - p.raw.lufs) < 0.5, `${p.processed.lufs} against ${p.raw.lufs}`);
+    // Asked for again and again at once, as the dialog does while the settings move: each answer comes, none a 500.
+    const again = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => call('POST', '/api/sound/preview', { lesson: 'T1', scene: 'ladder', take: up.id, chain: { ...DEFAULT_CHAIN, loudness: { lufs: -15 - (n % 2) } } })));
+    assert.deepEqual(again.map((a) => a.status), [200, 200, 200, 200, 200, 200]);
     assert.equal((await call('POST', '/api/sound/preview', { lesson: 'T1', scene: 'ladder', take: '2026-01-01T00-00-00-000Z', chain: DEFAULT_CHAIN })).status, 404);
   });
 });

@@ -3,6 +3,8 @@ import type { AssetItem } from '../../src/plugin/types';
 import type { ScriptDoc } from '../shared/script-md';
 import type { LeftBehind, UnitStatus } from '../server/overview';
 import type { TakeInfo } from '../server/api';
+import type { Approval, Approvals, BecomesYours } from '../server/approvals';
+import type { LessonMeta } from '../server/lessons';
 import type { RekeyLesson } from '../server/rekey';
 import type { Rekey } from './rekey';
 import type { VoChain } from '../shared/vo-chain';
@@ -32,22 +34,6 @@ export interface SoundPreview {
   /** The take is longer than the preview. */
   cut: boolean;
 }
-
-export interface LessonMeta {
-  id: string;
-  title: string;
-  script: string;
-  /** The folder its script is in under the scripts folder: '' at its top. */
-  dir: string;
-  staged: boolean;
-}
-
-export type Approval = 'approved' | 'draft' | 'uncommitted' | 'changed' | 'mixed';
-/**
- * Scene id -> VO paragraph, by its words (`voKey`) -> status. `#protected`: the paragraphs the locked editor keeps;
- * `#kept`: the other lines it keeps (a heading, a note), by `lineKey`.
- */
-export type Approvals = Record<string, Record<string, Approval>>;
 
 export interface LessonPayload {
   lesson: LessonDoc;
@@ -96,20 +82,13 @@ export class ApiError extends Error {
   }
 }
 
-export type { TakeInfo };
+// The server's own types, so the two can't drift apart.
+export type { Approval, Approvals, BecomesYours, LessonMeta, TakeInfo };
 /**
  * A changed library doc a commit would take. `unused` when none of this video's scenes place it, and for every template
  * (copied into a scene, never placed) and any other file there: the dialog starts it unticked.
  */
 export type CommitLibFile = { path: string; name: string; kind?: 'component' | 'layout' | 'template'; unused?: true };
-
-/**
- * A VO line the commit makes the committer's. `draft`: its words are an AI draft's, moved or copied where git can't
- * follow it (`moved`) or with its NEW VO tag taken off (`tag`). `marker`: the reviewed marker that signs it off.
- * `scene`: the heading of the scene it is in (S2 · Results; empty for a heading cleared), and `sceneId` that scene's
- * id, since two scenes can have the same heading.
- */
-export type BecomesYours = { text: string; scene?: string; sceneId?: string; draft?: 'moved' | 'tag'; marker?: string };
 
 /**
  * What Commit… shows: every file it takes (`hashes`: each one's blob id, null when deleted), the VO lines that become

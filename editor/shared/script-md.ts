@@ -95,6 +95,9 @@ export const endingRule = (s: SceneSection): number => {
   return p?.line !== undefined && b.line !== undefined && p.line + (p.lines ?? 1) >= b.line ? -1 : k;
 };
 
+/** A name every object already has (`constructor`, `__proto__`): as a scene's id, its staging would be lost or land on every object. */
+export const inherited = (id: string) => id in Object.prototype;
+
 export const slug = (s: string): string =>
   s
     .toLowerCase()
@@ -455,11 +458,12 @@ const parseLines = (md: string): Omit<ScriptDoc, 'eol'> => {
     }
     let id = mark?.[1];
     // A marker already taken by a scene above (a scene pasted twice, marker and all): this one is a new scene, and
-    // gets its own id the way a heading with no marker does. Two scenes with one id break every render.
-    const again = !!id && taken.has(id);
+    // gets its own id the way a heading with no marker does. Two scenes with one id break every render. So does one
+    // every object already has (`inherited`).
+    const again = !!id && (taken.has(id) || inherited(id));
     if (!id || again) {
       id = again ? id! : slug(heading);
-      if (used.has(id)) for (let n = 2; ; n++) if (!used.has(`${id}-${n}`)) { id = `${id}-${n}`; break; }
+      if (used.has(id) || inherited(id)) for (let n = 2; ; n++) if (!used.has(`${id}-${n}`)) { id = `${id}-${n}`; break; }
       used.add(id);
     }
     taken.add(id);

@@ -39,7 +39,7 @@ import { renderFrames, selectComposition } from '@remotion/renderer';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { scenesOf } from '../editor/shared/script-md.ts';
-import { sceneComp } from '../src/doc/comp-id.ts';
+import { sceneComp, videoComp } from '../src/doc/comp-id.ts';
 import { beatsOf, captions, esc, madeAt, shown, STILL_WIDTH, stillHtml, stillsCss, stillsJs, storyboardLesson, warningsHtml } from '../editor/server/storyboard.ts';
 import { runDir } from './lib/run-dir.mjs';
 import { bundleCodeHash, bundleOptions } from './lib/bundler.ts';
@@ -48,6 +48,7 @@ import { CONCURRENCY, GL, browserOptions, openChrome } from '../render-settings.
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
 import { drawnScene } from '../editor/server/overview.ts';
 import { OUT, PUBLIC } from '../editor/server/paths.ts';
+import { unreadableContent } from '../editor/server/lessons.ts';
 
 // The project's plugins, before any document is read.
 await loadProject();
@@ -109,6 +110,11 @@ if (changed.length) {
 const used = new Set();
 let reused = 0;
 
+const unreadable = unreadableContent();
+if (unreadable.length) {
+  for (const u of unreadable) console.error(u);
+  process.exit(1);
+}
 console.log('bundling…');
 // The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
 const run = runDir('storyboard');
@@ -120,22 +126,25 @@ try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
   const code = bundleCodeHash(join(run.dir, 'bundle'));
   browser = await openChrome();
-  // Each scene's composition, a few at a time: getCompositions would hand back every composition in the project, each
-  // with its props (the library again in each), over a second on a big project.
-  const comps = new Map();
-  let next = 0;
-  const select = async () => {
-    for (let sec; (sec = secs[next++]); ) {
-      try {
-        comps.set(sec.id, await selectComposition({ serveUrl, id: sceneComp(lesson.id, sec.id), inputProps: {}, puppeteerInstance: browser }));
-      } catch (e) {
-        if (!/Could not find composition with ID /.test(e.message)) throw e;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, secs.length) }, select));
+  // The video's composition, and each scene's made from it as src/doc/compositions.tsx makes them (one for each scene
+  // of its order, its props the scene, the library and the stage). Asked for one by one, each scene's loaded the bundle
+  // in a page of its own: 30 ms a scene. getCompositions would hand back every composition in the project, each with its
+  // props (the library again in each), over a second on a big project.
+  let video;
+  try {
+    video = await selectComposition({ serveUrl, id: videoComp(lesson.id), inputProps: {}, puppeteerInstance: browser });
+  } catch (e) {
+    if (!/Could not find composition with ID /.test(e.message)) throw e;
+  }
   // The library as the bundle draws it: a scene's instances settle on their docs' own beats too.
-  const library = [...comps.values()][0]?.props?.library;
+  const library = video?.props.library;
+  const comps = new Map();
+  for (const sec of secs) {
+    const scene = video?.props.lesson.order.includes(sec.id) ? video.props.lesson.scenes[sec.id] : undefined;
+    if (!scene) continue;
+    const props = { scene, library, stage: { w: video.width, h: video.height } };
+    comps.set(sec.id, { ...video, id: sceneComp(lesson.id, sec.id), durationInFrames: Math.max(1, scene.timing.end), props, defaultProps: props });
+  }
   const total = secs.reduce((n, s) => n + beatsOf(s, lesson.scenes[s.id], settle, library).length, 0);
   let said = 0;
   const got = (p, buffer, frame) => {

@@ -28,8 +28,10 @@ const TAG = '[NEW VO: not approved]';
 const AI = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>';
 
 // The review workflow is opt-in, and the lines approved outside any script are in a file the project names.
+// And a plugin that imports a script as it is given.
 const CONFIG = `export default {
   review: { approvals: true, approvedLines: 'approved lines.md' },
+  plugins: [{ name: 'imp', server: './imp.server.mjs' }],
 };
 `;
 
@@ -132,6 +134,7 @@ before(async () => {
   mkdirSync(dirname(FILE), { recursive: true });
   writeFileSync(join(PROJECT, 'vo-studio.config.ts'), CONFIG);
   writeFileSync(join(PROJECT, 'approved lines.md'), SAMPLE);
+  writeFileSync(join(PROJECT, 'imp.server.mjs'), "export default { importers: [{ id: 'imp.md', label: 'Markdown', run: async ({ text }) => ({ title: 'Imported', markdown: text }) }] };\n");
   writeFileSync(FILE, SCRIPT);
   writeFileSync(join(ROOT, '.gitignore'), 'video/out/\n');
   git('init', '-q');
@@ -220,6 +223,24 @@ describe('legitimate locked saves', () => {
     const r = await edit((t) => t.replace(AI_LINE, 'Agent drafted line, now edited.'));
     assert.equal(r.scriptStatus, 'written');
     assert.ok(read().includes(`${TAG} Agent drafted line, now edited.`));
+  });
+
+  test('a script an importer brought in is a new video it made: its VO tagged, and its lines its own to edit', async () => {
+    const r = await fetch(url(locked, '/api/import/imp.md'), { method: 'POST', headers: H, body: JSON.stringify({ text: '# Imported\n\n## S1 · One %%scene:one%%\n\nAn imported line.\n', videoId: 'T9' }) });
+    const got = (await r.json()) as { lesson: string; script: string; error?: string };
+    const file = join(ROOT, got.script ?? 'none');
+    try {
+      assert.equal(r.status, 200, got.error ?? '');
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.includes(`${TAG} An imported line.`), text);
+      const script: ScriptDoc = { preamble: text.replace('An imported line.', 'An imported line, edited.'), sections: [], noPreamble: false };
+      const s = await fetch(url(locked, '/api/lesson/T9'), { method: 'PUT', headers: H, body: JSON.stringify({ script, baseHash: sha(text) }) });
+      const saved = (await s.json()) as Saved;
+      assert.equal(saved.scriptStatus, 'written', JSON.stringify(saved));
+    } finally {
+      rmSync(file, { force: true });
+      rmSync(join(PROJECT, 'content/videos/T9.json'), { force: true });
+    }
   });
 
   test('adding a new VO line: written with the tag first', async () => {
