@@ -1202,7 +1202,7 @@ export const VoiceMode: React.FC = () => {
             <Num int value={scene.lead ?? 0} min={0} onChange={(v) => s.edit((d) => void (d.lesson!.scenes[sceneId].lead = v), 'lead')} />
             <Num int value={scene.tail ?? 30} min={0} onChange={(v) => s.edit((d) => void (d.lesson!.scenes[sceneId].tail = v), 'tail')} />
           </Field>
-          {lead > (scene.lead ?? 0) && <div className="hint" style={{ marginBottom: 8 }}>The take starts at frame {lead}, after the transition into this scene.</div>}
+          {lead > (scene.lead ?? 0) && <div className="hint" style={{ marginBottom: 8 }}>{scene.audio ? 'The take' : 'The first word'} starts at frame {lead}, after the transition into this scene.</div>}
           {scene.audio && (
             <button
               className="small danger"
