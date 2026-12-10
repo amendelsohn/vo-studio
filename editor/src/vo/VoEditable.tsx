@@ -81,7 +81,7 @@ export const untagAll = (text: string): string => {
 /**
  * `typed` typed over the selection start..end of a VO paragraph, or with none, Backspace or Delete over it: the
  * paragraph after and where the caret goes. Only `editRange` changes. Typed over, the cues in it stay, in front of
- * what is typed (as `typedOver` keeps them); deleted, they go with the words. A tagged line it joins to a line with no
+ * what is typed; deleted, they go with the words. A tagged line it joins to a line with no
  * tag keeps its tag in front of its words, as a Backspace join keeps it (`joinLineAt`), if any of them are left.
  * Deleted, a line left with no words loses its tag (`untagBare`); typed over, it keeps it, for the words typed.
  */

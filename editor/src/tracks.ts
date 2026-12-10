@@ -89,19 +89,6 @@ export const wordSpots = (blocks: ScriptBlock[], wordFrames: number[] | undefine
   return out;
 };
 
-/**
- * Which words get their text on the words lane: left to right, each one that starts `gap` px clear of the last one
- * printed. The others are a tick, their word in its tooltip, until the track is zoomed wide enough for them.
- */
-export const wordLabels = (xs: number[], widths: number[], gap = 4): boolean[] => {
-  let end = -Infinity;
-  return xs.map((x, i) => {
-    if (x < end + gap) return false;
-    end = x + widths[i];
-    return true;
-  });
-};
-
 /** The word nearest frame `f`: where a cue dragged there lands. -1 with no words. */
 export const nearestWord = (spots: WordSpot[], f: number): number => {
   let best = -1;
@@ -198,7 +185,7 @@ export const WORD_MIN_W = 12;
 
 /**
  * Which words get their text on the words lane, how wide each may draw, and which of the rest keep a tick. Left to right,
- * as wordLabels, a word is printed when it starts `gap` px clear of the last one printed, and a word without text is a
+ * a word is printed when it starts `gap` px clear of the last one printed, and a word without text is a
  * tick, unless the tick would sit under or against a printed word (it would only read as a speck under the text): that
  * word is a zoom away. That is the lane at rest, and the word being spoken (`active`) changes nothing else in it: it is
  * printed whole over it, the printed word before it cut short to end `gap` before it (its text ellipsized), or left
