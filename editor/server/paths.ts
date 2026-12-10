@@ -16,8 +16,8 @@ import { onInstall, projectConfig } from '../../src/plugin/registry';
  * A project keeps its scripts in `scripts/` (or wherever its config says), staging in `content/videos/`, the library in
  * `content/library/`, what videos draw from in `public/`, and renders in `out/`.
  */
-// `VO_STUDIO_PKG` first: Remotion's command line compiles its config file (and this with it) to a format with no
-// `import.meta`, so there the launcher has to say where the package is.
+// `VO_STUDIO_PKG` first: the launcher and the server name the package for the scripts they start, and the tests name a
+// stand-in for it.
 export const PKG = process.env.VO_STUDIO_PKG ? resolve(process.env.VO_STUDIO_PKG) : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const PROJECT = resolve(process.env.VO_STUDIO_PROJECT || process.cwd());
 

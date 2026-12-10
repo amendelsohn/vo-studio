@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { CONFIG_FILE, CONTENT, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
@@ -119,13 +119,15 @@ export const bundleCodeHash = (bundleDir: string): string => {
     const rel = relative(root, f);
     return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null;
   };
+  // Webpack lists files where they really are, so a project named through a link is compared where it really is.
+  const [content, project, pkg] = [CONTENT, PROJECT, PKG].map((d) => (existsSync(d) ? realpathSync(d) : d));
   // This file; the tsconfig.json Remotion's loader reads beside the entry point's package.json (jsx and the like), which
   // webpack doesn't list; and the renderer's version.
-  const shapers = [join(PKG, 'scripts/lib/bundler.ts'), join(PKG, 'tsconfig.json'), createRequire(join(PKG, 'package.json')).resolve('@remotion/renderer/package.json')];
+  const shapers = [join(pkg, 'scripts/lib/bundler.ts'), join(pkg, 'tsconfig.json'), createRequire(join(pkg, 'package.json')).resolve('@remotion/renderer/package.json')];
   const { files: listed = [], imported = [] } = JSON.parse(readFileSync(list, 'utf8')) as { files?: string[]; imported?: string[] };
-  const read = listed.filter((f) => !inside(CONTENT, f));
+  const read = listed.filter((f) => !inside(content, f));
   const files = [...new Set([...read, ...shapers])].filter((f) => existsSync(f) && statSync(f).isFile());
-  if (!files.includes(join(PKG, 'src', 'index.ts'))) return whole();
+  if (!files.includes(join(pkg, 'src', 'index.ts'))) return whole();
   // A package.json read to resolve imports, by what resolves them: a new version, script or dependency draws nothing new.
   const resolvesBy = (f: string) => {
     if (basename(f) !== 'package.json' || shapers.includes(f) || imported.includes(f)) return readFileSync(f);
@@ -139,12 +141,14 @@ export const bundleCodeHash = (bundleDir: string): string => {
   const name = (f: string) => {
     const nm = f.lastIndexOf(`${sep}node_modules${sep}`);
     if (nm >= 0) return f.slice(nm + 1);
-    const own = inside(PROJECT, f);
+    const own = inside(project, f);
     if (own) return `project/${own}`;
-    const pkg = inside(PKG, f);
-    return pkg ? `vo-studio/${pkg}` : f;
+    const ours = inside(pkg, f);
+    return ours ? `vo-studio/${ours}` : f;
   };
-  const named = files.map((f) => [name(f), f] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  // Two copies of a package share names: those go in the order of where they are, not the order webpack read them.
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const named = files.map((f) => [name(f), f] as const).sort(([a, f], [b, g]) => order(a, b) || order(f, g));
   for (const [n, f] of named) h.update(n).update('\0').update(resolvesBy(f)).update('\0');
   return h.digest('hex');
 };

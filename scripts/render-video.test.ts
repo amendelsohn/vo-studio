@@ -3,7 +3,7 @@
 // are real. Needs ffmpeg, and no browser. Run: node scripts/test.mjs scripts/render-video
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -433,6 +433,16 @@ describe('a chunked render', () => {
       rmSync(join(ROOT, 'public/cards'), { recursive: true, force: true });
       rmSync(join(ROOT, 'scripts/tool.mjs'), { force: true });
     }
+  });
+
+  test('a project named through a link to it keeps its chunks: webpack lists the files by where they really are', async () => {
+    await run();
+    const link = join(SCRATCH.dir, 'linked');
+    rmSync(link, { force: true });
+    symlinkSync(ROOT, link);
+    const r = await run([], { VO_STUDIO_PROJECT: link });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(r.calls.chunks, []);
   });
 
   test('one render of a video at a time: refused while another runs, and a lock whose render is gone is taken', async () => {

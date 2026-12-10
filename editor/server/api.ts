@@ -1279,7 +1279,8 @@ const startRender = (body: { comp: string; anyway?: boolean }) => {
   const inputs = renderInputs(body.comp, loadLibrary());
   let bundled: string | null | undefined;
   const stopped = existsSync(join(PROJECT, file)) ? `${file} is as it was` : `there was no earlier render, so there is no ${file}`;
-  // scripts/render-video.ts: a video's video in chunks it keeps between renders, a scene's composition straight.
+  // scripts/render-video.ts: a video's video in chunks it keeps between renders, a scene's composition in one go (in parts
+  // at once on several browsers, joined).
   const job = runJob('render', label, process.execPath, (id: string) => [...NODE_TS, join(PKG, 'scripts/render-video.ts'), body.comp, join(PROJECT, part(id))], {
     cwd: PKG,
     // On the disk, not in /tmp: Remotion starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back

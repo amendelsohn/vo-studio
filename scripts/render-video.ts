@@ -65,7 +65,7 @@ const MIN_PART = 240;
 type Browser = Awaited<ReturnType<typeof openBrowser>>;
 
 const usage = (why: string): never => {
-  console.error(`render-video: ${why} (usage: vo-studio render <video> [--master] [--out file.mp4] [--fresh])`);
+  console.error(`render-video: ${why} (usage: vo-studio render <video> [--master] [--scene <id>] [--out file.mp4] [--fresh])`);
   process.exit(2);
 };
 
@@ -488,9 +488,9 @@ const main = async () => {
       }
     };
     // Several browsers when the machine has the cores: one hands back only so many frames a second, however many tabs it has.
+    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', browserOptions())));
     const first = browser;
     browser = null;
-    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', browserOptions())));
     await Promise.all([first, ...others].map((b, w) => draw(w, b)));
     if (failure) throw failure;
 
