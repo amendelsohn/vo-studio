@@ -113,8 +113,9 @@ const likeness = (a: string, b: string): number => {
 
 /**
  * A VO paragraph's approval, looked up by its words. A paragraph with no text,
- * or new since the last save, is 'uncommitted'. One whose words changed since
- * the last save is unknown until the save lands: undefined.
+ * or new since the last save, is 'uncommitted' while the review workflow is on
+ * (with it off, nothing is badged). One whose words changed since the last save
+ * is unknown until the save lands: undefined.
  */
 export const approvalOf = (approvals: Approvals, sceneId: string, b: ScriptBlock): Approval | null | undefined => {
   if (b.kind !== 'vo') return null;
@@ -124,7 +125,7 @@ export const approvalOf = (approvals: Approvals, sceneId: string, b: ScriptBlock
   // By its words first: a paragraph pasted or moved in still has the status of the words on disk.
   const known = approvals[sceneId]?.[k] ?? Object.entries(approvals).find(([id, m]) => !id.startsWith('#') && m[k])?.[1][k];
   if (known) return known;
-  return b.line === undefined ? 'uncommitted' : undefined;
+  return b.line === undefined && useStore.getState().project?.approvals ? 'uncommitted' : undefined;
 };
 
 /** Why the locked editor last refused the script, as the top bar says it (`refusedText`). */

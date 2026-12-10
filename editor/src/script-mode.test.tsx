@@ -11,7 +11,7 @@ import { parseScript, scenesOf, serializeScript, voKey } from '../shared/script-
 import { newLesson, syncLesson } from '../shared/sync';
 import { fillNewLesson, ScriptMode } from './modes/ScriptMode';
 import { useDialog } from './dialog';
-import { useStore } from './store';
+import { approvalOf, useStore } from './store';
 import { elementsIn, mountComponent, runComponent } from './test-hooks';
 import { HOP, hopFrom, VoEditable } from './vo/VoEditable';
 
@@ -77,6 +77,15 @@ test("beside the scene list, Home's link that opens the whole script in Obsidian
   // The vault is the repository's top folder: the path as the staging has it.
   useStore.setState({ project: { obsidian: { vault: 'My Notes', root: '.' } } } as never);
   assert.equal(link()!.props.href, 'obsidian://open?vault=My%20Notes&file=notes%2Fscripts%2FSandbox%2FT1%20Try%20it');
+  useStore.setState({ project: null } as never);
+});
+
+test('a VO paragraph typed since the last save is badged uncommitted only while the review workflow is on', () => {
+  const typed = { kind: 'vo' as const, text: 'New words here.' };
+  useStore.setState({ project: { approvals: false } } as never);
+  assert.equal(approvalOf({}, 'opening', typed), undefined);
+  useStore.setState({ project: { approvals: true } } as never);
+  assert.equal(approvalOf({}, 'opening', typed), 'uncommitted');
   useStore.setState({ project: null } as never);
 });
 
