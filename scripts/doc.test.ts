@@ -120,9 +120,10 @@ describe('in step', () => {
 describe('a video with no sidecar', () => {
   test('a script with no staging yet: check and list say how to make it, and sync makes it as the editor would', () => {
     rmSync(SIDECAR);
+    // Named, it's the project's state (1), not a mistake on the command line (2).
     for (const mode of ['check', 'list']) {
       const r = voStudio(mode, 'T1');
-      assert.equal(r.code, 2, `${mode}: ${r.all}`);
+      assert.equal(r.code, 1, `${mode}: ${r.all}`);
       assert.equal(r.err, 'T1 has no staging yet (content/videos/T1.json): open it in the editor once, or run `vo-studio sync T1`.\n', mode);
     }
     const r = voStudio('sync', 'T1');
@@ -130,6 +131,16 @@ describe('a video with no sidecar', () => {
     assert.equal(r.out, 'synced T1 (made content/videos/T1.json)\n');
     assert.equal(readFileSync(SIDECAR, 'utf8'), synced);
     assert.equal(voStudio('check', 'T1').code, 0);
+  });
+
+  test("a check of every video names a script with no staging yet, since it can't render", () => {
+    rmSync(SIDECAR);
+    const r = voStudio('check');
+    assert.equal(r.code, 0, r.all);
+    assert.match(r.err, /warning T1: no staging yet, so it can't render: open it in the editor once, or run `vo-studio sync T1`/);
+    assert.equal(r.out, 'vo-studio check: 0 videos in step, no render errors; not staged yet: T1\n');
+    // --tracked (a shared check) leaves out what isn't in git, staged or not.
+    assert.doesNotMatch(voStudio('check', '--tracked').err, /no staging yet/);
   });
 
   test('no script is that video: every mode says so, listing the videos there are, and makes nothing', () => {

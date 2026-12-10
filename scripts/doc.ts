@@ -71,7 +71,8 @@ if (only && !staged.length) {
   if (named && mode === 'sync') staged.push(named);
   else {
     console.error(noSidecar(only));
-    process.exit(2);
+    // A video with no staging yet is the project's state, not a mistake on the command line.
+    process.exit(named ? 1 : 2);
   }
 }
 let stale = 0;
@@ -87,6 +88,9 @@ if (mode !== 'list') {
       if (!codes.has(id) && (!tracked || inGit.has(id))) console.warn(`  warning content/videos/${id}.json: no script is video ${id} (renamed to another id, or deleted?)`);
     }
 }
+// A script written outside the editor has no staging until it is opened or synced, and can't render until then.
+const unstaged = mode === 'check' && !only && !tracked ? [...new Set(all.filter((l) => !l.staged).map((l) => l.id))] : [];
+for (const id of unstaged) console.warn(`  warning ${id}: no staging yet, so it can't render: open it in the editor once, or run \`vo-studio sync ${id}\``);
 for (const meta of staged) {
   const file = sidecarPath(meta.id);
   // Reported above, and counted.
@@ -157,7 +161,7 @@ if (mode === 'check') {
   for (const e of lib.errors) console.error(`  error   ${e}`);
   errorCount += lib.errors.length;
   if (stale || errorCount || broken.size) process.exit(1);
-  console.log(`vo-studio check: ${staged.length} ${staged.length === 1 ? 'video' : 'videos'} in step, no render errors`);
+  console.log(`vo-studio check: ${staged.length} ${staged.length === 1 ? 'video' : 'videos'} in step, no render errors${unstaged.length ? `; not staged yet: ${unstaged.join(', ')}` : ''}`);
 }
 if (errorCount || broken.size) process.exit(1);
 // A sync that had nothing to write says so: silence read as nothing having run.

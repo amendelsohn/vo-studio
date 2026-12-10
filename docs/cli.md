@@ -16,7 +16,7 @@ npx vo-studio list --project ../other-channel
 
 A video is named by its id: the code at the start of its script's file name (`E12`), or the title as a slug (`how-bond-yields-work`). `vo-studio list` prints the ids.
 
-Exit status is 0 on success. It is 1 when something is wrong with the project: a check failed, or `render` or `export` was given a video that does not exist. It is 2 for a mistake on the command line, including a video that does not exist given to `list`, `check` or `sync`.
+Exit status is 0 on success. It is 1 when something is wrong with the project: a check failed, a video named has no staging yet, or `render` or `export` was given a video that does not exist. It is 2 for a mistake on the command line, including a video that does not exist given to `list`, `check` or `sync`.
 
 ## init
 
@@ -87,7 +87,7 @@ Checks, without changing anything, that each video is ready to render. It exits 
 - something a scene needs is missing: a library doc, an image, video or sound file, the take in use, a plugin's element type,
 - two scene ids would render under the same name.
 
-It also prints warnings, which do not change the exit status. Among them: staging that waits on a cue the voiceover does not have, an empty slot, a move still playing when its scene ends, a marker that looks like a cue or scene marker and is not one, and staging kept for a scene the script no longer has.
+It also prints warnings, which do not change the exit status. Among them: staging that waits on a cue the voiceover does not have, an empty slot, a move still playing when its scene ends, a marker that looks like a cue or scene marker and is not one, staging kept for a scene the script no longer has, and a script with no staging yet (written outside the editor), which can't render until it is opened in the editor or synced.
 
 `--tracked` checks only the videos whose staging file is in git, so a scratch video on one machine cannot fail a shared check.
 
