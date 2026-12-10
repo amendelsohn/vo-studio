@@ -892,11 +892,12 @@ const tagNewVO = (next: string, before: string): string => {
 };
 
 /**
- * The id for a new video's title when it is given none and the title opens with a number or a number-led word ("5
- * Mistakes…", "3D Printing"): that word is the title's, not an id, so the whole title as a slug is the id. A code that
- * opens with a letter or has a dash in it ("E12 Intro", "2024-03 Recap") is the id it reads as.
+ * The id for a new video's title when it is given none and the title opens with a number or a word that starts with
+ * one ("5 Mistakes…", "3D Printing", "3-Day Weekend"): that word is the title's, not an id, so the whole title as a
+ * slug is the id. A code that opens with a letter, or digits with only dashes and dots in them ("E12 Intro", "2024-03
+ * Recap"), is the id it reads as.
  */
-const numberLedId = (title: string) => (/^\d+[A-Za-z]*\s+\S/.test(title) ? slug(title) : '');
+const numberLedId = (title: string) => (/^(\d+|\d[\w.-]*[A-Za-z][\w.-]*)\s+\S/.test(title) ? slug(title) : '');
 
 const createLesson = (body: { id?: string; title: string; dir?: unknown }) => {
   const title = body.title?.trim();

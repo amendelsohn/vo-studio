@@ -351,7 +351,7 @@ describe('a new video', () => {
   test('a title that opens with a number keeps it, and its id is the title, not the number; one that opens with a code is that id', async () => {
     const made: string[] = [];
     try {
-      for (const [typed, id, title] of [['5 Mistakes New Investors Make'], ['5 Ways to Save'], ['3D Printing Basics'], ['E12 Intro', 'E12', 'Intro']]) {
+      for (const [typed, id, title] of [['5 Mistakes New Investors Make'], ['5 Ways to Save'], ['3D Printing Basics'], ['3-Day Weekend'], ['E12 Intro', 'E12', 'Intro'], ['2024-03 Recap', '2024-03', 'Recap']]) {
         const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/lessons`, {
           method: 'POST',
           headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
