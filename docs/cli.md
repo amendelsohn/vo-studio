@@ -50,7 +50,7 @@ Starts the editor on this project and prints its address, http://localhost:5180 
 | `--allow-host name` | Another host name for the editor to answer to, such as a DNS name or a proxy's. Give it more than once, or a comma-separated list. |
 | `--cert file`, `--key file` | Serve https, with this certificate and its private key (PEM files). A browser on another machine lets the editor use the microphone only over https. |
 
-Other flags are passed to the Vite dev server that hosts the editor, so `--open` opens a browser tab.
+`--open` opens the editor in a browser tab as it starts. Any other flag is refused, with the list of these.
 
 ```sh
 npx vo-studio editor --port 5200

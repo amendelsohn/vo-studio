@@ -48,7 +48,7 @@ if (!had.has('package.json') && existsSync(pkgFile)) {
 const where = relative(process.env.VO_STUDIO_CWD ?? process.cwd(), PROJECT) || '.';
 // Run again on a project: nothing of its own was overwritten, only what the starter has and it lacked was added.
 const again = [...had].some((f) => /^vo-studio\.config\.[cm]?[jt]sx?$/.test(f));
-console.log(`${again ? `${where === '.' ? 'This folder' : where} was a VO Studio project already: only starter files it was missing were added, and nothing of its own changed.` : `A VO Studio project is in ${where === '.' ? 'this folder' : where}.`}${ignored.length ? `\n.gitignore was kept, with ${ignored.join(', ')} added to it.` : ''}
+console.log(`${again ? `${where === '.' ? 'This folder' : where} was a VO Studio project already: only starter files it was missing were added${ignored.length ? '' : ', and nothing of its own changed'}.` : `A VO Studio project is in ${where === '.' ? 'this folder' : where}.`}${ignored.length ? `\n.gitignore was kept, with ${ignored.join(', ')} added to it.` : ''}
 
 ${where === '.' ? '' : `  cd ${where}\n`}  npm install        (or pnpm install)
   npx vo-studio editor

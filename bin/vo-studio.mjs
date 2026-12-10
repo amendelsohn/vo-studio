@@ -154,8 +154,11 @@ switch (cmd) {
     const key = flag(args, '--key');
     if (!cert !== !key) usage('--cert and --key go together: a certificate and its private key');
     for (const f of [cert, key]) if (f && !existsSync(resolve(f))) usage(`no such file: ${f}`);
-    // Anything else went to Vite, which threw its own stack trace for a mistyped flag, or served another folder.
-    if (args.length) usage(`unknown flag ${args.join(' ')}: vo-studio editor [--port n] [--locked] [--host [address]] [--allow-host name] [--cert file --key file]`);
+    // --open goes on to Vite, which opens a browser tab. Anything else went there too, and Vite threw its own stack trace
+    // for a mistyped flag, or served another folder.
+    const open = has(args, '--open');
+    if (args.length) usage(`unknown flag ${args.join(' ')}: vo-studio editor [--port n] [--locked] [--host [address]] [--allow-host name] [--cert file --key file] [--open]`);
+    if (open) args.push('--open');
     // `--host 127.0.0.1` is still this machine only: for a proxy on it (docs/self-hosting.md).
     if (host && !['localhost', '127.0.0.1', '::1', '[::1]'].includes(host.toLowerCase())) {
       const where = `port ${port ?? (locked ? 5181 : 5180)}`;

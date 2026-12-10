@@ -141,8 +141,8 @@ describe('in step', () => {
     }
   });
 
-  test('the editor names a flag it does not know, rather than handing it to Vite', () => {
-    const r = voStudio('editor', '--lock');
+  test('the editor names a flag it does not know, rather than handing it to Vite; --open it knows', () => {
+    const r = voStudio('editor', '--open', '--lock');
     assert.equal(r.code, 2, r.all);
     assert.match(r.err, /^vo-studio: unknown flag --lock: vo-studio editor \[--port n\]/);
   });

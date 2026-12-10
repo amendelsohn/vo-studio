@@ -142,7 +142,8 @@ const walk = (dir: string, keep: (rel: string) => boolean, root = dir, out: stri
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     const rel = relative(root, p);
-    const is = e.isSymbolicLink() ? statSync(p, { throwIfNoEntry: false }) : e;
+    // A link that can't be followed (to itself, or unreadable) draws nothing: skipped, as a broken one is.
+    const is = e.isSymbolicLink() ? (() => { try { return statSync(p, { throwIfNoEntry: false }); } catch { return undefined; } })() : e;
     if (is?.isDirectory()) {
       const real = realpathSync(p);
       if (!up.has(real)) walk(p, keep, root, out, new Set([...up, real]));
