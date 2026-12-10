@@ -91,7 +91,7 @@ Checks, without changing anything, that each video is ready to render. It exits 
 
 It also prints warnings, which do not change the exit status. Among them: staging that waits on a cue the voiceover does not have, an empty slot, a move still playing when its scene ends, a marker that looks like a cue or scene marker and is not one, staging kept for a scene the script no longer has, and a script with no staging yet (written outside the editor), which can't render until it is opened in the editor or synced.
 
-`--tracked` checks only the videos whose staging file is in git, so a scratch video on one machine cannot fail a shared check.
+`--tracked` checks only the videos whose staging file is in git, so a scratch video on one machine cannot fail a shared check. In a project that is not in git, it says so and exits 1.
 
 ```sh
 npx vo-studio check welcome

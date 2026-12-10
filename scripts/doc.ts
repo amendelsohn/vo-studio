@@ -20,7 +20,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { listLessons, loadLesson, noSidecar, sidecarPath } from '../editor/server/lessons';
-import { CONTENT, LESSONS_DIR, PROJECT, REPO, listJson, repoRel, writeJson } from '../editor/server/paths';
+import { CONTENT, GIT_ROOT, LESSONS_DIR, PROJECT, REPO, listJson, repoRel, writeJson } from '../editor/server/paths';
 import { loadProject } from '../editor/server/project';
 import { whyOutOfStep } from '../editor/server/storyboard';
 import { badMarkers, pairedApart } from '../editor/shared/script-md';
@@ -38,6 +38,10 @@ if (!['check', 'sync', 'list'].includes(mode)) {
 // --tracked (for a check that runs in CI): only sidecars in git, so a scratch video on one machine can't fail a check.
 // The project's plugins, before any document is read: reading one runs their migrations, checking one asks their elements.
 await loadProject();
+if (tracked && !GIT_ROOT) {
+  console.error('vo-studio check: --tracked checks the videos whose staging is in git, and this project is not in a git repository.');
+  process.exit(1);
+}
 const inGit = new Set(
   (spawnSync('git', ['ls-files', '--', repoRel(LESSONS_DIR)], { cwd: REPO, encoding: 'utf8' }).stdout ?? '')
     .split('\n')

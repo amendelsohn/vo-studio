@@ -152,8 +152,19 @@ describe('a video with no sidecar', () => {
     assert.equal(r.code, 0, r.all);
     assert.match(r.err, /warning T1: no staging yet, so it can't render: open it in the editor once, or run `vo-studio sync T1`/);
     assert.equal(r.out, 'vo-studio check: 0 videos in step, no render errors; not staged yet: T1\n');
-    // --tracked (a shared check) leaves out what isn't in git, staged or not.
-    assert.doesNotMatch(voStudio('check', '--tracked').err, /no staging yet/);
+    // --tracked (a shared check) reads what is in git: in a project that isn't, it says so rather than pass on nothing.
+    const outside = voStudio('check', '--tracked');
+    assert.equal(outside.code, 1, outside.all);
+    assert.equal(outside.err, 'vo-studio check: --tracked checks the videos whose staging is in git, and this project is not in a git repository.\n');
+    // In git, it leaves out what isn't, staged or not.
+    spawnSync('git', ['init', '-q'], { cwd: ROOT });
+    try {
+      const inGit = voStudio('check', '--tracked');
+      assert.equal(inGit.code, 0, inGit.all);
+      assert.doesNotMatch(inGit.err, /no staging yet/);
+    } finally {
+      rmSync(join(ROOT, '.git'), { recursive: true, force: true });
+    }
   });
 
   test('no script is that video: every mode says so, listing the videos there are, and makes nothing', () => {
