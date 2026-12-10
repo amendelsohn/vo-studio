@@ -4,7 +4,8 @@
  * the current folder, or the one `--project <dir>` or `VO_STUDIO_PROJECT` names.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { X509Certificate, createPrivateKey } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -165,6 +166,23 @@ switch (cmd) {
     const key = flag(args, '--key');
     if (!cert !== !key) usage('--cert and --key go together: a certificate and its private key');
     for (const f of [cert, key]) if (f && !existsSync(resolve(f))) usage(`no such file: ${f}`);
+    if (cert) {
+      // Vite reads both as PEM, and a key that isn't the certificate's fails only once a browser connects.
+      const [pem, keyPem] = [cert, key].map((f) => readFileSync(resolve(f)));
+      let x509, pk;
+      try {
+        if (!pem.toString('latin1').includes('-----BEGIN CERTIFICATE-----')) throw 0;
+        x509 = new X509Certificate(pem);
+      } catch {
+        usage(`--cert ${cert} is not a certificate (a PEM file)`);
+      }
+      try {
+        pk = createPrivateKey(keyPem);
+      } catch {
+        usage(`--key ${key} is not a private key (a PEM file without a passphrase)`);
+      }
+      if (!x509.checkPrivateKey(pk)) usage(`--key ${key} is not the private key of --cert ${cert}`);
+    }
     // --open goes on to Vite, which opens a browser tab. Anything else went there too, and Vite threw its own stack trace
     // for a mistyped flag, or served another folder.
     const open = has(args, '--open');

@@ -148,6 +148,30 @@ describe('in step', () => {
     assert.match(r.err, /^vo-studio: unknown flag --lock: vo-studio editor \[--port n\]/);
   });
 
+  test('--cert and --key name PEM files, said before anything starts: a key given as the certificate, say', () => {
+    write('k.pem', '-----BEGIN PRIVATE KEY-----\nnot one\n-----END PRIVATE KEY-----\n');
+    try {
+      const r = voStudio('editor', '--cert', 'k.pem', '--key', 'k.pem');
+      assert.equal(r.code, 2, r.all);
+      assert.match(r.err, /^vo-studio: --cert k\.pem is not a certificate \(a PEM file\)\n/);
+    } finally {
+      rmSync(join(ROOT, 'k.pem'));
+    }
+  });
+
+  test("an exporter that returns something other than the files it wrote is said, naming its plugin", () => {
+    write('vo-studio.config.ts', "export default { plugins: [{ name: 'meter', server: './meter.server.ts' }] };\n");
+    write('meter.server.ts', "export default { exporters: [{ id: 'meter.x', label: 'X', run: async () => 'oops' }] };\n");
+    try {
+      const r = voStudio('export', 'T1', 'meter.x');
+      assert.equal(r.code, 1, r.all);
+      assert.equal(r.err, 'vo-studio: plugin meter: exporter meter.x returned "oops", not the list of files it wrote\n');
+    } finally {
+      for (const f of ['vo-studio.config.ts', 'meter.server.ts']) rmSync(join(ROOT, f));
+      rmSync(join(ROOT, 'out'), { recursive: true, force: true });
+    }
+  });
+
   test("a word that is no command is taken for a plugin's, and with no such plugin it says so", () => {
     const r = voStudio('frobnicate');
     assert.equal(r.code, 2, r.all);

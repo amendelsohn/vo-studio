@@ -192,6 +192,18 @@ export const assetLibrary = async (kind: string) => {
 
 /** Every importer and exporter the plugins offer, with the plugin that has it. */
 export const importers = async () => [...(await loadProject()).server].flatMap(([name, ext]) => (ext.importers ?? []).map((imp) => ({ plugin: name, imp })));
+/** What an exporter returned, refused unless it is the list of files it wrote: a page or a command would fail on anything else. */
+export const exported = (plugin: string, id: string, files: unknown): string[] => {
+  if (Array.isArray(files) && files.every((f) => typeof f === 'string')) return files;
+  let shown;
+  try {
+    shown = files === undefined ? 'nothing' : JSON.stringify(files)?.slice(0, 80);
+  } catch {
+    shown = `a ${typeof files}`;
+  }
+  throw Object.assign(new Error(`plugin ${plugin}: exporter ${id} returned ${shown}, not the list of files it wrote`), { vo: true });
+};
+
 export const pluginExporters = async () => [...(await loadProject()).server].flatMap(([name, ext]) => (ext.exporters ?? []).map((exp) => ({ plugin: name, exp })));
 
 export { projectConfig };

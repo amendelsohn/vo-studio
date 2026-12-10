@@ -58,7 +58,10 @@ const api = (): Plugin => ({
       // or the first read after a change is the old config.
       for (const m of server.moduleGraph.getModulesByFile(file) ?? []) server.moduleGraph.invalidateModule(m);
       const project = await server.ssrLoadModule(resolve(__dirname, 'server/project.ts'));
-      await project.reloadProject().catch((e: Error) => server.config.logger.error(`vo-studio: ${e.message}`));
+      const now = (await project.reloadProject().catch((e: Error) => server.config.logger.error(`vo-studio: ${e.message}`))) as { config: ProjectConfig } | undefined;
+      // The page's plugins are the ones it started with (`specs`): a plugin's editor half added or taken out needs a restart.
+      const editors = (now?.config.plugins ?? []).flatMap((p) => (p.editor ? [p.editor] : []));
+      if (now && editors.join('\n') !== specs.join('\n')) server.config.logger.warn(`vo-studio: the plugins' editor halves changed: restart the editor (Ctrl+C, then vo-studio editor) for the page to load them`);
       server.ws.send({ type: 'full-reload' });
     });
   },
