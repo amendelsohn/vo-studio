@@ -46,6 +46,11 @@ describe('untouched sections write back byte for byte', () => {
     const crlf = mixed.replace(/\r?\n/g, '\r\n');
     assert.equal(roundTrip(crlf), crlf);
   });
+  test('a file Notepad saved, with a byte order mark before its first scene', () => {
+    const bom = '\uFEFF## S1 · A %%scene:a%%\r\n\r\nVO one\r\n\r\n## S2 · B %%scene:b%%\r\n\r\nVO two\r\n';
+    assert.deepEqual(scenesOf(parseScript(bom)).map((s) => s.id), ['a', 'b']);
+    assert.equal(roundTrip(bom), bom);
+  });
   test('a marked heading as written, spacing and all', () => {
     const odd = '## S1 · A  %%scene:a%% \n\nx\n';
     assert.equal(roundTrip(odd), odd);

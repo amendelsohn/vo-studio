@@ -215,8 +215,8 @@ export const Home: React.FC = () => {
       <div className="homehead">
         <h1>{project?.name ?? 'VO Studio'}</h1>
         <span className="hint">
-          {plural(all.length, 'video')} · {plural(scenes.length, 'scene')}: {count((s) => s.written)} written, {count((s) => s.staged)} staged,{' '}
-          {count((s) => s.voiced !== 'none')} voiced, {count((s) => s.rendered === 'current')} rendered
+          {/* As the rows count them: a scene out of step at a step (a take for other words) isn't done there. */}
+          {plural(all.length, 'video')} · {plural(scenes.length, 'scene')}: {STEPS.map((st) => `${count((s) => st.seg(s) === 'done')} ${st.label.toLowerCase()}`).join(', ')}
         </span>
       </div>
       {data.left.map((x) => (

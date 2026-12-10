@@ -135,10 +135,11 @@ export const SoundDialog: React.FC<{
   const apply = async () => {
     setBusy(`making ${plural(info.stale, 'take')} again…`);
     try {
-      const { made } = await api.applySound(lesson);
+      const { made, failed } = await api.applySound(lesson);
       setInfo(await api.sound(lesson));
       onApplied();
-      flash(`${plural(made.length, 'take')} of ${lesson} made again with these settings${made.some((t) => t.inUse) ? ', the takes in use with them' : ''}.`);
+      const not = failed.length ? ` Not made: ${failed.map((t) => `take ${t.id} of ${t.scene} (${t.error})`).join('; ')}.` : '';
+      flash(`${plural(made.length, 'take')} of ${lesson} made again with these settings${made.some((t) => t.inUse) ? ', the takes in use with them' : ''}.${not}`);
     } catch (e) {
       flash(`Not applied: ${(e as Error).message}`);
     } finally {

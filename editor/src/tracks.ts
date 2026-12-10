@@ -218,7 +218,7 @@ export const wordLayout = (
     out[i] = { label: true, room: widths[i], tick: false };
     end = x + widths[i];
   });
-  const printed = out.map((o, i) => i).filter((i) => out[i].label);
+  const printed = out.map((_, i) => i).filter((i) => out[i].label);
   let p = 0;
   xs.forEach((x, i) => {
     if (out[i].label) return;

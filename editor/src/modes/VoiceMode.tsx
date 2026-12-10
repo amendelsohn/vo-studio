@@ -696,11 +696,13 @@ export const VoiceMode: React.FC = () => {
     if (peak !== undefined) takePeaks.set(noteKey(lessonId, sceneId, t.id), peak);
     const trouble = takeTrouble(t.duration, wordCount, peak);
     // A scene's first take goes straight into use, unless it can't be a reading (an R pressed twice, a muted microphone).
-    // After that the one in use stays until you pick another. The scene as it is now: with R free, a take recorded just
+    // After that the one in use stays until you pick another, unless it reads other words than the scene has now
+    // ("script changed"): a take of these words replaces it. The scene as it is now: with R free, a take recorded just
     // before this one may have gone into use (or be going) meanwhile.
     const st = useStore.getState();
     const now = st.lessonId === lessonId ? st.doc.lesson?.scenes[sceneId] : scene;
-    const first = !now?.audio && !voiceJobs(lessonId, sceneId).includes(USING);
+    const outread = !!now?.audio && !!staleTake(now.audio.read, vo) && !staleTake(t.read, vo);
+    const first = (!now?.audio || outread) && !voiceJobs(lessonId, sceneId).includes(USING);
     if (first && !trouble) return await use(t.id);
     if (here()) {
       setAudition(t.id);
@@ -1200,7 +1202,7 @@ export const VoiceMode: React.FC = () => {
             <Num int value={scene.lead ?? 0} min={0} onChange={(v) => s.edit((d) => void (d.lesson!.scenes[sceneId].lead = v), 'lead')} />
             <Num int value={scene.tail ?? 30} min={0} onChange={(v) => s.edit((d) => void (d.lesson!.scenes[sceneId].tail = v), 'tail')} />
           </Field>
-          {lead > (scene.lead ?? 0) && <div className="hint" style={{ marginBottom: 8 }}>The take starts at frame {lead}, after the transition into this scene.</div>}
+          {lead > (scene.lead ?? 0) && <div className="hint" style={{ marginBottom: 8 }}>{scene.audio ? 'The take' : 'The first word'} starts at frame {lead}, after the transition into this scene.</div>}
           {scene.audio && (
             <button
               className="small danger"

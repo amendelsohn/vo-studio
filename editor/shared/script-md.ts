@@ -60,6 +60,8 @@ export interface ScriptDoc {
   preambleEnds?: boolean;
   /** The file's last line had no newline: a new line that ends the file gets none either. */
   noFinalNewline?: boolean;
+  /** The file opened with a byte order mark (Notepad saves one): read past, and written back. */
+  bom?: boolean;
   /** The ending most of the file's lines use: a new scene's lines take it. A line read keeps its own on write. */
   eol?: '\n' | '\r\n';
   /**
@@ -397,12 +399,14 @@ const parseBlocks = (lines: string[], firstLine: number): ScriptBlock[] => {
   return blocks;
 };
 
-export const parseScript = (input: string): ScriptDoc => {
+export const parseScript = (text: string): ScriptDoc => {
+  const bom = text.startsWith('\uFEFF');
+  const input = bom ? text.slice(1) : text;
   // The ending most lines use, for the lines of a new scene. Each line read is written back with its own.
   const crlf = (input.match(/\r\n/g) ?? []).length;
   const lf = (input.match(/\n/g) ?? []).length - crlf;
   const eol: '\n' | '\r\n' = crlf > lf ? '\r\n' : '\n';
-  return { ...parseLines(input), eol };
+  return { ...parseLines(input), eol, ...(bom ? { bom } : {}) };
 };
 
 /**
@@ -834,7 +838,7 @@ export const serializeScript = (doc: ScriptDoc): string => {
   // the file keeps its last line's newline: git would count the line changed without it, and give it to whoever
   // commits. An empty line there, before the heading that followed, goes: it stood for that newline. A line of spaces
   // is a line like any other.
-  return parts
+  return (doc.bom ? '\uFEFF' : '') + parts
     .map(({ text, ends }, k) => {
       const last = k === parts.length - 1;
       const ls = text.split('\n');
@@ -1046,6 +1050,7 @@ export const mergeParsed = (mine: ScriptDoc, theirs: ScriptDoc): ScriptDoc => {
     noPreamble: theirs.noPreamble,
     preambleEnds: theirs.preambleEnds,
     noFinalNewline: theirs.noFinalNewline,
+    bom: theirs.bom,
     eol: theirs.eol,
     sections: mine.sections.map((s) => {
       if (s.kind !== 'scene') return s;

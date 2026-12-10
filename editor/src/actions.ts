@@ -1,5 +1,4 @@
 import { current, isDraft, original, produce } from 'immer';
-import { spring } from 'remotion';
 import { assetKind, elementDef } from '../../src/plugin/registry';
 import type { AnyElement, CueRef, DocElement, ElementType, EnterPreset, InstanceEl, Library, LibraryDoc, SceneDoc, ShapeEl, Step, TableEl, TextEl, Transform } from '../../src/doc/types';
 import { CLEARED, NEVER, findLibraryDoc, isCleared, withOverride } from '../../src/doc/types';
@@ -771,6 +770,8 @@ const refusal = (r: Rekey, e: unknown): string => {
   if (body?.kind === 'timed') return `${what} is still in use: its override or slot words in ${lessonsText(body.lessons ?? [])}. Move it to another cue first, then remove it.`;
   const not = `${what} isn't ${r.to !== null ? 'renamed' : r.kind === 'slot' ? 'deleted' : 'removed'}`;
   if (body?.kind === 'owner') return `${not}. ${(e as Error).message}.`;
+  // No answer at all: the request's own message says only that, so it isn't quoted after it.
+  if (!(e instanceof ApiError)) return `${not}: the other videos using it follow through the editor's server, which didn't answer. Is \`vo-studio editor\` still running?`;
   return `${not}: the other videos using it follow through the editor's server, which didn't answer (${(e as Error).message}).`;
 };
 

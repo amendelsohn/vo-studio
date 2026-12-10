@@ -10,7 +10,7 @@ import { api, type Approval } from '../api';
 import { newSceneId, staleTake, waitsLabel, waitsOn } from '../../shared/sync';
 import { ClearUnused, CueChip, mergeShelfCue } from '../panels/CueStrip';
 import { useEditor, approvalOf, isKept, isProtected, useFrame, useStore, type Docs } from '../store';
-import { HOP, hopFrom, untagBare, VoEditable, type VoEditableHandle } from '../vo/VoEditable';
+import { HOP, hopFrom, untagAll, untagBare, VoEditable, type VoEditableHandle } from '../vo/VoEditable';
 import { putCue } from '../cue-place';
 import { arrivedText, cuesLeft, dropCueIfUnused, endsRun, freeCueName, hasWords as spoken, joinParagraphs, joinWhy, keepTrailingCues, leftVOText, liftedText, listed, markerRenameWhy, moveBlockAcross, moveBlockWithin, noteEdge, pastedBlocks, pastedNames, placedIn, renameMarkerAt, sceneSection, stagedOn, type Crossed, type PastePart } from '../vo-ops';
 import { askChoice, askConfirm, askText, cueClean } from '../dialog';
@@ -908,19 +908,29 @@ const SceneEditor: React.FC<{ sec: SceneSection; lit: string | null }> = ({ sec,
                   return a !== 'approved' ? [`${x.heading}, VO paragraph ${n + 1}: “${spokenText(escapePct(b.text)).slice(0, 60)}…”`] : [];
                 }),
             );
+            const tagged = upTo.some((x) => x.blocks.some((b) => b.kind === 'vo' && untagAll(b.text) !== b.text));
             const ok = await askConfirm('Mark everything above as reviewed?', {
               message: pending.length ? (
                 <>
                   This approves every VO line above the marker in the whole script, including {pending.length} paragraph(s) not approved yet:
                   <ul>{pending.slice(0, 12).map((x) => <li key={x}>{x}</li>)}</ul>
-                  {pending.length > 12 ? `…and ${pending.length - 12} more.` : ''} Approved lines become read-only for agents.
+                  {pending.length > 12 ? `…and ${pending.length - 12} more.` : ''}
+                  {tagged ? ' Their NEW VO tags come off.' : ''} Approved lines become read-only for agents.
                 </>
               ) : (
                 'Everything above is already approved; this records the date.'
               ),
               ok: 'Mark reviewed',
             });
-            if (ok) mutate((s) => void s.blocks.push({ kind: 'reviewed', text: `--- reviewed at ${today()}` }));
+            if (!ok) return;
+            // A line tagged NEW VO is a draft wherever it sits, so the lines signed off lose their tags, as each chip's ✕
+            // takes one: one step to undo, marker and all.
+            useStore.getState().edit((d) => {
+              const scenes = d.script ? scenesOf(d.script) : [];
+              for (const x of scenes.slice(0, scenes.findIndex((y) => y.id === sec.id) + 1))
+                for (const b of x.blocks) if (b.kind === 'vo') b.text = untagAll(b.text);
+              sceneSection(d.script, sec.id)?.blocks.push({ kind: 'reviewed', text: `--- reviewed at ${today()}` });
+            });
           }}
           title="Your sign-off: every VO line above the marker, in the whole script, counts as approved"
         >

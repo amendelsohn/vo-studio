@@ -159,6 +159,9 @@ const call = async <T>(method: string, url: string, body?: unknown, raw?: { data
       headers: { ...EDITOR_HEADER, ...(raw ? { 'Content-Type': raw.type } : body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: raw ? raw.data : json,
       ...(keepalive ? { keepalive: true } : {}),
+    }).catch(() => {
+      // No answer (the server stopped, or the connection dropped): the browser says only "Failed to fetch".
+      throw new Error("the editor's server didn't answer. Is `vo-studio editor` still running?");
     });
     const text = await res.text();
     let data: Record<string, unknown>;
@@ -257,7 +260,7 @@ export const api = {
   /** The take through `chain`, and only levelled to the same loudness, for listening side by side. */
   previewSound: (lesson: string, scene: string, take: string, chain: VoChain) => call<SoundPreview>('POST', '/api/sound/preview', { lesson, scene, take, chain }),
   /** Make the video's takes other settings made again, with the saved ones. */
-  applySound: (lesson: string) => call<{ made: { scene: string; id: string; inUse: boolean }[] }>('POST', `/api/sound/${lesson}/apply`),
+  applySound: (lesson: string) => call<{ made: { scene: string; id: string; inUse: boolean }[]; failed: { scene: string; id: string; error: string }[] }>('POST', `/api/sound/${lesson}/apply`),
   info: () => call<{ locked: boolean; alignerReady: boolean }>('GET', '/api/info'),
   /** `keep`: unused downloaded assets the page still holds, which the commit keeps and so lists. */
   status: (lesson: string, keep: string[] = []) =>

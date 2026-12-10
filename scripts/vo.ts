@@ -28,11 +28,13 @@ if (!existsSync(join(dir, 'takes'))) {
 
 const main = async () => {
   await loadProject();
-  const made = await remakeTakes(lesson, true);
+  const { made, failed } = await remakeTakes(lesson, true);
   for (const t of made) console.log(`  ${t.scene} ${t.id}${t.inUse ? ' (in use)' : ''}: ${(await loudness(join(dir, 'takes', `${t.scene}.${t.id}.m4a`))).toFixed(1)} LUFS`);
+  for (const t of failed) console.error(`  ${t.scene} ${t.id}: not made again: ${t.error}`);
+  if (failed.length) process.exitCode = 1;
   for (const f of readdirSync(dir)) {
     const scene = /^([A-Za-z0-9_-]+)\.m4a$/.exec(f)?.[1];
-    if (scene && !made.some((t) => t.scene === scene && t.inUse))
+    if (scene && !made.some((t) => t.scene === scene && t.inUse) && !failed.some((t) => t.scene === scene))
       console.warn(`  ${scene}: the take in use isn't one of its takes. Open the scene in Voiceover mode, which adds it to them, and run this again.`);
   }
 };

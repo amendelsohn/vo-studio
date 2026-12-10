@@ -198,6 +198,19 @@ describe('a video with no sidecar', () => {
     }
   });
 
+  test('two videos registering one composition id fail the check, which names both and the marker to change', () => {
+    write('scripts/T2 Two.md', '# T2 Two\n\n## A b %%scene:a-b%%\n\nHello.\n');
+    write('scripts/T2-a Other.md', '# T2-a Other\n\n## B %%scene:b%%\n\nHello.\n');
+    try {
+      for (const id of ['T2', 'T2-a']) assert.equal(voStudio('sync', id).code, 0);
+      const r = voStudio('check');
+      assert.equal(r.code, 1, r.all);
+      assert.match(r.err, /error {3}T2-a's scene "b" and T2's scene "a-b" both render as Ed-T2-a-b, so Remotion refuses every render in the project: change the %%scene:b%% marker in T2-a's script\n/);
+    } finally {
+      for (const f of ['scripts/T2 Two.md', 'scripts/T2-a Other.md', 'content/videos/T2.json', 'content/videos/T2-a.json']) rmSync(join(ROOT, f), { force: true });
+    }
+  });
+
   test('a setting the config misspells is named, with the one it meant, and the command runs on', () => {
     write('vo-studio.config.ts', "export default { scriptsuffix: ' - Script', theme: { acent: '#fff', accent: '#000' }, review: { approval: true } };\n");
     try {
@@ -253,6 +266,16 @@ describe('an error printed is a non-zero exit, in every mode', () => {
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
     assert.match(r.err, /^ {2}error {3}content\/library\/layouts\/ly-torn\.json: not valid JSON/m);
+  });
+
+  test('VO effects settings that are not valid JSON fail the check: every recording would. A sync reads none of them', () => {
+    write('content/vo-chain.json', '<<<<<<< HEAD\n');
+    const r = voStudio('check', 'T1');
+    assert.equal(r.code, 1, r.all);
+    assert.match(r.err, /^ {2}error {3}content\/vo-chain\.json: not valid JSON/m);
+    const sync = voStudio('sync', 'T1');
+    assert.equal(sync.code, 0, sync.all);
+    assert.doesNotMatch(sync.err, /vo-chain/);
   });
 
   test('a sidecar saved by a newer editor: every mode exits 1', () => {

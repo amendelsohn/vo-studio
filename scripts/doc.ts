@@ -26,7 +26,7 @@ import { whyOutOfStep } from '../editor/server/storyboard';
 import { badMarkers, pairedApart, serializeScript } from '../editor/shared/script-md';
 import { migrateLesson } from '../src/doc/migrate';
 
-import { lint, lintLibrary } from '../editor/server/lint';
+import { lint, lintLibrary, lintVideos } from '../editor/server/lint';
 
 const argv = process.argv.slice(2);
 const tracked = argv.includes('--tracked');
@@ -55,16 +55,17 @@ for (const l of all) codes.set(l.id, [...(codes.get(l.id) ?? []), l.script]);
 const twice = [...codes].filter(([id, files]) => files.length > 1 && (!only || id === only));
 const staged = all.filter((l, i) => l.staged && all.findIndex((x) => x.id === l.id) === i && (!only || l.id === only) && (!tracked || inGit.has(l.id)));
 
-// Every JSON under content/ must parse: one broken file breaks the whole Remotion bundle.
+// Every JSON under content/ the bundle reads must parse: one broken file breaks the whole Remotion bundle. check also
+// reads the VO effects settings, which every recording and Apply read.
 const broken = new Set<string>();
-for (const dir of ['videos', 'library/components', 'library/layouts', 'library/templates'])
-  for (const f of listJson(join(CONTENT, dir)))
-    try {
-      JSON.parse(readFileSync(f, 'utf8'));
-    } catch (e) {
-      broken.add(f);
-      console.error(`  error   ${relative(PROJECT, f)}: not valid JSON (${(e as Error).message})`);
-    }
+const sound = join(CONTENT, 'vo-chain.json');
+for (const f of [...['videos', 'library/components', 'library/layouts', 'library/templates'].flatMap((d) => listJson(join(CONTENT, d))), ...(mode === 'check' && existsSync(sound) ? [sound] : [])])
+  try {
+    JSON.parse(readFileSync(f, 'utf8'));
+  } catch (e) {
+    broken.add(f);
+    console.error(`  error   ${relative(PROJECT, f)}: not valid JSON (${(e as Error).message})`);
+  }
 if (only && !staged.length) {
   const named = all.find((l) => l.id === only);
   if (named?.staged) {
@@ -176,6 +177,9 @@ if (mode === 'check') {
   for (const w of lib.warnings) console.warn(`  warning ${w}`);
   for (const e of lib.errors) console.error(`  error   ${e}`);
   errorCount += lib.errors.length;
+  const videos = lintVideos();
+  for (const e of videos) console.error(`  error   ${e}`);
+  errorCount += videos.length;
   if (stale || errorCount || broken.size) process.exit(1);
   console.log(`vo-studio check: ${staged.length} ${staged.length === 1 ? 'video' : 'videos'} in step, no render errors${unstaged.length ? `; not staged yet: ${unstaged.join(', ')}` : ''}`);
 }

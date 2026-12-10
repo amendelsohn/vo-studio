@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { AnyElement, CueRef, EnterPreset, LibraryDoc, SceneDoc, SceneTemplateDoc, Transform } from '../doc/types';
+import type { AnyElement, CueRef, EnterPreset, LibraryDoc, SceneDoc, SceneTemplateDoc } from '../doc/types';
 import type { CueClock, TimeCtx } from '../doc/render/state';
 import type { RenderCtx } from '../doc/render/Elements';
 
@@ -438,13 +438,6 @@ export interface ClipDef {
 }
 
 /* ------------------------------------------------------------------ checks */
-
-export interface Problem {
-  level: 'error' | 'warn';
-  /** Where: a scene id, or `library/<doc id>`. */
-  where: string;
-  message: string;
-}
 
 export interface CheckCtx {
   /** Whether a path under `public/` exists. */

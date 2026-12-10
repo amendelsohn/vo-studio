@@ -252,6 +252,12 @@ describe('what a take read, kept beside it', () => {
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${a.id}`)).status, 200);
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${b.id}`)).status, 409);
   });
+  test('VO effects settings that are not valid JSON are named, and a recording sent leaves nothing behind', async () => {
+    writeFileSync(join(ROOT, 'content/vo-chain.json'), '<<<<<<< HEAD\n');
+    const r = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    assert.match(String(r.error), /^content\/vo-chain\.json, the VO effects settings, is not valid JSON/);
+    assert.deepEqual(readdirSync(join(VO, 'takes')), []);
+  });
   test("an upload ffmpeg can't read leaves nothing behind", async () => {
     const bad = await api('POST', '/api/audio/T1/ladder', Buffer.from('not audio'));
     assert.equal(bad.status, 400);
@@ -301,6 +307,18 @@ describe('the sound settings', () => {
     const applied = await call('POST', '/api/sound/T1/apply');
     assert.equal(applied.made?.length, 1);
     assert.equal((await call('GET', '/api/sound/T1')).stale, 0);
+  });
+  test("a take whose recording can't be read is named, and Apply makes the rest", async () => {
+    type Up = { id: string };
+    const a = await call<Up>('POST', '/api/audio/T1/ladder', tone(), 'audio/wav');
+    const b = await call<Up>('POST', '/api/audio/T1/ladder', tone(), 'audio/wav');
+    await call('PUT', '/api/sound/T1', { chain: { ...DEFAULT_CHAIN, denoise: { on: false } }, presets: [] });
+    writeFileSync(join(VO, 'takes', `ladder.${a.id}.orig.wav`), 'not audio');
+    const applied = await call<{ made: { id: string }[]; failed: { id: string; error: string }[] }>('POST', '/api/sound/T1/apply');
+    assert.equal(applied.status, 200, JSON.stringify(applied));
+    assert.deepEqual([applied.made.map((t) => t.id), applied.failed.map((t) => t.id)], [[b.id], [a.id]]);
+    assert.equal((await call('GET', '/api/sound/T1')).stale, 1);
+    assert.deepEqual(readdirSync(join(VO, 'takes')).filter((f) => f.includes('.part.')), []);
   });
   test("what is saved is brought into range, and a saved preset can't take a built-in one's name", async () => {
     const r = await call('PUT', '/api/sound/T1', {

@@ -148,6 +148,10 @@ describe('the page', () => {
     const head = h.els().find((e) => e.props.className === 'homehead')!;
     assert.equal(text(head), 'Demo Channel4 videos · 12 scenes: 12 written, 12 staged, 3 voiced, 3 rendered');
     h.m.unmount();
+    // As the rows count: a take recorded for other words, or not aligned, isn't voiced yet.
+    const takes = await home([{ id: 'videos', name: 'Videos', lessons: [video('T1', 'Welcome', '', { scenes: [status({ id: 'a', voiced: 'stale' }), status({ id: 'b', voiced: 'take' }), status({ id: 'c', voiced: 'aligned' })] })] }]);
+    assert.match(text(takes.els().find((e) => e.props.className === 'homehead')), /3 scenes: 3 written, 3 staged, 1 voiced, 0 rendered$/);
+    takes.m.unmount();
     // Nothing known of the project yet: the editor's own name.
     useStore.setState({ project: null });
     const bare = await home(UNITS);

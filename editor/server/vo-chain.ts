@@ -50,7 +50,12 @@ export interface SoundFile {
 
 export const readSound = (): SoundFile => {
   if (!existsSync(FILE)) return { chain: DEFAULT_CHAIN, presets: [] };
-  const raw = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<SoundFile>;
+  let raw: Partial<SoundFile>;
+  try {
+    raw = JSON.parse(readFileSync(FILE, 'utf8'));
+  } catch (e) {
+    throw new Error(`content/vo-chain.json, the VO effects settings, is not valid JSON (${(e as Error).message}): fix it, or delete it for the default settings`);
+  }
   return {
     chain: normalizeChain(raw.chain),
     presets: (Array.isArray(raw.presets) ? raw.presets : []).flatMap((p) => (p && typeof p.name === 'string' && p.name.trim() ? [{ name: p.name.trim(), chain: normalizeChain(p.chain) }] : [])),
@@ -228,12 +233,21 @@ export const remakeTakes = async (lesson: string, all = false) => {
   const { chain } = readSound();
   const dir = takesDir(lesson);
   const made: { scene: string; id: string; inUse: boolean }[] = [];
+  // A take that can't be made again (its recording gone or unreadable) is named, and the rest are made: else every
+  // Apply stopped at it, before the takes after it.
+  const failed: { scene: string; id: string; error: string }[] = [];
   for (const t of lessonTakes(lesson)) {
     if (t.current && !all) continue;
     const take = join(dir, `${t.scene}.${t.id}.m4a`);
     const cur = join(PUBLIC, 'vo', lesson, `${t.scene}.m4a`);
     const part = join(dir, `.${t.scene}.${t.id}.part.m4a`);
-    await processTake(recordingOf(lesson, t.scene, t.id), part, chain);
+    try {
+      await processTake(recordingOf(lesson, t.scene, t.id), part, chain);
+    } catch (e) {
+      rmSync(part, { force: true });
+      failed.push({ scene: t.scene, id: t.id, error: (e as Error).message });
+      continue;
+    }
     // Asked only now: another take may have been put in use while this one was made, or this one.
     const inUse = sameFile(take, cur);
     renameSync(part, take);
@@ -241,5 +255,5 @@ export const remakeTakes = async (lesson: string, all = false) => {
     if (inUse) writeAtomic(cur, readFileSync(take));
     made.push({ scene: t.scene, id: t.id, inUse });
   }
-  return made;
+  return { made, failed };
 };

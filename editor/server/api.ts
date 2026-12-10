@@ -3,7 +3,6 @@ import { closeSync, copyFileSync, createReadStream, existsSync, fstatSync, lstat
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, tmpdir } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
-import { gzipSync } from 'node:zlib';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLibraryDoc } from '../../src/doc/migrate';
@@ -1084,8 +1083,8 @@ const saveAudio = async (lesson: string, scene: string, data: Buffer, type: stri
   const orig = takePath(lesson, scene, id, `orig.${ext}`);
   mkdirSync(dirname(out), { recursive: true });
   const part = join(dirname(out), `.${scene}.${id}.part.m4a`);
-  writeFileSync(orig, data);
   const { chain } = readSound();
+  writeFileSync(orig, data);
   try {
     try {
       await processTake(orig, part, chain);
@@ -1207,7 +1206,7 @@ const applySound = async (lesson: string) => {
   const run = remakeTakes(lesson);
   applying = run;
   try {
-    return { made: await run };
+    return await run;
   } finally {
     applying = null;
   }

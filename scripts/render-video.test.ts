@@ -86,4 +86,12 @@ describe('a chunked render', () => {
     assert.equal(readdirSync(join(OUT, '.chunks', master)).filter((f) => /\.ts$/.test(f)).length, plan().chunks.length);
     assert.equal(kept().length, 2 * plan().chunks.length);
   });
+
+  test("`vo-studio render --master` says what the editor asks about before a publish render, and renders", () => {
+    const argv = ['--import', pathToFileURL(join(FAKE, 'register.mjs')).href, ...nodeTs, join(PKG, 'scripts/render.ts'), 'T1', '--master'];
+    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT, VO_STUDIO_CONCURRENCY: '6', VO_STUDIO_BROWSERS: '1' } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stderr, /^warning: No take: /m);
+    assert.match(r.stdout, new RegExp(`^\\+ ${esc(join(OUT, `${COMP}-master.mp4`))} `, 'm'));
+  });
 });

@@ -67,6 +67,22 @@ const listBuiltFrom = {
     }),
 };
 
+/**
+ * Webpack's stats of a bundle, of its errors alone: Remotion's bundle() asks for them only to throw the first error, and
+ * the whole of them (every module and chunk, described) was a third of a warm bundle's time.
+ */
+type StatsHook = { tap: (o: { name: string; stage: number }, fn: (s: Record<string, unknown>) => void) => void };
+const errorsOnly = {
+  apply: (compiler: { hooks: { compilation: { tap: (name: string, fn: (c: { hooks: { statsNormalize: StatsHook } }) => void) => void } } }) =>
+    compiler.hooks.compilation.tap('vo-studio', (c) =>
+      c.hooks.statsNormalize.tap({ name: 'vo-studio', stage: -100 }, (s) => {
+        s.all ??= false;
+        s.errors ??= true;
+        s.errorDetails ??= true;
+      }),
+    ),
+};
+
 /** What webpack takes from a package.json it reads to resolve an import: not its version, scripts or dependencies. */
 const RESOLVES = ['name', 'type', 'main', 'module', 'browser', 'exports', 'imports', 'sideEffects'];
 
@@ -83,7 +99,7 @@ export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
     // without installing anything, and a plugin that has its own React or Remotion gets this one, since two break.
     modules: [...packageModules(), ...(config.resolve?.modules ?? ['node_modules'])],
   },
-  plugins: [...(config.plugins ?? []), listBuiltFrom],
+  plugins: [...(config.plugins ?? []), listBuiltFrom, errorsOnly],
 });
 
 /**

@@ -40,6 +40,19 @@ describe('library renames', () => {
     assert.deepEqual((sc('s1').elements[0] as InstanceEl).overrides!.n, { args: { s: 'SCENE', t: 'T' }, cueMap: { go: 'g1' } });
     assert.equal(flash, '“t” is already one of its slots: pick another name.');
   });
+  test("with the server not answering, a rename is refused and says so once", async () => {
+    setup();
+    const answering = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    try {
+      await A.renameSlot('s', 's2', (els) => void ((els[0] as unknown as PosterEl).slot = 's2'));
+    } finally {
+      globalThis.fetch = answering;
+    }
+    assert.equal(flash, "Slot “s” isn't renamed: the other videos using it follow through the editor's server, which didn't answer. Is `vo-studio editor` still running?");
+  });
   test('a cue rename reaches cue maps held in overrides', async () => {
     setup();
     await A.renameLibCue('go', 'went');
