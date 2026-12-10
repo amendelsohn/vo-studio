@@ -899,20 +899,36 @@ const tagNewVO = (next: string, before: string): string => {
  */
 const numberLedId = (title: string) => (/^(\d+|\d[\w.-]*[A-Za-z][\w.-]*)\s+\S/.test(title) ? slug(title) : '');
 
+/** The id of a new video, given or made from its title (`numberLedId`), refused unless it can name its files. */
+const newVideoCode = (id: string | undefined, title: string) => {
+  const code = (id ?? '').trim() || numberLedId(title);
+  if (code && !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(code)) throw new HttpError(400, 'an id is letters, digits and dashes (E12, 2024-03)');
+  if (code && !/\d/.test(code)) throw new HttpError(400, 'an id needs a digit in it (E12), so it can be told from the first word of a title; leave it empty to use the title');
+  return code;
+};
+
+/**
+ * A new video's script file name: named for the id and the title, with the project's suffix if it has one, so that it
+ * reads back as both. `n` above 1 goes after the title, for an import whose title a video has. Refused unless the
+ * project lists it as a script, and it makes an id.
+ */
+const newScriptName = (code: string, title: string, n = 1) => {
+  const name = `${code ? `${code} ` : ''}${title}${n > 1 ? ` ${n}` : ''}${projectConfig().scriptSuffix ?? ''}.md`;
+  if (!isScriptName(name)) throw new HttpError(400, `"${name}" would not be listed as a script: the project's scriptPattern doesn't take it. Set scriptSuffix in vo-studio.config.ts to match.`);
+  const meta = lessonFromFileName(name);
+  if (!LESSON_ID.test(meta.id)) throw new HttpError(400, 'the title makes no id of letters, digits and dashes: give an id');
+  return { name, meta };
+};
+
+/** The video that has `id` already, whatever the case: on macOS and Windows, E12 and e12 would share a sidecar and a folder of takes. */
+const videoWithId = (id: string) => listLessons().find((l) => l.id.toLowerCase() === id.toLowerCase());
+
 const createLesson = (body: { id?: string; title: string; dir?: unknown }) => {
   const title = body.title?.trim();
   if (!title) throw new HttpError(400, 'a title is required');
   if (/[\\/\x00-\x1f]|\.\./.test(title)) throw new HttpError(400, 'a title cannot contain slashes, ".." or control characters');
-  const code = (body.id ?? '').trim() || numberLedId(title);
-  if (code && !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(code)) throw new HttpError(400, 'an id is letters, digits and dashes (E12, 2024-03)');
-  if (code && !/\d/.test(code)) throw new HttpError(400, 'an id needs a digit in it (E12), so it can be told from the first word of a title; leave it empty to use the title');
-  // The file is named for the id and the title, with the project's suffix if it has one, so that it reads back as both.
-  const name = `${code ? `${code} ` : ''}${title}${projectConfig().scriptSuffix ?? ''}.md`;
-  if (!isScriptName(name)) throw new HttpError(400, `"${name}" would not be listed as a script: the project's scriptPattern doesn't take it. Set scriptSuffix in vo-studio.config.ts to match.`);
-  const meta = lessonFromFileName(name);
-  if (!LESSON_ID.test(meta.id)) throw new HttpError(400, 'the title makes no id of letters, digits and dashes: give an id');
-  // Whatever the case: on macOS and Windows, E12 and e12 would share a sidecar and a folder of takes.
-  const taken = listLessons().find((l) => l.id.toLowerCase() === meta.id.toLowerCase());
+  const { name, meta } = newScriptName(newVideoCode(body.id, title), title);
+  const taken = videoWithId(meta.id);
   if (taken) throw new HttpError(409, `a video with the id ${taken.id} exists: give this one another id or title`);
   const where = newScriptDir(SCRIPTS_DIR, body.dir);
   if ('why' in where) throw new HttpError(400, where.why);
@@ -2200,22 +2216,21 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
   const found = (await importers()).find((x) => x.imp.id === id);
   if (!found) throw new HttpError(404, `no importer "${id}"`);
   const made = await found.imp.run({ text: String(b.text ?? ''), fileName: b.fileName }, projectPaths(found.plugin));
-  const title = (b.title ?? '').trim() || made.title.trim() || 'Imported';
+  // An importer's title can be anything a file name can't hold.
+  const title = ((b.title ?? '').trim() || made.title.trim() || 'Imported').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-');
   const dir = SCRIPTS_DIR;
   mkdirSync(dir, { recursive: true });
-  const taken = new Set(listLessons().map((l) => l.id));
-  const code = b.videoId || numberLedId(title);
-  const named = `${code ? `${code} ` : ''}${title}`;
-  let name = named;
-  for (let n = 2; taken.has(lessonFromFileName(`${name}.md`).id); n++) {
-    const was = lessonFromFileName(`${name}.md`).id;
+  const code = newVideoCode(b.videoId, title);
+  let next = newScriptName(code, title);
+  for (let n = 2; videoWithId(next.meta.id); n++) {
+    const was = next.meta.id;
+    next = newScriptName(code, title, n);
     // A code is the id whatever follows it, as is a long title's slug: a number after it would name the same video.
-    if (lessonFromFileName(`${named} ${n}.md`).id === was) throw new HttpError(409, `a video with the id ${was} exists: give this one another id or title`);
-    name = `${named} ${n}`;
+    if (next.meta.id === was) throw new HttpError(409, `a video with the id ${videoWithId(was)?.id} exists: give this one another id or title`);
   }
-  const file = join(dir, `${name.replace(/[\\/:*?"<>|]/g, '-')}.md`);
+  const file = join(dir, next.name);
   writeAtomic(file, made.markdown.endsWith('\n') ? made.markdown : `${made.markdown}\n`);
-  const lesson = lessonFromFileName(basename(file)).id;
+  const lesson = next.meta.id;
   // Staging the importer gave: laid on the scenes the script's headings made, by scene id.
   if (made.scenes && Object.keys(made.scenes).length) {
     const loaded = loadLesson(lesson);

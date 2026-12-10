@@ -48,6 +48,9 @@ const voiced = () => Object.fromEntries(scenes().map((s) => [s.id, s.voiced]));
 before(async () => {
   // The server takes its project when its paths are first imported: named here, before.
   process.env.VO_STUDIO_PROJECT = ROOT;
+  // An importer whose video is titled with the text it is given.
+  write('vo-studio.config.ts', "export default { plugins: [{ name: 'imp', server: './imp.server.ts' }] };\n");
+  write('imp.server.ts', "export default { importers: [{ id: 'imp.title', label: 'Title', run: async ({ text }) => ({ title: text, markdown: '## S1 · One %%scene:one%%\\n\\nHello.\\n' }) }] };\n");
   ({ loadLesson } = await import('./lessons'));
   const { handle } = await import('./api');
   srv = createServer((q, r) => void handle(q, r).then((ok: boolean) => ok || ((r.statusCode = 404), r.end())));
@@ -367,6 +370,28 @@ describe('a new video', () => {
       }
     } finally {
       for (const f of made) rmSync(join(ROOT, f), { force: true });
+    }
+  });
+  test("an import is held to a new video's checks: an id another has in another case, an id no file can hold", async () => {
+    const imp = async (body: object) => {
+      const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/import/imp.title`, {
+        method: 'POST',
+        headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { status: r.status, ...((await r.json()) as { lesson?: string; script?: string; error?: string }) };
+    };
+    const t1 = await imp({ text: 'Another', videoId: 't1' });
+    assert.equal(t1.status, 409, t1.error ?? '');
+    assert.match(t1.error!, /a video with the id T1 exists/);
+    assert.equal((await imp({ text: 'Another', videoId: 'a b' })).status, 400);
+    const ok = await imp({ text: 'Rates: a primer?' });
+    try {
+      assert.equal(ok.status, 200, ok.error ?? '');
+      assert.equal(ok.script, 'scripts/Rates- a primer-.md');
+      assert.ok(loadLesson(ok.lesson!).lesson.scenes.one);
+    } finally {
+      if (ok.script) rmSync(join(ROOT, ok.script), { force: true });
     }
   });
 });
