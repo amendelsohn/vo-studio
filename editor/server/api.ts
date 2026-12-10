@@ -1138,7 +1138,9 @@ const deleteTake = (lesson: string, scene: string, id: string) => {
   if (LOCKED) throw new HttpError(423, "This editor is locked (the agents' editor): takes are the author's to delete.");
   sceneOk(scene);
   const file = takePath(lesson, scene, id, 'm4a');
-  if (sameFile(file, inUse(lesson, scene, 'm4a'))) throw new HttpError(409, 'that take is in use: put another in use first');
+  // One of two takes alike to the byte (a recording sent twice) can go: the other still holds what the scene plays.
+  if (sameFile(file, inUse(lesson, scene, 'm4a')) && listTakes(lesson, scene).takes.filter((t) => t.current).length < 2)
+    throw new HttpError(409, 'that take is in use: put another in use first');
   rmSync(file, { force: true });
   rmSync(takePath(lesson, scene, id, 'words.json'), { force: true });
   rmSync(takePath(lesson, scene, id, 'read'), { force: true });

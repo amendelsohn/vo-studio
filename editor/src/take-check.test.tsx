@@ -94,3 +94,26 @@ describe('uploading a take into a scene with none in use', () => {
     assert.match(String(toast), /but it is silent \(nothing in it is louder than a quiet room\), so it isn't put in use/);
   });
 });
+
+describe('a recording sent twice', () => {
+  const g = globalThis as Record<string, unknown>;
+  const script = parseScript('# T\n\n## S1 · One %%scene:one%%\n\nThe first scene is read here, and that is all.\n');
+  const lesson = newLesson({ id: 'L', title: 'L', script: 'x.md' });
+  syncLesson(lesson, script, () => undefined);
+  test('is two takes alike to the byte, both current to the server: the one the scene names is in use, the other can be deleted', async () => {
+    const take = (id: string) => ({ id, src: `public/vo/L/takes/one.${id}.m4a`, duration: 6, aligned: false, current: true });
+    g.fetch = async (url: string) => {
+      const body = url.startsWith('/api/takes/') ? { takes: [take('ta'), take('tb')] } : null;
+      return { ok: !!body, status: body ? 200 : 404, statusText: '', text: async () => JSON.stringify(body ?? { error: 'no' }), json: async () => body };
+    };
+    lesson.scenes.one.audio = { src: 'public/vo/L/one.m4a', duration: 6, take: 'tb' };
+    useStore.setState({ doc: { ...useStore.getState().doc, lesson, script }, lessonId: 'L', sceneId: 'one', mode: 'voice', home: false, alignerReady: false, toast: null } as never);
+    const m = mountComponent(VoiceMode, {});
+    for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
+    m.rerender({});
+    const els = elementsIn(m.out);
+    assert.equal(els.filter((e) => e.props.className === 'chip good' && e.props.children === 'in use').length, 1);
+    assert.equal(els.filter((e) => e.props.title === 'Delete this take').length, 1);
+    assert.equal(els.filter((e) => e.props.title === 'Time the scene to this take').length, 1);
+  });
+});

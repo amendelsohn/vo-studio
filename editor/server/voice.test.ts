@@ -182,7 +182,7 @@ describe("the homepage's Staged column", () => {
 
 describe('what a take read, kept beside it', () => {
   const H = { 'X-Vo-Studio-Editor': '1' };
-  type Res = { status: number; error?: string; id?: string; read?: string; takes?: { id: string; read?: string }[] };
+  type Res = { status: number; error?: string; id?: string; read?: string; takes?: { id: string; read?: string; current?: boolean }[] };
   const api = async (method: string, path: string, body?: Buffer): Promise<Res> => {
     const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}${path}`, {
       method,
@@ -243,6 +243,14 @@ describe('what a take read, kept beside it', () => {
     assert.equal((await api('POST', `/api/takes/T1/ladder/${id}/use`)).status, 400);
     assert.deepEqual(readFileSync(join(VO, 'ladder.m4a')), before);
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${id}`)).status, 200);
+  });
+  test('a recording sent twice is two takes alike: either can be deleted, and the last of them, in use, not', async () => {
+    const a = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    const b = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    assert.equal((await api('POST', `/api/takes/T1/ladder/${b.id}/use`)).status, 200);
+    assert.deepEqual((await api('GET', '/api/takes/T1/ladder')).takes?.map((t) => t.current), [true, true]);
+    assert.equal((await api('DELETE', `/api/takes/T1/ladder/${a.id}`)).status, 200);
+    assert.equal((await api('DELETE', `/api/takes/T1/ladder/${b.id}`)).status, 409);
   });
   test("an upload ffmpeg can't read leaves nothing behind", async () => {
     const bad = await api('POST', '/api/audio/T1/ladder', Buffer.from('not audio'));

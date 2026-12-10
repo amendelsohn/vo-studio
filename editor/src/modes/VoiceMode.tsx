@@ -868,7 +868,9 @@ export const VoiceMode: React.FC = () => {
   };
   const live = rec.current?.live;
   const duration = heard?.duration ?? scene.audio?.duration ?? 1;
-  const inUse = (t: TakeInfo) => !!scene.audio && t.current;
+  // Two takes alike to the byte (a recording sent twice) are both current to the server: the one the scene names is in use.
+  const namedTake = takes?.find((t) => t.current && t.id === scene.audio?.take);
+  const inUse = (t: TakeInfo) => !!scene.audio && t.current && (!namedTake || t === namedTake);
   /** An aligned take whose alignment its scene isn't timed to, or wouldn't be in use: it doesn't match the script. */
   const loose = (t: TakeInfo) => (inUse(t) ? scene.timing.source !== 'aligned' : !!verdicts[t.id]?.problem || unreadable(t));
   const unreadable = (t: TakeInfo) => !!verdicts[t.id]?.unreadable;
@@ -1050,7 +1052,7 @@ export const VoiceMode: React.FC = () => {
                           <button className="small" disabled={!!busy || recording} onClick={() => void use(t.id)} title="Time the scene to this take">
                             Use
                           </button>
-                          {!t.current && !s.locked && (
+                          {(!t.current || (!!scene.audio && !!namedTake)) && !s.locked && (
                             <button className="small danger" disabled={!!busy || recording} onClick={() => void discard(t, label)} title="Delete this take">
                               ×
                             </button>
