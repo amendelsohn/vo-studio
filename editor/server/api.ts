@@ -23,7 +23,7 @@ const LOCKED = process.env.VO_STUDIO_LOCKED === '1';
 import { listLessons, loadLesson, readSidecar, sha, sidecarPath, syncLesson } from './lessons';
 import { elementDef, plugins, projectConfig } from '../../src/plugin/registry';
 import { makeElement } from '../src/doc-ops';
-import { assetLibrary, importers, loadProject, loadedProject, pluginExporters, projectPaths, readManifests } from './project';
+import { assetLibrary, exported, importers, loadProject, loadedProject, pluginExporters, projectPaths, readManifests } from './project';
 import { CORE_EXPORTERS, exportInput } from './exporters';
 import { serial } from './serial';
 import { spaceProblem, watchTree } from './job-ends';
@@ -2253,8 +2253,9 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
   const found = (await importers()).find((x) => x.imp.id === id);
   if (!found) throw new HttpError(404, `no importer "${id}"`);
   const got = await found.imp.run({ text: String(b.text ?? ''), fileName: b.fileName }, projectPaths(found.plugin));
+  if (typeof got?.markdown !== 'string') throw new HttpError(500, `plugin ${found.plugin}: importer ${id} returned no markdown, which is the script it makes`);
   // An importer's title can be anything a file name can't hold.
-  const title = ((b.title ?? '').trim() || got.title.trim() || 'Imported').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-');
+  const title = ((b.title ?? '').trim() || String(got.title ?? '').trim() || 'Imported').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-');
   const dir = SCRIPTS_DIR;
   mkdirSync(dir, { recursive: true });
   const code = newVideoCode(b.videoId, title);
@@ -2293,7 +2294,7 @@ const runExporter = async (id: string, lesson: string) => {
   if (!LESSON_ID.test(lesson)) throw new HttpError(400, `bad video id ${lesson}`);
   const outDir = join(OUT, 'export', lesson);
   mkdirSync(outDir, { recursive: true });
-  const files = await exp.exp.run(exportInput(lesson), outDir, projectPaths(exp.plugin));
+  const files = exported(exp.plugin, id, await exp.exp.run(exportInput(lesson), outDir, projectPaths(exp.plugin)));
   const url = (f: string) => {
     const rel = relative(OUT, resolve(outDir, f));
     return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `/out/${rel.split(sep).map(encodeURIComponent).join('/')}` : null;

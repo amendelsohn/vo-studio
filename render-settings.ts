@@ -1,5 +1,7 @@
 import { ensureBrowser, openBrowser, type ChromiumOptions, type OnBrowserDownload } from '@remotion/renderer';
+import { existsSync } from 'node:fs';
 import { cpus } from 'node:os';
+import { resolve } from 'node:path';
 
 /**
  * Browser tabs drawing frames at once, for every render, storyboard and specimen sheet: half the cores, and never more
@@ -20,7 +22,7 @@ export const BROWSERS = Math.max(1, Number(process.env.VO_STUDIO_BROWSERS) || Ma
  * `VO_STUDIO_BROWSER` names one already on the machine (a `chrome-headless-shell` binary), for a machine that can't
  * download it.
  */
-const BROWSER: string | undefined = process.env.VO_STUDIO_BROWSER || undefined;
+const BROWSER: string | undefined = process.env.VO_STUDIO_BROWSER ? resolve(process.env.VO_STUDIO_CWD ?? process.cwd(), process.env.VO_STUDIO_BROWSER) : undefined;
 
 /**
  * How the browser draws (Chrome's --use-gl). Unset, Chrome's default, which draws the same pixels on every machine.
@@ -31,6 +33,7 @@ const BROWSER: string | undefined = process.env.VO_STUDIO_BROWSER || undefined;
 export const GL: string | undefined = process.env.VO_STUDIO_GL || undefined;
 const GLS = ['swangle', 'angle', 'egl', 'swiftshader', 'vulkan', 'angle-egl'];
 if (GL && !GLS.includes(GL)) throw Object.assign(new Error(`VO_STUDIO_GL=${GL} is not one of ${GLS.join(', ')}`), { vo: true });
+if (BROWSER && !existsSync(BROWSER)) throw Object.assign(new Error(`VO_STUDIO_BROWSER=${process.env.VO_STUDIO_BROWSER}: no such file (it names a chrome-headless-shell binary; unset, the render downloads one)`), { vo: true });
 
 /** The first render after installing downloads the browser: said plainly, where Remotion's own words point at its API. */
 const onBrowserDownload: OnBrowserDownload = () => {

@@ -13,7 +13,7 @@ import { assetKinds, backgroundDefs, clipDefs, elementDefs, plugins, symbolNames
 import { CORE_EXPORTERS, exportInput } from '../editor/server/exporters';
 import { listLessons } from '../editor/server/lessons';
 import { LIBRARY_DIR, OUT, PKG, projectRel, writeJson } from '../editor/server/paths';
-import { importers, loadProject, pluginExporters, projectPaths } from '../editor/server/project';
+import { exported, importers, loadProject, pluginExporters, projectPaths } from '../editor/server/project';
 
 const [cmd, ...args] = process.argv.slice(2);
 const { server } = await loadProject();
@@ -82,7 +82,7 @@ switch (cmd) {
     const found = all.find((x) => x.exp.id === id) ?? fail(`No exporter ${id}. vo-studio export --list names them.`);
     const outDir = join(OUT, 'export', video);
     mkdirSync(outDir, { recursive: true });
-    for (const f of await found.exp.run(exportInput(video), outDir, projectPaths(found.plugin))) console.log(projectRel(f));
+    for (const f of exported(found.plugin, id, await found.exp.run(exportInput(video), outDir, projectPaths(found.plugin)))) console.log(projectRel(f));
     break;
   }
   case 'library': {
