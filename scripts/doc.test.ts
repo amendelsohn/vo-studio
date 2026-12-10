@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { scratchDir } from '../editor/server/test-scratch';
@@ -86,13 +86,15 @@ describe('in step', () => {
   });
 
   test('the project is the folder the command is run in, or the one --project or VO_STUDIO_PROJECT names', () => {
-    const elsewhere = (args: string[], env: Record<string, string> = {}) => {
+    const elsewhere = (args: string[], env: Record<string, string> = {}, cwd = PKG) => {
       const base = { ...process.env, ...env };
       if (!env.VO_STUDIO_PROJECT) delete base.VO_STUDIO_PROJECT;
-      return spawnSync(process.execPath, [join(PKG, 'bin/vo-studio.mjs'), ...args], { cwd: PKG, encoding: 'utf8', env: base });
+      return spawnSync(process.execPath, [join(PKG, 'bin/vo-studio.mjs'), ...args], { cwd, encoding: 'utf8', env: base });
     };
     assert.match(elsewhere(['list', '--project', ROOT]).stdout, /^T1 Test Video$/m);
     assert.match(elsewhere(['list'], { VO_STUDIO_PROJECT: ROOT }).stdout, /^T1 Test Video$/m);
+    // A relative one is from the folder the command is run in, as --project's is.
+    assert.match(elsewhere(['list'], { VO_STUDIO_PROJECT: basename(ROOT) }, dirname(ROOT)).stdout, /^T1 Test Video$/m);
     const none = elsewhere(['list', '--project', join(ROOT, 'no-such-folder')]);
     assert.equal(none.status, 2);
     assert.match(none.stderr, /^vo-studio: no such folder: /);
