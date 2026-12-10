@@ -376,13 +376,20 @@ const main = async () => {
     const srcs = [...new Set(Object.values(lesson.scenes).flatMap((s) => (s.audio ? [s.audio.src] : [])))];
     const takes = Object.fromEntries(srcs.map((src) => [src, existsSync(join(PUBLIC, src)) ? sha256(readFileSync(join(PUBLIC, src))) : null]));
     const takeStats = Object.fromEntries(srcs.map((src) => [src, takeStat(src)]));
-    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle')), gl: GL, takes });
+    const code = bundleCodeHash(join(run.dir, 'bundle'));
+    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code, gl: GL, takes });
     if (total !== composition.durationInFrames) throw new Error(`The plan is ${total} frames and ${comp} is ${composition.durationInFrames}: render-video.ts and the composition disagree on its length.`);
     const perFrame = ENCODE.sampleRate / lesson.fps;
     const have = (c: Chunk) => existsSync(join(dir, `${c.key}.ts`)) && existsSync(join(dir, `${c.key}.wav`));
     const todo = chunks.filter((c) => !have(c));
     const len = (cs: Chunk[]) => cs.reduce((n, c) => n + c.to - c.from, 0);
     let done = total - len(todo);
+    // The code's hash as the last render had it: a change in it keys every chunk anew, which is said, not left a puzzle.
+    const codeFile = join(dir, 'code');
+    const lastCode = existsSync(codeFile) ? readFileSync(codeFile, 'utf8') : null;
+    if (lastCode !== null && lastCode !== code && !fresh && !changed.length && todo.length === chunks.length)
+      console.log('The code the video draws with changed since the last render (the config, a plugin or what they import), so every chunk renders again.');
+    writeFileSync(codeFile, code);
     console.log(
       `${chunks.length} chunks: ${chunks.length - todo.length} kept from earlier renders (${done} frames), ${todo.length} to render (${total - done} frames).`,
     );

@@ -387,6 +387,9 @@ describe('a chunked render', () => {
       const r = await run();
       assert.equal(r.code, 0, r.out);
       assert.equal(r.calls.chunks.length, plan().chunks.length);
+      // Said, as a change in public/ is: otherwise a render that draws everything again looks like a bug.
+      assert.match(r.out, /The code the video draws with changed since the last render \(the config, a plugin or what they import\), so every chunk renders again\./);
+      assert.doesNotMatch((await run()).out, /The code the video draws with changed/);
     } finally {
       writeFileSync(join(ROOT, 'vo-studio.config.ts'), CONFIG);
     }
