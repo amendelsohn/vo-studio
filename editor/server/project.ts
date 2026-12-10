@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { installProject, manifestDefs, plugins, projectConfig } from '../../src/plugin/registry';
 import type { ProjectPaths, ServerExtension } from '../../src/plugin/server';
 import type { ProjectConfig, ThemeTokens } from '../../src/plugin/types';
+import { CORE_EXPORTERS } from './exporters';
 import { CONFIG_FILE, CONTENT, OUT, PROJECT, PUBLIC, SCRIPTS_DIR, configurePaths } from './paths';
 
 /**
@@ -102,7 +103,10 @@ const edits = (a: string, b: string) => {
   return row[b.length];
 };
 
-/** What the config has that no setting is, one line each: nothing reads a misspelt setting, and nothing else would say so. */
+/**
+ * What the config has that no setting is, one line each: nothing reads a misspelt setting, and nothing else would say
+ * so. With them, review settings whose values do nothing.
+ */
 export const unknownSettings = (config: ProjectConfig): string[] => {
   const out: string[] = [];
   const look = (o: unknown, known: object, at: string) => {
@@ -116,6 +120,14 @@ export const unknownSettings = (config: ProjectConfig): string[] => {
   look(config, SETTINGS, '');
   look(config.review, REVIEW, 'review.');
   look(config.theme, THEME, 'theme.');
+  const { tag, approvedLines } = config.review ?? {};
+  if (typeof tag === 'string' && !/^\[NEW VO[^\]\n]*\]$/.test(tag)) out.push(`review.tag ${JSON.stringify(tag)} does not open with [NEW VO and close with ], so the lines it tags are not read as drafts, and the tag is spoken`);
+  if (typeof approvedLines === 'string') {
+    const file = join(PROJECT, approvedLines);
+    if (!existsSync(file)) out.push(`review.approvedLines: ${approvedLines} is missing, so it approves no lines`);
+    else if (!statSync(file).isFile()) out.push(`review.approvedLines: ${approvedLines} is not a file, so it approves no lines`);
+    else if (!readFileSync(file, 'utf8').split(/\r?\n/).some((l) => /^-{3,}\s*$/.test(l))) out.push(`review.approvedLines: ${approvedLines} has no --- rule, and only the lines after the first one are read`);
+  }
   return out;
 };
 
@@ -133,6 +145,7 @@ const load = async (): Promise<LoadedProject> => {
   configurePaths(config as { scripts?: string; scriptPattern?: string });
   readManifests();
   const server = new Map<string, ServerExtension>();
+  const offered = new Map<string, string>(CORE_EXPORTERS.map((x) => [`exporter ${x.id}`, 'core']));
   for (const p of plugins()) {
     if (!p.server) continue;
     let m: Record<string, unknown>;
@@ -142,8 +155,19 @@ const load = async (): Promise<LoadedProject> => {
       throw loadFailure(`The server half of plugin ${p.name} (${p.server})`, e);
     }
     const ext = (m.default ?? m) as ServerExtension;
+    // An importer or exporter is run by its id, so a second with one would never run: its button would run the first.
+    for (const [kind, list] of [['importer', ext.importers], ['exporter', ext.exporters]] as const)
+      for (const x of list ?? []) {
+        const by = offered.get(`${kind} ${x.id}`);
+        if (by) throw loadFailure(`The server half of plugin ${p.name}`, new Error(`its ${kind} id ${x.id} is ${by === 'core' ? 'a core exporter’s' : `plugin ${by}’s too`}: give it another`));
+        offered.set(`${kind} ${x.id}`, p.name);
+      }
     server.set(p.name, ext);
-    await ext.init?.(projectPaths(p.name));
+    try {
+      await ext.init?.(projectPaths(p.name));
+    } catch (e) {
+      throw loadFailure(`The server half of plugin ${p.name} (its init)`, e);
+    }
   }
   return (now = { config, server });
 };

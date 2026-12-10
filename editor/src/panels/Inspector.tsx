@@ -563,8 +563,7 @@ export const SymbolSelect: React.FC<{ value: string | undefined; onChange: (v: s
 
 const Content: React.FC<{ path: string; el: DocElement; shown: DocElement; t: CanvasTarget }> = ({ path, el, shown, t }) => {
   const prop = (k: string) => (v: unknown) => patchElement(path, { props: { [k]: v } }, `prop-${path}-${k}`);
-  // A key makes a run of keystrokes in one field one undo step.
-  const base = (fn: (e: DocElement) => void, key?: string, shelf?: ShelfRule) => patchBase(path, fn, key && `${key}-${path}`, shelf);
+  const base = (fn: (e: DocElement) => void) => patchBase(path, fn);
   // The theme's tones and the plugins', and the symbols the plugins registered: read as drawn, so a project's show.
   const tones = toneNames();
   const symbols = symbolNames();

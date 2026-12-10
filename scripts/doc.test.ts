@@ -168,6 +168,37 @@ describe('in step', () => {
     }
   });
 
+  test("a plugin's importer or exporter id that is taken stops the load, naming the plugin; so does an init that throws", () => {
+    write('vo-studio.config.ts', "export default { plugins: [{ name: 'meter', server: './meter.server.ts' }] };\n");
+    write('meter.server.ts', "export default { exporters: [{ id: 'subtitles.srt', label: 'My SRT', run: async () => [] }] };\n");
+    try {
+      const r = voStudio('check', 'T1');
+      assert.equal(r.code, 1, r.all);
+      assert.match(r.err, /^vo-studio: The server half of plugin meter could not be loaded: its exporter id subtitles\.srt is a core exporter’s: give it another$/m);
+      write('meter.server.ts', "export default { init() { throw new Error('boom in init'); } };\n");
+      assert.match(voStudio('check', 'T1').err, /^vo-studio: The server half of plugin meter \(its init\) could not be loaded: boom in init$/m);
+    } finally {
+      for (const f of ['vo-studio.config.ts', 'meter.server.ts']) rmSync(join(ROOT, f));
+    }
+  });
+
+  test('review settings that would do nothing are said: a tag nothing reads as one, a file of approved lines that is missing or has no rule', () => {
+    write('vo-studio.config.ts', "export default { review: { tag: '[DRAFT]', approvedLines: 'nope.md' } };\n");
+    try {
+      const r = voStudio('check', 'T1');
+      assert.equal(r.code, 0, r.all);
+      assert.match(r.err, /review\.tag "\[DRAFT\]" does not open with \[NEW VO and close with \], so the lines it tags are not read as drafts, and the tag is spoken\n/);
+      assert.match(r.err, /review\.approvedLines: nope\.md is missing, so it approves no lines\n/);
+      write('nope.md', 'A line.\n');
+      assert.match(voStudio('check', 'T1').err, /review\.approvedLines: nope\.md has no --- rule, and only the lines after the first one are read\n/);
+      write('nope.md', '# Mine\n\n---\nA line.\n');
+      write('vo-studio.config.ts', "export default { review: { tag: '[NEW VO: draft]', approvedLines: 'nope.md' } };\n");
+      assert.equal(voStudio('check', 'T1').err, '');
+    } finally {
+      for (const f of ['vo-studio.config.ts', 'nope.md']) rmSync(join(ROOT, f), { force: true });
+    }
+  });
+
   test('export writes what an exporter makes under out/export/<video>, and says which files', () => {
     const r = voStudio('export', 'T1', 'subtitles.srt');
     assert.equal(r.code, 0, r.all);
@@ -385,7 +416,7 @@ describe('check says what is out of step, scene by scene', () => {
 
   test('VO reworded, its cues on other words', () => {
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
-    assert.match(voStudio('check', 'T1').err, /^ {2}scene ladder: changed in the script since its staging was synced$/m);
+    assert.match(voStudio('check', 'T1').err, /^ {2}scene ladder: its staging no longer matches what the script times it to$/m);
   });
 
   test('what no render draws: a heading retitled, a hand-formatted file', () => {

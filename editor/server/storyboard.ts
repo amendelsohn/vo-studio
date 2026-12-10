@@ -35,7 +35,7 @@ export const outOfStep = (disk: LessonDoc, synced: LessonDoc): string[] => {
     if (!was) out.push(`scene ${id}: in the script, not in its staging`);
     else if (added.length || gone.length)
       out.push(`scene ${id}: ${[added.length ? `${cues(added)} in the script, not in its staging` : '', gone.length ? `${cues(gone)} in its staging, no longer in the script` : ''].filter(Boolean).join('; ')}`);
-    else if (!same(drawnScene(was), drawnScene(synced.scenes[id]))) out.push(`scene ${id}: changed in the script since its staging was synced`);
+    else if (!same(drawnScene(was), drawnScene(synced.scenes[id]))) out.push(`scene ${id}: its staging no longer matches what the script times it to`);
   }
   for (const id of disk.order) if (!synced.order.includes(id)) out.push(`scene ${id}: in the staging, no longer in the script`);
   return out.length ? out : ['the scenes are in another order in the script'];

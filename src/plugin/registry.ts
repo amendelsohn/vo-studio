@@ -124,17 +124,23 @@ export const checkDefs = (): readonly CheckDef[] => reg().checks;
 export const registeredFonts = (): readonly FontDef[] => reg().fonts;
 export const themeOverrides = (): Partial<ThemeTokens> => reg().theme;
 
+/** What a plugin's migration gave back, refused unless it is an object: one that forgets to return would empty every doc. */
+const migrated = (plugin: string, what: 'element' | 'param', out: unknown): Record<string, unknown> => {
+  if (out && typeof out === 'object' && !Array.isArray(out)) return out as Record<string, unknown>;
+  throw new Error(`plugin ${plugin}: migrate.${what} returned ${out === undefined ? 'nothing' : JSON.stringify(out)}, not the ${what === 'element' ? 'element' : 'parameter'} (a migration returns what it was given, changed or not)`);
+};
+
 /** A saved element as the plugins' migrations leave it (a renamed type, say). Runs each plugin's in the order listed. */
 export const migrateElementRaw = (raw: Record<string, unknown>): Record<string, unknown> => {
   let out = raw;
-  for (const p of reg().plugins) if (p.migrate?.element) out = p.migrate.element(out);
+  for (const p of reg().plugins) if (p.migrate?.element) out = migrated(p.name, 'element', p.migrate.element(out));
   return out;
 };
 
 /** A library doc's saved parameter as the plugins' migrations leave it. */
 export const migrateParamRaw = (raw: Record<string, unknown>): Record<string, unknown> => {
   let out = raw;
-  for (const p of reg().plugins) if (p.migrate?.param) out = p.migrate.param(out);
+  for (const p of reg().plugins) if (p.migrate?.param) out = migrated(p.name, 'param', p.migrate.param(out));
   return out;
 };
 

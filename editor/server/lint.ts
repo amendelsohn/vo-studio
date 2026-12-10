@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { AnyElement, CueRef, DocElement, InstanceEl, LibraryDoc, LessonDoc, SceneDoc, SceneTemplateDoc } from '../../src/doc/types';
 import { DEFAULT_ENTER, DEFAULT_STEP, applyProps, isCount, type CueClock } from '../../src/doc/render/state';
 import { slotOf, withSlot } from '../../src/doc/render/slots';
 import { plainText } from '../../src/doc/render/tones';
 import { contentCues } from '../../src/doc/cues';
 import { NEVER, isCoreElement, withOverride } from '../../src/doc/types';
-import { assetKind, backgroundDef, checkDefs, clipDef, elementDef, symbolDef } from '../../src/plugin/registry';
+import { assetKind, backgroundDef, checkDefs, clipDef, elementDef, registeredFonts, symbolDef } from '../../src/plugin/registry';
 import { clipId, flowOf } from '../../src/doc/flow';
 import { migrateLibraryDoc } from '../../src/doc/migrate';
 import type { CheckCtx, CheckDef } from '../../src/plugin/types';
@@ -345,6 +345,22 @@ export const lintLibrary = (): { errors: string[]; warnings: string[] } => {
     for (const e of t.elements ?? []) look(e, `library/${t.id}`, {});
     for (const p of found((c) => c.doc?.(t, ctx))) (p.level === 'error' ? errors : warnings).push(`library/${t.id}: ${p.message}`);
   }
+  // The editor shows a doc by the id inside its file, and saves, deletes and hashes it by the file's name.
+  const byId = new Map<string, string>();
+  for (const k of ['components', 'layouts', 'templates'])
+    for (const f of listJson(join(CONTENT, 'library', k))) {
+      let id: unknown;
+      try {
+        id = (readJson(f) as { id?: unknown }).id;
+      } catch {
+        continue; // said above
+      }
+      const at = `library/${k}/${basename(f)}`;
+      if (typeof id !== 'string') continue;
+      if (byId.has(id)) warnings.push(`${at}: ${byId.get(id)} has its id, ${id}, too, so the editor shows only one of them`);
+      else byId.set(id, at);
+      if (id !== basename(f, '.json')) warnings.push(`${at}: its id is ${id}, not ${basename(f, '.json')}, so the editor can't save or delete it: give the file and the id one name`);
+    }
   return { errors, warnings };
 };
 
@@ -377,6 +393,8 @@ export const lint = (lesson: LessonDoc, scenes?: string[]): { errors: string[]; 
       else warnings.push(`${where}: ${p.message}`);
     }
   };
+  // A font under public/ that isn't there fails every render, and the editor draws in another face without a word.
+  for (const f of registeredFonts()) if (!/^(https?:|data:|blob:|file:|\/)/.test(f.src) && !existsSync(join(PUBLIC, f.src))) errors.add(`fonts: ${f.family} loads public/${f.src}, which is missing`);
   /**
    * Assets, files and library docs in `els`, and on into instances as deep as the renderer draws them, each element
    * shown to the plugins' checks on the way. `path` names the instances on the way, `ids` is the same way by id.

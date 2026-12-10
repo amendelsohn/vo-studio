@@ -6,7 +6,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLibraryDoc } from '../../src/doc/migrate';
-import type { LessonDoc, Library, LibraryDoc, SceneTemplateDoc } from '../../src/doc/types';
+import { isCoreElement, type DocElement, type LessonDoc, type Library, type LibraryDoc, type SceneTemplateDoc } from '../../src/doc/types';
 import { hasOpenTag, isTagged } from '../../src/doc/vo';
 import type { Level } from '../shared/level';
 import { STAGES, normalizeChain, type VoChain } from '../shared/vo-chain';
@@ -21,7 +21,8 @@ import { approvals, becomeYours, heardUntagged, lineKey, newStrayPct, norm, prot
  */
 const LOCKED = process.env.VO_STUDIO_LOCKED === '1';
 import { listLessons, loadLesson, readSidecar, sha, sidecarPath, syncLesson } from './lessons';
-import { plugins, projectConfig } from '../../src/plugin/registry';
+import { elementDef, plugins, projectConfig } from '../../src/plugin/registry';
+import { makeElement } from '../src/doc-ops';
 import { assetLibrary, importers, loadProject, loadedProject, pluginExporters, projectPaths, readManifests } from './project';
 import { CORE_EXPORTERS, exportInput } from './exporters';
 import { serial } from './serial';
@@ -2236,6 +2237,17 @@ const pluginRoute = async (req: IncomingMessage, name: string, key: string, rest
   return fn({ method: req.method ?? 'GET', rest, query: new URL(req.url ?? '/', 'http://x').searchParams, body: parsed }, projectPaths(name));
 };
 
+/**
+ * An element an importer gave, filled in from a fresh one of its type: one without a field its type needs (a text with
+ * no words) breaks check and every render. One with no type isn't an element, and is left out; one of a type no plugin
+ * here makes is kept as given, for check to name.
+ */
+const imported = (e: unknown): DocElement[] => {
+  if (!e || typeof e !== 'object' || typeof (e as { type?: unknown }).type !== 'string') return [];
+  const el = e as DocElement;
+  return isCoreElement(el) || elementDef(el.type) ? [makeElement(el.type, el.x, el.y, el)] : [el];
+};
+
 /** Run an importer: its script is written as a new video's, with any staging it gave to start each scene from. */
 const runImporter = async (id: string, b: { text?: string; fileName?: string; videoId?: string; title?: string }) => {
   const found = (await importers()).find((x) => x.imp.id === id);
@@ -2264,7 +2276,7 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
   // Staging the importer gave: laid on the scenes the script's headings made, by scene id.
   if (got.scenes && Object.keys(got.scenes).length) {
     const loaded = loadLesson(lesson);
-    for (const [sid, sc] of Object.entries(got.scenes)) if (loaded.lesson.scenes[sid]) loaded.lesson.scenes[sid].elements = sc.elements as never;
+    for (const [sid, sc] of Object.entries(got.scenes)) if (loaded.lesson.scenes[sid]) loaded.lesson.scenes[sid].elements = (sc.elements ?? []).flatMap(imported);
     writeJson(sidecarPath(lesson), loaded.lesson);
   }
   return { lesson, script: repoRel(file) };
