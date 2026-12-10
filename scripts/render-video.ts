@@ -239,14 +239,17 @@ const joinChunks = async (keys: string[], dir: string, run: string, out: string,
   return key;
 };
 
-/** Frames and sound in a finished file, by counting its packets (no decode). */
-const probe = (file: string) => {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-count_packets', '-show_entries', 'stream=codec_type,nb_read_packets,duration', '-of', 'json', file], { encoding: 'utf8' });
-  const streams: { codec_type: string; nb_read_packets?: string; duration?: string }[] = JSON.parse(r.stdout || '{}').streams ?? [];
-  return {
-    frames: Number(streams.find((s) => s.codec_type === 'video')?.nb_read_packets ?? -1),
-    sound: Number(streams.find((s) => s.codec_type === 'audio')?.duration ?? -1),
-  };
+/**
+ * Frames and sound in a finished file: the frames as its header counts them (an mp4's lists every frame it holds), else
+ * by counting its packets, which reads the whole file (no decode).
+ */
+const probe = (file: string, count = false): { frames: number; sound: number } => {
+  const n = count ? 'nb_read_packets' : 'nb_frames';
+  const r = spawnSync('ffprobe', ['-v', 'error', ...(count ? ['-count_packets'] : []), '-show_entries', `stream=codec_type,${n},duration`, '-of', 'json', file], { encoding: 'utf8' });
+  const streams: ({ codec_type: string; duration?: string } & Record<string, string | undefined>)[] = JSON.parse(r.stdout || '{}').streams ?? [];
+  const frames = Number(streams.find((s) => s.codec_type === 'video')?.[n] ?? NaN);
+  if (!count && !(frames > 0)) return probe(file, true);
+  return { frames: Number.isNaN(frames) ? -1 : frames, sound: Number(streams.find((s) => s.codec_type === 'audio')?.duration ?? -1) };
 };
 
 /**
@@ -381,7 +384,8 @@ const main = async () => {
   if (unreadable.length) throw new Error(unreadable.join('\n'));
   if (scene) return renderScene(comp, outFile);
   // Before anything is drawn: without ffmpeg the chunks render and then can't be joined (a scene is drawn whole then).
-  if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
+  // Asked while the staging is checked, and waited for before anything is touched.
+  const ffmpegThere = new Promise<boolean>((done) => spawn('ffmpeg', ['-version'], { stdio: 'ignore' }).on('error', () => done(false)).on('exit', () => done(true)));
 
   // As the editor's renders refuse them: staging out of step with the script lacks what the script added, and an asset
   // or library doc that isn't there draws nothing.
@@ -389,6 +393,7 @@ const main = async () => {
   if (off.length) throw new Error(`${lessonId}: its staging is out of step with ${loaded.lesson.script}:\n${off.map((l) => `  ${l}`).join('\n')}\nRun \`vo-studio sync ${lessonId}\` or open it in the editor, then render again.`);
   const { errors } = lint(loaded.lesson);
   if (errors.length) throw new Error(`Not rendering ${comp}: ${errors.join('; ')}`);
+  if (!(await ffmpegThere)) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
 
   const dir = join(OUT, '.chunks', comp);
   mkdirSync(dir, { recursive: true });
@@ -439,9 +444,14 @@ const main = async () => {
   console.log('Bundling…');
   const run = diskRun('render-video');
   let browser: Browser | null = null;
+  // Opened while the code is bundled. A failure to open is said where it is waited for.
+  const opening = openChrome();
+  opening.catch(() => {});
+  let opened = false;
   try {
     const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-    browser = await openChrome();
+    opened = true;
+    browser = await opening;
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: browser });
     // Keyed by the video and library as the bundle has them: what the chunks draw, whatever is saved meanwhile.
     const { lesson, library } = composition.props as DocVideoProps;
@@ -607,6 +617,7 @@ const main = async () => {
     }
     console.log(`+ ${outFile} ${(statSync(outFile).size / 1e6).toFixed(1)} MB`);
   } finally {
+    if (!opened) browser = await opening.catch(() => null);
     if (browser) await browser.close({ silent: true }).catch(() => {});
     run.remove();
   }
