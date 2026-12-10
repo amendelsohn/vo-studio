@@ -51,6 +51,7 @@ export const whyOutOfStep = (disk: LessonDoc, synced: LessonDoc): string[] => {
   if (off.length) return off;
   const out: string[] = [];
   if (disk.script !== synced.script) out.push(`the script is ${synced.script} now; the staging names ${disk.script}`);
+  if (disk.title !== synced.title) out.push(`the title is "${synced.title}" now; the staging has "${disk.title}"`);
   for (const id of synced.order) {
     const was = disk.scenes[id];
     const now = synced.scenes[id];
@@ -89,7 +90,7 @@ export const storyboardLesson = (id: string): LoadedLesson & { warnings: string[
   if (off.length)
     throw new Error(
       [
-        `${id}: sidecar is out of step with ${loaded.lesson.script}, so its stills would not show the script as it is:`,
+        `${id}: its staging is out of step with ${loaded.lesson.script}, so its stills would not show the script as it is:`,
         ...off.map((l) => `  ${l}`),
         `Run \`vo-studio sync ${id}\` or open it in the editor, then make the storyboard again.`,
       ].join('\n'),

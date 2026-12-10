@@ -38,7 +38,7 @@ export const LESSONS: LessonDoc[] = all<unknown>(require.context('@vo-studio-pro
   try {
     return [migrateLesson(raw)];
   } catch (e) {
-    console.error(`content/videos: skipped a sidecar: ${(e as Error).message}`);
+    console.error(`content/videos: skipped a staging file: ${(e as Error).message}`);
     return [];
   }
 });

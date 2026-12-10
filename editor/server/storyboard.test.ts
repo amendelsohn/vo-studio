@@ -133,8 +133,9 @@ describe('the script, found as the editor finds it', () => {
   });
 
   test('a script named for its title alone: its title is its first heading, as that changes', async () => {
-    const { loadLesson, sidecarPath } = await import('./lessons');
+    const { loadLesson, readSidecar, sidecarPath } = await import('./lessons');
     const { writeJson } = await import('./paths');
+    const { whyOutOfStep } = await import('./storyboard');
     const body = '\n\n## S1 · Opening %%scene:opening%%\n\nHi there.\n';
     try {
       write('scripts/welcome.md', `# Welcome${body}`);
@@ -142,6 +143,8 @@ describe('the script, found as the editor finds it', () => {
       write('scripts/welcome.md', `# Welcome to VO Studio${body}`);
       assert.equal(loadLesson('welcome').lesson.title, 'Welcome to VO Studio');
       assert.equal(storyboardLesson('welcome').lesson.title, 'Welcome to VO Studio');
+      // What check prints for it: the title, not a layout no render draws.
+      assert.deepEqual(whyOutOfStep(readSidecar(sidecarPath('welcome')), loadLesson('welcome').lesson), ['the title is "Welcome to VO Studio" now; the staging has "Welcome"']);
     } finally {
       rmSync(sidecarPath('welcome'), { force: true });
     }
@@ -169,7 +172,7 @@ describe('a sidecar out of step with the script', () => {
   test('a new scene and a new cue: refused, naming both and the fix, and nothing written', () => {
     edit((t) => t.replace('is about three.', 'is about %%cue:three%%three.').replace('## Open flags', '## S3 · Recap %%scene:recap%%\n\nNow you know.\n\n## Open flags'));
     const why = refusal();
-    assert.match(why, /^T1: sidecar is out of step with scripts\/S1\/T1 Test Video\.md/);
+    assert.match(why, /^T1: its staging is out of step with scripts\/S1\/T1 Test Video\.md/);
     assert.match(why, /scene opening: @three in the script, not in its staging/);
     assert.match(why, /scene recap: in the script, not in its staging/);
     assert.match(why, /Run `vo-studio sync T1` or open it in the editor/);

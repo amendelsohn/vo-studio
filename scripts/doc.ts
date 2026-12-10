@@ -1,7 +1,7 @@
 /**
  * The project's videos from the command line.
  *
- *   vo-studio check [video]    exit 1 if a sidecar is out of step with its script
+ *   vo-studio check [video]    exit 1 if a staging is out of step with its script
  *   vo-studio sync [video]     bring sidecars in step and write them (a video named
  *                            with a script and no sidecar yet gets one)
  *   vo-studio list             videos, scenes, cue counts, lengths

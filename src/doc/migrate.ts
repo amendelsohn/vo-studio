@@ -32,7 +32,7 @@ type Raw = Omit<Partial<LessonDoc>, 'video'> & { video?: RawVideo };
 
 export const migrateLesson = (raw: unknown): LessonDoc => {
   const d = structuredClone(raw ?? {}) as Raw;
-  if (!d.id || typeof d.id !== 'string') throw new Error('video sidecar has no id');
+  if (!d.id || typeof d.id !== 'string') throw new Error('a video staging file has no id');
   if ((d.version ?? 1) > LESSON_VERSION) throw new Error(`video ${d.id} was saved by a newer editor (v${d.version}; this one reads up to v${LESSON_VERSION}): update VO Studio`);
   const frame = projectConfig().frame;
   d.fps ??= frame?.fps ?? 30;
