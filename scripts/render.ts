@@ -4,10 +4,9 @@
  * A video's stitched cut renders in cached chunks (render-video.ts): only what changed since the last render is drawn
  * again. `--master` is the publish render, at 4/3 the frame size. `--scene` renders one scene's composition straight.
  */
-import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { sceneComp, videoComp } from '../src/doc/comp-id';
-import { NODE_TS, OUT, PKG, PROJECT } from '../editor/server/paths';
+import { OUT, PKG, PROJECT } from '../editor/server/paths';
 import { listLessons, loadLesson } from '../editor/server/lessons';
 import { loadProject } from '../editor/server/project';
 
@@ -50,9 +49,12 @@ if (scene) {
 }
 // Where the command was run: a relative --out is from there, not from this package's folder.
 const from = process.env.VO_STUDIO_CWD ?? process.cwd();
-// The config's misspelt settings are said above, not again by the render.
-const env = { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, VO_STUDIO_SETTINGS_SAID: '1' };
 const comp = scene ? sceneComp(id, scene) : videoComp(id, master);
 const file = out ? resolve(from, out) : join(OUT, `${comp}.mp4`);
-const r = spawnSync(process.execPath, [...NODE_TS, join(PKG, 'scripts/render-video.ts'), comp, file, ...(fresh ? ['--fresh'] : [])], { cwd: PKG, stdio: 'inherit', env });
-process.exit(r.status ?? 1);
+// The render, in this process, as the editor starts it in its own: the project is loaded once, and a signal that
+// stops this command stops the render.
+process.env.VO_STUDIO_PKG = PKG;
+process.env.VO_STUDIO_PROJECT = PROJECT;
+process.argv = [...process.argv.slice(0, 2), comp, file, ...(fresh ? ['--fresh'] : [])];
+process.chdir(PKG);
+await import('./render-video');
