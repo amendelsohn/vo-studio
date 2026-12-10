@@ -228,7 +228,8 @@ const joinChunks = async (keys: string[], dir: string, run: string, out: string,
   const sound = join(dir, `${key}.m4a`);
   if (!existsSync(sound)) {
     const list = join(run, 'sound.txt');
-    writeFileSync(list, keys.map((k) => `file '${join(dir, `${k}.wav`)}'`).join('\n') + '\n');
+    // A quote in a path (a project in "The team's videos") ends the quoted name: it's written as '\''.
+    writeFileSync(list, keys.map((k) => `file '${join(dir, `${k}.wav`).replaceAll("'", "'\\''")}'`).join('\n') + '\n');
     const encoding = part(key, 'm4a');
     await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...soundArgs(), '-y', encoding], said, total, fps);
     renameSync(encoding, sound);

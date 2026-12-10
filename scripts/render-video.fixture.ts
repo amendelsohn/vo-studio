@@ -13,7 +13,7 @@ import { scratchDir } from '../editor/server/test-scratch';
 export const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const SCRATCH = scratchDir('render-video');
 // The project is one folder of the scratch, the fake Remotion and its notes beside it: nothing of the test is in the project.
-export const ROOT = join(SCRATCH.dir, 'project');
+export const ROOT = join(SCRATCH.dir, "the team's project");
 export const OUT = join(ROOT, 'out');
 export const REL = 'scripts/T1 Test Video.md';
 const SIDECAR = join(ROOT, 'content/videos/T1.json');
