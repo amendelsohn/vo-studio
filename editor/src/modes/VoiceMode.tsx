@@ -568,6 +568,8 @@ export const VoiceMode: React.FC = () => {
   // Set again below once there is a scene to record; until then the keys do nothing (never an old scene's handlers).
   keys.current = null;
   const starting = useRef(false);
+  /** The unseen file input the Upload… button opens. */
+  const uploadInput = useRef<HTMLInputElement>(null);
   // A word clicked on the prompter seeks to it: one handler for every render, so the prompter isn't drawn again for a new one.
   const seekRef = useRef<(i: number) => void>(() => undefined);
   const onSeek = React.useCallback((i: number) => seekRef.current(i), []);
@@ -899,10 +901,17 @@ export const VoiceMode: React.FC = () => {
           )}
           {/* On air: the record dot pulses for as long as the take runs. */}
           {recording && <span className="rec live" title="Recording" />}
-          <label className="small" style={{ cursor: 'pointer' }}>
-            <input type="file" accept="audio/*" style={{ display: 'none' }} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
-            <span className="chip" title="Upload a take of this scene from a file">Upload…</span>
-          </label>
+          {/* A button, reached with Tab as the others are, over the unseen file input. */}
+          <input ref={uploadInput} type="file" accept="audio/*" hidden onChange={(e) => {
+              const file = e.target.files?.[0];
+              // Emptied, so the same file chosen again is a change too.
+              e.target.value = '';
+              if (file) void upload(file);
+            }}
+          />
+          <button onClick={() => uploadInput.current?.click()} title="Upload a take of this scene from a file">
+            Upload…
+          </button>
           <button
             onClick={() => void align()}
             disabled={!scene.audio || !!busy || recording || !s.alignerReady || alignHides}

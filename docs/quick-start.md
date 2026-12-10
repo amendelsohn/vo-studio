@@ -132,7 +132,7 @@ Click **+** in the top bar (New video), type a title, and press Enter. VO Studio
 
 You can also write the script in any text editor. Save a `.md` file in `scripts/` with a `##` heading per scene, and it appears on the home page. The grammar is short; see [Script format](script-format.md).
 
-When you no longer need the sample, delete `scripts/welcome.md` and `content/videos/welcome.json`. The example plugin in `plugins/barchart.tsx` can go too, once you take it out of `vo-studio.config.ts`.
+When you no longer need the sample, delete `scripts/welcome.md`, `content/videos/welcome.json` and the sample's takes in `public/vo/welcome/`. The example plugin in `plugins/barchart.tsx` can go too, once you take it out of `vo-studio.config.ts`.
 
 ## Where next
 

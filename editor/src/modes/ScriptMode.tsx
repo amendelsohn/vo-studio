@@ -775,7 +775,7 @@ const SceneEditor: React.FC<{ sec: SceneSection; lit: string | null }> = ({ sec,
                     onRedo={redo}
                     readOnlyText={locked && isProtected(approvals, b)}
                     onBlocked={() =>
-                      flash('This line is protected in the locked editor (approved by the author, or not written here). Cues still go in at their words. To change the words, quote the line in Open flags with the change you propose.')
+                      flash('This line is protected in the locked editor (approved by the author, or not written here). Cues still go in at their words. To change the words, quote the line with the change you propose in a ## Notes or ## Open flags section, which is not voiced.')
                     }
                     onRefused={flash}
                     canUntag={!locked}
@@ -789,7 +789,7 @@ const SceneEditor: React.FC<{ sec: SceneSection; lit: string | null }> = ({ sec,
                   {/* The usual states, protected (locked) and approved, as a quiet mark in the left gutter; the ones to
                       act on as a chip over the paragraph. */}
                   {locked && isProtected(approvals, b) ? (
-                    <span className="approval gutter lock" role="img" aria-label="Protected" title="Protected: the locked editor can't change these words. Cues still go in, at their words; propose a change in Open flags.">
+                    <span className="approval gutter lock" role="img" aria-label="Protected" title="Protected: the locked editor can't change these words. Cues still go in, at their words; propose a change in a ## Notes or ## Open flags section.">
                       <LockGlyph />
                     </span>
                   ) : ap === 'approved' ? (
