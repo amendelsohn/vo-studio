@@ -159,6 +159,9 @@ const call = async <T>(method: string, url: string, body?: unknown, raw?: { data
       headers: { ...EDITOR_HEADER, ...(raw ? { 'Content-Type': raw.type } : body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: raw ? raw.data : json,
       ...(keepalive ? { keepalive: true } : {}),
+    }).catch(() => {
+      // No answer (the server stopped, or the connection dropped): the browser says only "Failed to fetch".
+      throw new Error("the editor's server didn't answer. Is `vo-studio editor` still running? Your edits stay here, and save once it's back");
     });
     const text = await res.text();
     let data: Record<string, unknown>;

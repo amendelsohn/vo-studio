@@ -296,7 +296,7 @@ describe('a save whose answer is lost', () => {
     loseNext = true;
     setX('r1', 250);
     await st().saveNow();
-    assert.deepEqual([st().save, st().saveError, xOnDisk('r1')], ['error', 'Failed to fetch', 250]);
+    assert.deepEqual([st().save, st().saveError, xOnDisk('r1')], ['error', "the editor's server didn't answer. Is `vo-studio editor` still running? Your edits stay here, and save once it's back", 250]);
     setX('r1', 260);
     await focus();
     await st().saveNow();
