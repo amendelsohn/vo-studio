@@ -1122,6 +1122,13 @@ export const ScriptMode: React.FC = () => {
                     {orphanName(o)}: {stagedText(o)}
                     {home ? `, timed to cues now in ${home.heading}` : ''}.
                   </div>
+                  {/* Its take is filed under its id: the marker put back keeps it, where Move keeps only the staging. */}
+                  {home && s.doc.lesson?.scenes[o.id]?.audio && (
+                    <div className="hint">
+                      It has a take. If {to}&apos;s marker was changed from <code>%%scene:{o.id}%%</code>, change it back to keep the take
+                      {o.elements > 0 || o.shots > 0 ? '; Move keeps only the staging' : ''}.
+                    </div>
+                  )}
                   <div className="row" style={{ gap: 6, marginTop: 4 }}>
                     {home && (o.elements > 0 || o.shots > 0) && (
                       <button className="small" onClick={() => moveOrphan(o.id)}>
