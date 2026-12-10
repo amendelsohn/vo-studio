@@ -2,7 +2,7 @@
 // project with its own scripts and sidecars. Run: node scripts/test.mjs scripts/doc.test
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +109,27 @@ describe('in step', () => {
     const r = voStudio('render', 'T1', '--scnee', 'opening');
     assert.equal(r.code, 2, r.all);
     assert.match(r.err, /^vo-studio render: unknown flag --scnee\nusage: vo-studio render /);
+  });
+
+  test("a command's --help prints the commands, and does nothing else: init --help made a project", () => {
+    const empty = join(ROOT, 'help-here');
+    mkdirSync(empty, { recursive: true });
+    try {
+      for (const args of [['init', '--help'], ['editor', '-h'], ['check', '--help']]) {
+        const r = voStudio('--project', empty, ...args);
+        assert.equal(r.code, 0, `${args.join(' ')}: ${r.all}`);
+        assert.match(r.out, /^vo-studio: script-first video editor/, args.join(' '));
+      }
+      assert.deepEqual(readdirSync(empty), []);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
+  test('the editor names a flag it does not know, rather than handing it to Vite', () => {
+    const r = voStudio('editor', '--lock');
+    assert.equal(r.code, 2, r.all);
+    assert.match(r.err, /^vo-studio: unknown flag --lock: vo-studio editor \[--port n\]/);
   });
 
   test("a word that is no command is taken for a plugin's, and with no such plugin it says so", () => {

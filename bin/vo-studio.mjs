@@ -30,7 +30,7 @@ const HELP = `vo-studio: script-first video editor
   vo-studio init [dir]            start a project in dir (default: here)
   vo-studio editor [--port n]     open the editor on this project (http://localhost:5180)
   vo-studio editor --locked       the agents' editor (port 5181): it won't change approved lines, and doesn't commit
-  vo-studio editor --host         open to other machines on your network: see docs/self-hosting.md
+  vo-studio editor --host         open to other machines on your network (--allow-host, --cert, --key): see docs/self-hosting.md
   vo-studio list [video]          the project's videos, their scenes and lengths
   vo-studio check [video]         is each video's staging in step with its script? is anything missing?
   vo-studio sync [video]          re-time staging after a script changed outside the editor
@@ -118,6 +118,13 @@ const has = (args, name) => {
   return true;
 };
 
+// A command's --help is this list: `init --help` made a project in the folder, and `editor --help` printed Vite's.
+const BUILT_IN = ['init', 'editor', 'list', 'check', 'sync', 'render', 'storyboard', 'export', 'vo', 'specimens', 'library', 'plugins', 'aligner'];
+if (BUILT_IN.includes(cmd) && rest.some((a) => a === '--help' || a === '-h')) {
+  console.log(HELP);
+  process.exit(0);
+}
+
 let code = 0;
 switch (cmd) {
   case undefined:
@@ -147,6 +154,8 @@ switch (cmd) {
     const key = flag(args, '--key');
     if (!cert !== !key) usage('--cert and --key go together: a certificate and its private key');
     for (const f of [cert, key]) if (f && !existsSync(resolve(f))) usage(`no such file: ${f}`);
+    // Anything else went to Vite, which threw its own stack trace for a mistyped flag, or served another folder.
+    if (args.length) usage(`unknown flag ${args.join(' ')}: vo-studio editor [--port n] [--locked] [--host [address]] [--allow-host name] [--cert file --key file]`);
     // `--host 127.0.0.1` is still this machine only: for a proxy on it (docs/self-hosting.md).
     if (host && !['localhost', '127.0.0.1', '::1', '[::1]'].includes(host.toLowerCase())) {
       const where = `port ${port ?? (locked ? 5181 : 5180)}`;
