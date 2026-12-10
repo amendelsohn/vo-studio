@@ -248,6 +248,12 @@ describe('migrations', () => {
     assert.deepEqual(migrateParamRaw({ name: 'a', kind: 'pic' }), { name: 'a', kind: 'first.pic', seen: 'first.pic' });
   });
 
+  test("one that returns no element is refused, naming its plugin: it would empty every doc it reads", () => {
+    installProject({ plugins: [{ name: 'forgets', migrate: { element: ((raw: Record<string, unknown>) => void (raw.type = 'new')) as never, param: (() => null) as never } }] });
+    assert.throws(() => migrateElementRaw({ id: 'e', type: 'old' }), /^Error: plugin forgets: migrate\.element returned nothing, not the element/);
+    assert.throws(() => migrateParamRaw({ name: 'a', kind: 'pic' }), /^Error: plugin forgets: migrate\.param returned null, not the parameter/);
+  });
+
   test('with no plugin that migrates, what is given comes back as it is', () => {
     installProject({ plugins: [full('alpha')] });
     const el = { id: 'e', type: 'text' };

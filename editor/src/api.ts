@@ -271,21 +271,28 @@ export const api = {
 
 /**
  * Poll until a job finishes. Gives up when the server no longer has the job (it
- * restarted), or after it has failed to answer for about ten seconds.
+ * restarted), or after it has failed to answer for about ten seconds. A poll
+ * costs the server well under a millisecond, so it asks often: the page learns a
+ * job has ended within a tenth of a second or so. `onTick` hears its progress at
+ * most every 700 ms (the page redraws for it), and its end at once.
  */
 export const waitForJob = async (id: string, onTick?: (j: Job) => void): Promise<Job> => {
-  let misses = 0;
+  let answered = Date.now();
+  let ticked = 0;
   for (;;) {
     try {
       const j = await api.job(id);
-      misses = 0;
-      onTick?.(j);
+      answered = Date.now();
+      if (j.status !== 'running' || answered - ticked >= 700) {
+        ticked = answered;
+        onTick?.(j);
+      }
       if (j.status !== 'running') return j;
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) throw e;
       // A reload of the server is a blip; a server that stays away is gone.
-      if (++misses >= 15) throw e;
+      if (Date.now() - answered >= 10_000) throw e;
     }
-    await new Promise((r) => setTimeout(r, 700));
+    await new Promise((r) => setTimeout(r, 150));
   }
 };

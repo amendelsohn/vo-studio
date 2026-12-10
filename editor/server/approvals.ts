@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { COMMENT_RE, TAG_RE, heardText, isTagged, lineWords } from '../../src/doc/vo';
@@ -879,7 +879,7 @@ export const newStrayPct = (before: string, next: string): StrayPct | undefined 
 const sampleLines = (): Set<string> => {
   const rel = projectConfig().review?.approvedLines;
   const file = rel ? join(PROJECT, rel) : null;
-  if (!file || !existsSync(file)) return new Set();
+  if (!file || !existsSync(file) || !statSync(file).isFile()) return new Set();
   const lines = readFileSync(file, 'utf8').split(/\r?\n/);
   const rule = lines.findIndex((l) => /^-{3,}\s*$/.test(l));
   return new Set(rule < 0 ? [] : lines.slice(rule + 1).map(norm).filter(Boolean));

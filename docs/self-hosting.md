@@ -43,7 +43,7 @@ To record in the editor from another device, serve it over https in one of the w
 
 ### A certificate of your own
 
-`--cert` and `--key` name a certificate and its private key, both PEM files, and the editor serves https.
+`--cert` and `--key` name a certificate and its private key, both PEM files, and the editor serves https. It also answers to the names the certificate is for, so those need no `--allow-host`.
 
 A self-signed certificate is enough at home. This makes one with OpenSSL for a machine called `box` at 192.168.1.230; put in your machine's name and address. It writes the two files to your home folder, outside the project, so they stay out of git.
 
@@ -62,7 +62,7 @@ If your devices are on [Tailscale](https://tailscale.com), it can give the machi
 
 ```sh
 tailscale cert --cert-file ~/box.crt --key-file ~/box.key box.example-tailnet.ts.net
-npx vo-studio editor --host --allow-host box.example-tailnet.ts.net --cert ~/box.crt --key ~/box.key
+npx vo-studio editor --host --cert ~/box.crt --key ~/box.key
 ```
 
 Open `https://box.example-tailnet.ts.net:5180` on any device in the tailnet, at home or away, without opening anything on your router. The certificate lasts 90 days: run `tailscale cert` again before then, and restart the editor. Tailscale's certificates are publicly logged, so the machine's Tailscale name becomes public.

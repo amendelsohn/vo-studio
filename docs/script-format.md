@@ -57,7 +57,7 @@ If the name opens with a token that has a digit in it, that token is the id and 
 
 For a file named after its title alone, a `# ` heading at the top of the file (before the first `##`) replaces the title, so you can spell it with capitals the file name does not have.
 
-An id is letters, digits and hyphens, nothing else. The New video dialog takes only those in its **Id** field, and the editor refuses to open a video whose file name gives an id with another character in it, such as the dot in `E1.2 Recap.md`. The id names the staging file (`content/videos/<id>.json`), the takes folder (`public/vo/<id>/`) and the rendered files, so renaming a script to a different id leaves all of those behind under the old one. Renaming only the title part of a coded file name (`E12 Bond yields.md` to `E12 Yields.md`) is safe. Two scripts that produce the same id are an error that `vo-studio check` reports.
+An id is letters, digits and hyphens, nothing else. The New video dialog takes only those in its **Id** field. In a file name's code, dots and underscores become hyphens: `E1.2 Recap.md` is video `E1-2`. The id names the staging file (`content/videos/<id>.json`), the takes folder (`public/vo/<id>/`) and the rendered files, so renaming a script to a different id leaves all of those behind under the old one. Renaming only the title part of a coded file name (`E12 Bond yields.md` to `E12 Yields.md`) is safe. Two scripts that produce the same id are an error that `vo-studio check` reports.
 
 ## The preamble
 

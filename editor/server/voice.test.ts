@@ -50,7 +50,8 @@ before(async () => {
   process.env.VO_STUDIO_PROJECT = ROOT;
   // An importer whose video is titled with the text it is given.
   write('vo-studio.config.ts', "export default { plugins: [{ name: 'imp', server: './imp.server.ts' }] };\n");
-  write('imp.server.ts', "export default { importers: [{ id: 'imp.title', label: 'Title', run: async ({ text }) => ({ title: text, markdown: '## S1 · One %%scene:one%%\\n\\nHello.\\n' }) }] };\n");
+  // Its staging: a text with no words, and something that is no element.
+  write('imp.server.ts', "export default { importers: [{ id: 'imp.title', label: 'Title', run: async ({ text }) => ({ title: text, markdown: '## S1 · One %%scene:one%%\\n\\nHello.\\n', scenes: { one: { elements: [{ id: 'x1', type: 'text', x: 100 }, { nope: 1 }] } } }) }] };\n");
   ({ loadLesson } = await import('./lessons'));
   const { handle } = await import('./api');
   srv = createServer((q, r) => void handle(q, r).then((ok: boolean) => ok || ((r.statusCode = 404), r.end())));
@@ -432,7 +433,9 @@ describe('a new video', () => {
     try {
       assert.equal(ok.status, 200, ok.error ?? '');
       assert.equal(ok.script, 'scripts/Rates- a primer-.md');
-      assert.ok(loadLesson(ok.lesson!).lesson.scenes.one);
+      // An element is filled in from a fresh one of its type, keeping what the importer gave; what is no element is left out.
+      const [el, ...rest] = loadLesson(ok.lesson!).lesson.scenes.one.elements as unknown as Record<string, unknown>[];
+      assert.deepEqual([el.id, el.type, el.x, el.y, el.text, rest.length], ['x1', 'text', 100, 540, 'Text', 0]);
     } finally {
       if (ok.script) rmSync(join(ROOT, ok.script), { force: true });
     }

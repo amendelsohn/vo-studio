@@ -1703,7 +1703,8 @@ const wrapBox = (stage: ParentNode | undefined, path: string) => {
 };
 
 /** Watch the text at `path` for its words wrapping onto more lines than its box holds, or off them: a run of the same edit (typing, a drag) is one watch. */
-const watchWrap = (path: string, coalesce?: string, now = Date.now()) => {
+const watchWrap = (path: string, coalesce?: string) => {
+  const now = Date.now();
   const key = wrapKey(path);
   const w = wrapWatch.get(key);
   if (w && coalesce !== undefined && w.coalesce === coalesce && now - w.at <= WRAP_WATCH_MS) w.at = now;

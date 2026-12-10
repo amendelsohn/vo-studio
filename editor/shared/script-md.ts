@@ -423,23 +423,8 @@ const parseLines = (md: string): Omit<ScriptDoc, 'eol'> => {
   // A heading inside a code fence, an HTML comment or a `%%` comment is hidden. Read top down, as Obsidian reads
   // them: whichever opens first holds the others off, so a fence inside a `%%` comment is hidden text and a `%%`
   // inside a fence is code. Only one that closes before the next marked heading counts (`closedLater`).
-  const heads: number[] = [];
-  let fence = false;
-  let comment = false;
-  let hidden = false;
-  lines.forEach((l, i) => {
-    if (comment) {
-      if (l.includes('-->')) comment = false;
-    } else if (fence) {
-      if (isFence(l)) fence = false;
-    } else if (hidden) hidden = openAfter(lines, i, true);
-    else if (isFence(l)) fence = closedLater(lines, i, isFence);
-    else if (opensComment(l)) comment = closedLater(lines, i, (x) => x.includes('-->'));
-    else {
-      if (/^## /.test(l)) heads.push(i);
-      hidden = openAfter(lines, i, false);
-    }
-  });
+  const shut = enclosed(lines);
+  const heads = lines.flatMap((l, i) => (!shut[i] && /^## /.test(l) ? [i] : []));
   const preamble = raws.slice(0, heads[0] ?? raws.length).join('\n');
   const sections: Section[] = [];
   // Ids written in the file are claimed first, so a new heading's slug can never take one.

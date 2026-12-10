@@ -113,6 +113,24 @@ export const bundleOptions = () => ({
   webpackOverride: webpackOverride as unknown as (c: object) => never,
 });
 
+/** A script esbuild reads, by its loader. */
+const CODE = /\.(?:[mc]?[jt]s|[jt]sx)$/;
+
+/**
+ * A script without its comments and spacing, as esbuild (Remotion's bundler's, which tsx shares) prints it: what it
+ * does, not how it is laid out. Its bytes when esbuild can't be had or can't read it.
+ */
+const asRuns = (f: string): string | Buffer => {
+  const src = readFileSync(f);
+  try {
+    const esbuild = createRequire(createRequire(join(PKG, 'package.json')).resolve('@remotion/bundler'))('esbuild') as { transformSync(code: string, o: { loader: string; minifyWhitespace: boolean }): { code: string } };
+    const ext = /\.([^.]+)$/.exec(f)![1];
+    return esbuild.transformSync(src.toString('utf8'), { loader: ext === 'tsx' || ext === 'jsx' ? ext : /ts$/.test(ext) ? 'ts' : 'js', minifyWhitespace: true }).code;
+  } catch {
+    return src;
+  }
+};
+
 /**
  * The code a render draws with, hashed: every file webpack read to build the bundle in `bundleDir` (the renderer, the
  * packages it takes in, the project's config and plugins and whatever they import: JSON, images, fonts, modules loaded
@@ -120,7 +138,8 @@ export const bundleOptions = () => ({
  * loader reads, and the renderer's version. Not the project's content/ (a chunk's key has what it draws), nor the rest
  * of public/ (compared with the last run's). A file no render draws with (a script, a plugin's server
  * half, a test, the docs) changes nothing; nor does a new version of this package, or a script or dependency added to
- * the project, since a package.json read to resolve imports counts only by the fields that resolve them. Each is named
+ * the project, since a package.json read to resolve imports counts only by the fields that resolve them, nor a comment
+ * or a blank line in the project's config or plugins, which count by what they do (`asRuns`). Each is named
  * from the package or the project, a package's own from its node_modules folder, never by where they are on the disk,
  * so the same code in another folder keeps the chunks.
  * Without the list, or with one that misses the entry point, the bundle itself: it holds the content too, so then
@@ -145,7 +164,9 @@ export const bundleCodeHash = (bundleDir: string): string => {
   const files = [...new Set([...read, ...shapers])].filter((f) => existsSync(f) && statSync(f).isFile());
   if (!files.includes(join(pkg, 'src', 'index.ts'))) return whole();
   // A package.json read to resolve imports, by what resolves them: a new version, script or dependency draws nothing new.
+  // The project's own code (its config, its plugins), as it runs: a comment or a blank line in it draws nothing new.
   const resolvesBy = (f: string) => {
+    if (CODE.test(f) && inside(project, f) && !inside(pkg, f) && !f.includes(`${sep}node_modules${sep}`)) return asRuns(f);
     if (basename(f) !== 'package.json' || shapers.includes(f) || imported.includes(f)) return readFileSync(f);
     try {
       const pkg = JSON.parse(readFileSync(f, 'utf8')) as Record<string, unknown>;

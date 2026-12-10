@@ -98,15 +98,26 @@ const stamp = (s: number, sep: ',' | '.') => {
   return `${p(Math.floor(ms / 3_600_000))}:${p(Math.floor(ms / 60_000) % 60)}:${p(Math.floor(ms / 1000) % 60)}${sep}${p(ms % 1000, 3)}`;
 };
 
-export const toSrt = (caps: Caption[]): string => caps.map((c, i) => `${i + 1}\n${stamp(c.from, ',')} --> ${stamp(c.to, ',')}\n${twoLines(c.text)}\n`).join('\n');
+/**
+ * A caption's text as each format can hold it. WebVTT escapes `&`, `<` and `>`. SRT has no escapes, and players read
+ * `<` as the start of a tag (`a < b and c > d` turns bold): there they become `‹` and `›`. Either way a `-->` in the
+ * words can't end the caption.
+ */
+const srtText = (text: string) => text.replace(/</g, '‹').replace(/>/g, '›');
+const vttText = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export const toVtt = (caps: Caption[]): string => `WEBVTT\n\n${caps.map((c) => `${stamp(c.from, '.')} --> ${stamp(c.to, '.')}\n${twoLines(c.text)}\n`).join('\n')}`;
+export const toSrt = (caps: Caption[]): string => caps.map((c, i) => `${i + 1}\n${stamp(c.from, ',')} --> ${stamp(c.to, ',')}\n${srtText(twoLines(c.text))}\n`).join('\n');
 
-/** The chapters of a video as a streaming site's description takes them: `0:00 Title` per scene. */
+export const toVtt = (caps: Caption[]): string => `WEBVTT\n\n${caps.map((c) => `${stamp(c.from, '.')} --> ${stamp(c.to, '.')}\n${vttText(twoLines(c.text))}\n`).join('\n')}`;
+
+/**
+ * The chapters of a video as a streaming site's description takes them: `0:00 Title` per scene. The first is at 0:00
+ * whatever comes before it (a cold open): a site ignores a list that starts later.
+ */
 export const toChapters = (input: ExportInput): string =>
   input.scenes
-    .map((sc) => {
-      const s = Math.floor(sc.start / input.fps);
+    .map((sc, i) => {
+      const s = i ? Math.floor(sc.start / input.fps) : 0;
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} ${sc.title}`;
     })
     .join('\n');

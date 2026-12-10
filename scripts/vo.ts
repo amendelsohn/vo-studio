@@ -12,6 +12,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { PUBLIC } from '../editor/server/paths';
+import { listLessons } from '../editor/server/lessons';
 import { loadProject } from '../editor/server/project';
 import { loudness, remakeTakes } from '../editor/server/vo-chain';
 
@@ -21,13 +22,18 @@ if (!lesson || !/^[A-Za-z0-9_-]+$/.test(lesson)) {
   process.exit(2);
 }
 const dir = join(PUBLIC, 'vo', lesson);
-if (!existsSync(join(dir, 'takes'))) {
-  console.error(`No takes for ${lesson} (${join(dir, 'takes')}).`);
-  process.exit(2);
-}
 
 const main = async () => {
   await loadProject();
+  const videos = listLessons().map((l) => l.id);
+  if (!videos.includes(lesson)) {
+    console.error(`No video ${lesson}. Videos: ${videos.join(', ') || 'none yet'}.`);
+    process.exit(2);
+  }
+  if (!existsSync(join(dir, 'takes'))) {
+    console.error(`No takes for ${lesson} (${join(dir, 'takes')}).`);
+    process.exit(2);
+  }
   const { made, failed } = await remakeTakes(lesson, true);
   for (const t of made) console.log(`  ${t.scene} ${t.id}${t.inUse ? ' (in use)' : ''}: ${(await loudness(join(dir, 'takes', `${t.scene}.${t.id}.m4a`))).toFixed(1)} LUFS`);
   for (const t of failed) console.error(`  ${t.scene} ${t.id}: not made again: ${t.error}`);

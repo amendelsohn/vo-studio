@@ -1,5 +1,4 @@
 import React from 'react';
-import { assetKinds } from '../../../src/plugin/registry';
 import { DocScene, cameraAt } from '../../../src/doc/DocScene';
 import { Canvas } from '../canvas/Canvas';
 import { extractToLibrary, saveSceneAsTemplate } from '../actions';
@@ -297,7 +296,7 @@ const StageMenu: React.FC<{ picked: boolean; sceneTitle: string }> = ({ picked, 
             role="menuitem"
             disabled={!picked}
             onClick={run(async () => {
-              const n = await askText('Name the new component', '', { hint: `The selection becomes a reusable component.${assetKinds().length ? ' The assets it shows become slots.' : ''}` });
+              const n = await askText('Name the new component', '', { hint: 'The selection becomes a reusable component.' });
               if (n) extractToLibrary('component', n);
             })}
             title="Turn the selected elements into a reusable component"
@@ -308,7 +307,7 @@ const StageMenu: React.FC<{ picked: boolean; sceneTitle: string }> = ({ picked, 
             role="menuitem"
             disabled={!picked}
             onClick={run(async () => {
-              const n = await askText('Name the new layout', '', { hint: `The selection becomes a full-frame layout.${assetKinds().length ? ' The assets it shows become slots.' : ''}` });
+              const n = await askText('Name the new layout', '', { hint: 'The selection becomes a full-frame layout.' });
               if (n) extractToLibrary('layout', n);
             })}
             title="Turn the selected elements into a reusable full-frame layout"

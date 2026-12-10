@@ -6,6 +6,8 @@
  * A request naming any other host is refused. That is what stops DNS rebinding: a web page whose own name was pointed
  * at this machine reaches the editor as same-origin, but under that name.
  */
+import { X509Certificate } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { hostname } from 'node:os';
 
@@ -37,12 +39,29 @@ export const makeHosts = (opts: { network: boolean; extra: string[]; machine: st
 /** An address `--host` may name that is still this machine only: for a proxy on it to reach. */
 export const isLoopbackAddress = (address: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(address.toLowerCase());
 
-/** As `vo-studio editor` started this server: `--host` sets VO_STUDIO_HOST, `--allow-host` VO_STUDIO_ALLOWED_HOSTS. */
+/** The DNS names a certificate is for, as a browser that trusts it is pointed at them. Not a wildcard's: it names no one host. */
+export const certNames = (pem: string | Buffer): string[] => {
+  try {
+    return (new X509Certificate(pem).subjectAltName ?? '').split(', ').flatMap((s) => /^DNS:([^*\s]+)$/.exec(s)?.[1] ?? []);
+  } catch {
+    return []; // not a certificate: Vite says so as it starts
+  }
+};
+
+/**
+ * As `vo-studio editor` started this server: `--host` sets VO_STUDIO_HOST, `--allow-host` VO_STUDIO_ALLOWED_HOSTS, and
+ * `--cert` VO_STUDIO_CERT, whose names it answers to as well.
+ */
 const listen = process.env.VO_STUDIO_HOST;
+const cert = process.env.VO_STUDIO_CERT;
 export const HOSTS = makeHosts({
   network: !!listen && !isLoopbackAddress(listen),
   // `--host box` listens on the address `box` resolves to, and answers to that name.
-  extra: [...(process.env.VO_STUDIO_ALLOWED_HOSTS ?? '').split(','), ...(listen && listen !== 'true' && !isLoopbackAddress(listen) && !isIP(listen) ? [listen] : [])],
+  extra: [
+    ...(process.env.VO_STUDIO_ALLOWED_HOSTS ?? '').split(','),
+    ...(listen && listen !== 'true' && !isLoopbackAddress(listen) && !isIP(listen) ? [listen] : []),
+    ...(cert ? certNames(readFileSync(cert)) : []),
+  ],
   machine: hostname(),
 });
 

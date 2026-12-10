@@ -2,7 +2,7 @@
 // the network (`--host`), and with names added (`--allow-host`). Run: node scripts/test.mjs editor/server/hosts.test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fromEditor, makeHosts, parseHost } from './hosts';
+import { certNames, fromEditor, makeHosts, parseHost } from './hosts';
 
 const local = makeHosts({ network: false, extra: [''], machine: 'Box' });
 const lan = makeHosts({ network: true, extra: [], machine: 'Box' });
@@ -72,4 +72,32 @@ test('behind a proxy, the API answers under its name whether or not the proxy pa
   assert.ok(fromEditor(proxied, { host: 'box.tail1234.ts.net', origin: 'https://box.tail1234.ts.net', port }));
   assert.ok(fromEditor(proxied, { host: 'localhost:5180', origin: 'https://box.tail1234.ts.net', port }));
   assert.ok(!fromEditor(proxied, { host: 'localhost:5180', origin: 'https://other.tail1234.ts.net', port }));
+});
+
+// A self-signed certificate for box, box.local, *.wild.test and 192.168.1.230 (no key: only its names are read).
+const CERT = [
+  '-----BEGIN CERTIFICATE-----',
+  'MIIDCjCCAfKgAwIBAgIUS/but0QFrJV3uaqm09CAG+Hz8kwwDQYJKoZIhvcNAQEL',
+  'BQAwDjEMMAoGA1UEAwwDYm94MB4XDTI2MTIxMDE4MDczMloXDTI2MTIxMTE4MDcz',
+  'MlowDjEMMAoGA1UEAwwDYm94MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKC',
+  'AQEA9CtAR0BlyASztF7SuUnHmkXscOUK1pvEsZgSgbTWFjY7o6ehtxrptr/Ete34',
+  'cT0GnjTQicB3MGxuQidZJjynfr7U09S3smGtYJ4F/HckqMVXE0FGpfzk/vjUfO7F',
+  '/sUXcaFi+6GTwvrNgwD/BA5GoD2qolRctP8Lo8bHWU5K2BoR7cit8C9FTwa98+pm',
+  'aSNLbpJk2AY89QBt1zH3FZ0gKH3rRfTX8axrVOGRQ2dgyWoHIW8u5YQcz/eDzfYU',
+  '08BL/K8K3Wht27PEBe0mA4IJjsMwBRTTRhfwgLGXwiftfS0mtJKlojBT5yY1oNM6',
+  'rHdqqPCbvaLqzoR6EG7B8JzkAwIDAQABo2AwXjAdBgNVHQ4EFgQU8pYiKfwsR08V',
+  'AUs9xZ5fPL49w+cwDwYDVR0TAQH/BAUwAwEB/zAsBgNVHREEJTAjggNib3iCCWJv',
+  'eC5sb2NhbIILKi53aWxkLnRlc3SHBMCoAeYwDQYJKoZIhvcNAQELBQADggEBAMes',
+  'DzUfKUidUUsQkkYRBMqand+0BWBwZpPASh2i3X7TwUzH0je+fZB2BpJodO7W6FvZ',
+  'pkwQ5FMQ09jYioayxVzUgShMUWmM+zrtpQH1BXEjAuHf+dmaWMOdCDmrU/aMt8lJ',
+  'MBy1wrRArFdtr+C5cwB5+PZs8zEkYhInh1Ew5CG/+6Y2MOUa+voqbu+y2K3JuY38',
+  'G05emety4n99S7+vNCnT5HHaYnc57Ierg8f/Z9yvK5sqmcUmuydyEfHwMj7QfOxz',
+  'nRktXOLLjTZMl49ZfVklsr7MBQNFUg5A0uq9yWl/z5WSXq2qFUB78Pb0M8yp/qVa',
+  'iHb/aCDdyWKbWAUC37M=',
+  '-----END CERTIFICATE-----',
+].join('\n');
+
+test("--cert: the editor answers to the DNS names the certificate is for, not to a wildcard's", () => {
+  assert.deepEqual(certNames(CERT), ['box', 'box.local']);
+  assert.deepEqual(certNames('not a certificate'), []);
 });

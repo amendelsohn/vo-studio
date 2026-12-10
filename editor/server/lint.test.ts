@@ -798,3 +798,34 @@ describe('the coded clips a video plays', () => {
     assert.deepEqual(lint(playing({ outro: 'test.outro' }), ['s']), { errors: [], warnings: [] });
   });
 });
+
+describe('fonts', () => {
+  test("one whose file under public/ is missing fails every render; a URL's, or one that is there, says nothing", () => {
+    pub('fonts/zz-here.woff2');
+    installProject({ plugins: [testPlugin], fonts: [{ family: 'Gone', src: 'fonts/zz-gone.woff2' }, { family: 'Here', src: 'fonts/zz-here.woff2' }, { family: 'Web', src: 'https://example.com/x.woff2' }] });
+    try {
+      assert.deepEqual(lint(lesson([])).errors, ['fonts: Gone loads public/fonts/zz-gone.woff2, which is missing']);
+    } finally {
+      installProject({ plugins: [testPlugin] });
+      rmSync(join(R, 'public/fonts'), { recursive: true });
+    }
+  });
+});
+
+describe("a library file's name and its id", () => {
+  test('a file whose id is not its name, and two files with one id, are said: the editor saves and deletes by file name, and shows one doc an id', () => {
+    const d = { version: 1, kind: 'layout', size: { w: 1920, h: 1080 }, cues: [], params: [], elements: [], name: 'n' };
+    writeFileSync(join(R, 'content/library/layouts/zz-renamed.json'), JSON.stringify({ ...d, id: 'zz-was' }));
+    writeFileSync(join(R, 'content/library/layouts/zz-copy.json'), JSON.stringify({ ...d, id: 'zz-minh' }));
+    try {
+      const w = lintLibrary().warnings.filter((x) => /zz-renamed|zz-copy/.test(x));
+      assert.deepEqual(w, [
+        'library/layouts/zz-copy.json: its id is zz-minh, not zz-copy, so the editor can\'t save or delete it: give the file and the id one name',
+        'library/layouts/zz-minh.json: library/layouts/zz-copy.json has its id, zz-minh, too, so the editor shows only one of them',
+        'library/layouts/zz-renamed.json: its id is zz-was, not zz-renamed, so the editor can\'t save or delete it: give the file and the id one name',
+      ]);
+    } finally {
+      for (const f of ['zz-renamed', 'zz-copy']) rmSync(join(R, `content/library/layouts/${f}.json`));
+    }
+  });
+});

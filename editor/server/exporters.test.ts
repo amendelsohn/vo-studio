@@ -106,6 +106,11 @@ describe('SRT and WebVTT', () => {
       `WEBVTT\n\n${['00:00:00.000 --> 00:00:01.500\nShort.\n', '00:01:01.033 --> 00:01:02.000\nSecond.\n', '01:02:03.500 --> 01:02:05.250\nPast the hour.\n'].join('\n')}`,
     );
   });
+  test("words that read as markup stay words: WebVTT escapes them, SRT (which has no escapes) swaps < and > for ‹ and ›", () => {
+    const text = 'If a < b & c > d, x --> y.';
+    assert.ok(toVtt([{ from: 0, to: 1, text }]).endsWith('\nIf a &lt; b &amp; c &gt; d, x --&gt; y.\n'));
+    assert.ok(toSrt([{ from: 0, to: 1, text }]).endsWith('\nIf a ‹ b & c › d, x --› y.\n'));
+  });
   test('a time is rounded to the millisecond, and never below zero', () => {
     assert.match(toSrt([{ from: -0.2, to: 0.9996, text: 'x' }]), /^1\n00:00:00,000 --> 00:00:01,000\n/);
     // A frame at 30 a second.
@@ -145,7 +150,10 @@ describe('chapters', () => {
     assert.equal(toChapters(input), ['0:00 S1 · Opening', '0:59 S2 · Middle', '1:01 S3 · A minute in', '75:07 S4 · Past the hour'].join('\n'));
   });
   test('by the frame rate of the video', () => {
-    assert.equal(toChapters({ ...video(scene([], { start: 600 })), fps: 60 }), '0:10 S1 · One');
+    assert.equal(toChapters({ ...video(scene([], { start: 0 }), scene([], { id: 'b', title: 'S2', start: 600 })), fps: 60 }), '0:00 S1 · One\n0:10 S2');
+  });
+  test('the first is at 0:00 though something plays before it (a cold open): a site ignores a list that starts later', () => {
+    assert.equal(toChapters(video(scene([], { start: 120 }), scene([], { id: 'b', title: 'S2', start: 600 }))), '0:00 S1 · One\n0:20 S2');
   });
 });
 

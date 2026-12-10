@@ -181,7 +181,7 @@ describe('a sidecar out of step with the script', () => {
 
   test('VO reworded with no new cue: refused, since its cues land elsewhere', () => {
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
-    assert.match(refusal(), /scene ladder: changed in the script since its staging was synced/);
+    assert.match(refusal(), /scene ladder: its staging no longer matches what the script times it to/);
   });
 
   test('a heading retitled: in step, since no render draws a heading; another change is refused naming only its scene', () => {
@@ -189,7 +189,7 @@ describe('a sidecar out of step with the script', () => {
     assert.ok(storyboardLesson('T1'));
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
     const why = refusal();
-    assert.match(why, /scene ladder: changed in the script since its staging was synced/);
+    assert.match(why, /scene ladder: its staging no longer matches what the script times it to/);
     assert.doesNotMatch(why, /scene opening/);
   });
 
