@@ -133,13 +133,13 @@ Renders a video to an MP4 in `out/`.
 npx vo-studio render welcome --master
 ```
 
-A whole-video render is made in chunks: each transition, and each stretch of a scene up to 30 seconds. The chunks are kept in `out/.chunks/`, so the next render redraws only what changed and joins the rest. A chunk that fails is tried up to three times in all, each time with fewer browser tabs. Changing a file in `public/` other than a take redraws every chunk. So does a change to the config file, or to the folder of a plugin that names an editor or server half.
+A whole-video render is made in chunks: each transition, and each stretch of a scene up to 30 seconds. The chunks are kept in `out/.chunks/`, so the next render redraws only what changed and joins the rest. The encoded sound is kept there too, so a render that changed only what the video shows doesn't encode the sound again. A chunk that fails is tried up to three times in all, each time with fewer browser tabs. Changing a file in `public/` other than a take redraws every chunk. So does a change to any code the render draws with: the config file, a plugin's drawing code, or what they import (packages, JSON, images, fonts). Code no render takes in, such as a plugin's server or editor half or a script of your own, changes nothing, nor does a new version, script or dependency in `package.json`.
 
 Use `--fresh` when you replaced a file in `public/` with another of the same size and timestamp: that is the one change the comparison cannot see.
 
 Before a whole-video render starts, the video is checked as `vo-studio check` checks it. A video out of step with its script, or with errors, is refused with the reason. A `--scene` render skips that check and draws the staging as saved; `--master` and `--fresh` have no effect on it.
 
-Renders need ffmpeg on the PATH to join the chunks. The first render on a machine downloads the headless browser Remotion draws with. On a machine that cannot download it, point `VO_STUDIO_BROWSER` at a `chrome-headless-shell` binary. `VO_STUDIO_CONCURRENCY` sets how many browser tabs draw at once. Both are in [Configuration](configuration.md#environment-variables).
+Renders need ffmpeg on the PATH to join the chunks. The first render on a machine downloads the headless browser Remotion draws with. On a machine that cannot download it, point `VO_STUDIO_BROWSER` at a `chrome-headless-shell` binary. `VO_STUDIO_CONCURRENCY` sets how many browser tabs draw at once, `VO_STUDIO_BROWSERS` how many browsers, and `VO_STUDIO_GL=angle` draws on the GPU, which may be faster. All four are in [Configuration](configuration.md#environment-variables).
 
 Only one render of the same video runs at a time. A render from the command line shares its chunks with the editor's Render button, but is not recorded on the editor's home page as the current render.
 
@@ -161,6 +161,8 @@ npx vo-studio storyboard welcome --width 1280
 ```
 
 Each cue's still is taken where its moves have settled, the same frame the Stage step parks on. Two cues that settle on the same frame share a still. Like a render, it refuses a video that is out of step or has errors, and lists the check's warnings at the top of the page.
+
+Stills are kept in `out/.storyboard/`, so the next run draws only the scenes whose staging changed. A change to a file in `public/` other than a take, or to code the render draws with, draws them all again, as it does a render's chunks. A file replaced with one of the same size and time isn't seen: delete `out/.storyboard/<video>/` to draw every still again.
 
 ## export
 
@@ -203,6 +205,8 @@ vo-studio specimens [--only id,id] [--width 640]
 ```
 
 Renders every doc in the library with its default slot values and writes `out/specimens/index.html`, a contact sheet grouped by folder, plus one full-size PNG per doc. With `--only`, it renders just those docs and writes `out/specimens/partial.html`, leaving the full sheet alone. `--width` is the width of the stills on the sheet, 64 to 1920.
+
+Stills are kept in `out/.specimens/`, so the next run draws only the docs that changed and those that draw them. A change to a file in `public/`, or to code the render draws with, draws them all again. Delete `out/.specimens/` to draw every doc again.
 
 ```sh
 npx vo-studio specimens --only cp-note,ly-steps

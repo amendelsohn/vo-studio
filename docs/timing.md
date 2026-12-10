@@ -74,7 +74,7 @@ In Stage, the place the playhead is parked decides what your next edit does.
 | parked on a cue, or anywhere after one | **Editing @cue** | records a move at that cue: the one parked on, or the last one the playhead has passed |
 | anywhere, in base mode | **Base mode** | changes the base state |
 
-Park on a cue by clicking its chip in the script beside the stage, clicking it on the timeline, pressing `,` or `.`, or using the arrows in the Cue tab. A cue on the scene's first word is at frame 0 too, so park on it to record a move there; at frame 0 with nothing parked, edits go to the base.
+Park on a cue by clicking its chip in the script beside the stage, clicking it on the timeline, pressing `,` or `.`, or using the arrows in the Cue tab. Parked on a cue, the playhead stops where that cue's changes have finished; `,` back past the first cue does the same for the start, so a title that fades in is in view. A cue on the scene's first word is at frame 0 too, so park on it to record a move there; at frame 0 with nothing parked, edits go to the base.
 
 Some details of this are worth knowing:
 

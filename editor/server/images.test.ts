@@ -172,6 +172,15 @@ describe('a commit', () => {
     assert.equal(r.status, 200, (await r.clone().json()).error);
   });
 
+  test("takes a picture only the project's own code names, as a coded clip would", async () => {
+    await send('end card.png', PNG(3));
+    write('plugins/end-card.tsx', "export const src = staticFile(`images/end-card.png`);\n");
+    const st = await status();
+    assert.ok(st.files.includes('public/images/end-card.png'), st.files.join(', '));
+    rmSync(join(ROOT, 'plugins'), { recursive: true, force: true });
+    rmSync(join(IMAGES, 'end-card.png'));
+  });
+
   test('of only an unused picture is nothing to commit', async () => {
     await send('stray.png', PNG(1));
     const r = await commit('content(T1): nothing');

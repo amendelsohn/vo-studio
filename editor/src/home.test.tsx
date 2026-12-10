@@ -5,7 +5,7 @@ import './test-browser';
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import React from 'react';
-import type { LessonStatus, SceneStatus, UnitStatus } from '../server/overview';
+import type { LeftBehind, LessonStatus, SceneStatus, UnitStatus } from '../server/overview';
 import { api, type ProjectInfo } from './api';
 import { Bar, Home, STEPS, allVideos } from './modes/Home';
 import { useStore } from './store';
@@ -98,10 +98,10 @@ describe('the page', () => {
   const text = (n: React.ReactNode): string =>
     Array.isArray(n) ? n.map(text).join('') : React.isValidElement(n) ? text((n.props as { children?: React.ReactNode }).children) : typeof n === 'string' || typeof n === 'number' ? String(n) : '';
   /** The homepage once the server has answered with `units` (or failed with `units`, an Error). */
-  const home = async (units: UnitStatus[] | Error) => {
+  const home = async (units: UnitStatus[] | Error, left: LeftBehind[] = []) => {
     api.overview = async () => {
       if (units instanceof Error) throw units;
-      return { vault: '', units };
+      return { vault: '', units, left };
     };
     const m = mountComponent(Home, {});
     const first = text(m.out);
@@ -226,6 +226,25 @@ describe('the page', () => {
     const bare = await home(UNITS);
     assert.doesNotMatch(bare.text(), /Plugins:/);
     bare.m.unmount();
+  });
+});
+
+describe('staging left behind', () => {
+  test("a sidecar no script claims is named, with the script it was made for and its takes; none, no line", async () => {
+    const was = api.overview;
+    api.overview = async () => ({ vault: null, units: UNITS, left: [{ id: 'how-yields-work', script: 'scripts/How Yields Work.md', takes: true }, { id: 'old', takes: false }] });
+    const m = mountComponent(Home, {});
+    await new Promise((r) => setTimeout(r, 0));
+    m.rerender({});
+    const lines = elementsIn(m.out).filter((e) => e.props.className === 'hint warn left-behind');
+    const text = (n: React.ReactNode): string =>
+      Array.isArray(n) ? n.map(text).join('') : React.isValidElement(n) ? text((n.props as { children?: React.ReactNode }).children) : typeof n === 'string' || typeof n === 'number' ? String(n) : '';
+    assert.deepEqual(lines.map(text), [
+      'how-yields-work: no script has this id now, so its staging and takes are left behind (content/videos/how-yields-work.json, public/vo/how-yields-work/). It was made for scripts/How Yields Work.md. Renamed it? A script whose name gives the id how-yields-work picks them up again.',
+      'old: no script has this id now, so its staging is left behind (content/videos/old.json). Renamed it? A script whose name gives the id old picks it up again.',
+    ]);
+    m.unmount();
+    api.overview = was;
   });
 });
 

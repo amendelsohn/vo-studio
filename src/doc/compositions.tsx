@@ -10,7 +10,7 @@ import { compName, sceneComp, videoComp } from './comp-id';
  *   Ed-<Video>-<scene>        one scene, at the video's frame size
  *   Ed-<Video>-Video          the stitched video, preview
  *   Ed-<Video>-Video-master     the master, at 4/3 the frame size (2560x1440 for 1920x1080)
- * Ids are what `remotion render` and `vo-studio storyboard` take, named in comp-id.ts.
+ * Ids are what scripts/render-video.ts and `vo-studio storyboard` take, named in comp-id.ts.
  */
 
 /** A video whose timing can't be computed is left out (and logged) rather than breaking every composition. */

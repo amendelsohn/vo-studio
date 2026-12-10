@@ -1,6 +1,8 @@
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { CONFIG_FILE, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { CONFIG_FILE, CONTENT, PKG, PROJECT, PUBLIC } from '../../editor/server/paths';
 
 /**
  * How a bundler (webpack for renders, Vite for the editor) is pointed at a
@@ -47,7 +49,26 @@ export const aliases = (): { find: string; exact: boolean; to: string }[] => [
   { find: 'vo-studio', exact: false, to: PKG },
 ];
 
-type WebpackConfig = { resolve?: { alias?: Record<string, string>; extensions?: string[]; symlinks?: boolean; modules?: string[] } } & Record<string, unknown>;
+type WebpackConfig = { resolve?: { alias?: Record<string, string>; extensions?: string[]; symlinks?: boolean; modules?: string[] }; plugins?: unknown[] } & Record<string, unknown>;
+
+/**
+ * Every file a bundle was built from, as webpack read them, listed beside it (for its code's hash), with the package.json
+ * files a module imports: webpack reads every other one only to resolve imports.
+ */
+const BUILT_FROM = 'vo-studio-files.json';
+
+type Compilation = { outputOptions: { path?: string }; fileDependencies: Iterable<string>; modules?: Iterable<{ resource?: string }> };
+const listBuiltFrom = {
+  apply: (compiler: { hooks: { afterEmit: { tap: (name: string, fn: (c: Compilation) => void) => void } } }) =>
+    compiler.hooks.afterEmit.tap('vo-studio', (c) => {
+      if (!c.outputOptions.path) return;
+      const imported = [...(c.modules ?? [])].map((m) => m.resource?.split('?')[0]).filter((f) => f && basename(f) === 'package.json');
+      writeFileSync(join(c.outputOptions.path, BUILT_FROM), JSON.stringify({ files: [...c.fileDependencies], imported }));
+    }),
+};
+
+/** What webpack takes from a package.json it reads to resolve an import: not its version, scripts or dependencies. */
+const RESOLVES = ['name', 'type', 'main', 'module', 'browser', 'exports', 'imports', 'sideEffects'];
 
 /** The override every Remotion bundle of a project takes. */
 export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
@@ -62,11 +83,72 @@ export const webpackOverride = <T extends WebpackConfig>(config: T): T => ({
     // without installing anything, and a plugin that has its own React or Remotion gets this one, since two break.
     modules: [...packageModules(), ...(config.resolve?.modules ?? ['node_modules'])],
   },
+  plugins: [...(config.plugins ?? []), listBuiltFrom],
 });
 
-/** The options every `bundle()` of a project takes: this package's entry, the project's public folder. */
+/**
+ * The options every `bundle()` of a project takes: this package's entry, the project's public folder, linked into the
+ * bundle rather than copied (the takes alone are hundreds of MB, in a tmp that may be RAM).
+ */
 export const bundleOptions = () => ({
   entryPoint: join(PKG, 'src', 'index.ts'),
   publicDir: PUBLIC,
-  webpackOverride: webpackOverride as unknown as (c: never) => never,
+  symlinkPublicDir: true,
+  webpackOverride: webpackOverride as unknown as (c: object) => never,
 });
+
+/**
+ * The code a render draws with, hashed: every file webpack read to build the bundle in `bundleDir` (the renderer, the
+ * packages it takes in, the project's config and plugins and whatever they import: JSON, images, fonts, modules loaded
+ * later, a manifest.json in public/ found by require.context), this file, which sets webpack up, the tsconfig.json its
+ * loader reads, and the renderer's version. Not the project's content/ (a chunk's key has what it draws), nor the rest
+ * of public/ (compared with the last run's). A file no render draws with (a script, a plugin's server
+ * half, a test, the docs) changes nothing; nor does a new version of this package, or a script or dependency added to
+ * the project, since a package.json read to resolve imports counts only by the fields that resolve them. Each is named
+ * from the package or the project, a package's own from its node_modules folder, never by where they are on the disk,
+ * so the same code in another folder keeps the chunks.
+ * Without the list, or with one that misses the entry point, the bundle itself: it holds the content too, so then
+ * every save renders every chunk again, which is slow but never wrong.
+ */
+export const bundleCodeHash = (bundleDir: string): string => {
+  const h = createHash('sha256');
+  const whole = () => h.update(readFileSync(join(bundleDir, 'bundle.js'))).digest('hex');
+  const list = join(bundleDir, BUILT_FROM);
+  if (!existsSync(list)) return whole();
+  const inside = (root: string, f: string) => {
+    const rel = relative(root, f);
+    return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : null;
+  };
+  // Webpack lists files where they really are, so a project named through a link is compared where it really is.
+  const [content, project, pkg] = [CONTENT, PROJECT, PKG].map((d) => (existsSync(d) ? realpathSync(d) : d));
+  // This file; the tsconfig.json Remotion's loader reads beside the entry point's package.json (jsx and the like), which
+  // webpack doesn't list; and the renderer's version.
+  const shapers = [join(pkg, 'scripts/lib/bundler.ts'), join(pkg, 'tsconfig.json'), createRequire(join(pkg, 'package.json')).resolve('@remotion/renderer/package.json')];
+  const { files: listed = [], imported = [] } = JSON.parse(readFileSync(list, 'utf8')) as { files?: string[]; imported?: string[] };
+  const read = listed.filter((f) => !inside(content, f));
+  const files = [...new Set([...read, ...shapers])].filter((f) => existsSync(f) && statSync(f).isFile());
+  if (!files.includes(join(pkg, 'src', 'index.ts'))) return whole();
+  // A package.json read to resolve imports, by what resolves them: a new version, script or dependency draws nothing new.
+  const resolvesBy = (f: string) => {
+    if (basename(f) !== 'package.json' || shapers.includes(f) || imported.includes(f)) return readFileSync(f);
+    try {
+      const pkg = JSON.parse(readFileSync(f, 'utf8')) as Record<string, unknown>;
+      return JSON.stringify(RESOLVES.map((k) => pkg[k] ?? null));
+    } catch {
+      return readFileSync(f);
+    }
+  };
+  const name = (f: string) => {
+    const nm = f.lastIndexOf(`${sep}node_modules${sep}`);
+    if (nm >= 0) return f.slice(nm + 1);
+    const own = inside(project, f);
+    if (own) return `project/${own}`;
+    const ours = inside(pkg, f);
+    return ours ? `vo-studio/${ours}` : f;
+  };
+  // Two copies of a package share names: those go in the order of where they are, not the order webpack read them.
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const named = files.map((f) => [name(f), f] as const).sort(([a, f], [b, g]) => order(a, b) || order(f, g));
+  for (const [n, f] of named) h.update(n).update('\0').update(resolvesBy(f)).update('\0');
+  return h.digest('hex');
+};

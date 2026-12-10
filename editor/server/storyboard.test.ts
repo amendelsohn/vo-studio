@@ -3,7 +3,7 @@
 // Run: node scripts/test.mjs editor/server/storyboard.test
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -828,7 +828,7 @@ describe("the page's own words", () => {
 /**
  * The render scripts with Remotion stubbed by a loader hook. bundle() puts a file where it was asked to put the bundle,
  * or, asked nowhere, in a directory of its own (Remotion's is in tmp, the stub's in the scratch project), and prints
- * where. getCompositions() finds nothing, or throws with STUB=throw. With STUB=hang the bundle never finishes.
+ * where. getCompositions() and selectComposition() find nothing, or throw with STUB=throw. With STUB=hang the bundle never finishes.
  */
 describe("the render scripts' bundle", () => {
   const STUBS = join(ROOT, '.stub-remotion');
@@ -850,8 +850,13 @@ export const getCompositions = async () => {
   if (process.env.STUB === 'throw') throw new Error('stub: no compositions');
   return [];
 };
+export const selectComposition = async ({ id }) => {
+  if (process.env.STUB === 'throw') throw new Error('stub: no compositions');
+  throw new Error('Error: Could not find composition with ID ' + id + '. Available compositions: ');
+};
 export const openBrowser = async () => ({ close: async () => {} });
 export const renderStill = async () => {};
+export const renderFrames = async () => {};
 `,
     );
     writeFileSync(
@@ -903,4 +908,155 @@ export const renderStill = async () => {};
       }
     });
   }
+});
+
+/**
+ * The storyboard with Remotion stubbed: each scene of the sidecar on disk is a composition, and renderFrames hands back
+ * a still naming its composition and frame, noting each in CALLS.
+ */
+describe("the storyboard's stills, kept between runs", () => {
+  const STUBS = join(ROOT, '.stub-stills');
+  const CALLS = join(STUBS, 'calls');
+  const KEPT = join(ROOT, 'out/.storyboard/T1');
+  before(() => {
+    mkdirSync(STUBS, { recursive: true });
+    writeFileSync(
+      join(STUBS, 'remotion.mjs'),
+      `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
+export const openBrowser = async () => ({ close: async () => {} });
+export const selectComposition = async ({ id }) => {
+  const lesson = JSON.parse(readFileSync(${JSON.stringify(SIDECAR)}, 'utf8'));
+  const scene = id.slice('Ed-T1-'.length);
+  if (!lesson.scenes[scene]) throw new Error('Error: Could not find composition with ID ' + id);
+  const library = { components: {}, layouts: {}, templates: {} };
+  return { id, width: 1920, height: 1080, fps: lesson.fps, durationInFrames: lesson.scenes[scene].timing.end, props: { scene: lesson.scenes[scene], library } };
+};
+export const renderFrames = async ({ composition, frames, onFrameBuffer }) => {
+  for (const f of frames) {
+    appendFileSync(${JSON.stringify(CALLS)}, composition.id + ' ' + f + '\\n');
+    onFrameBuffer(Buffer.from(composition.id + ' ' + f), f);
+  }
+};
+`,
+    );
+    writeFileSync(
+      join(STUBS, 'hooks.mjs'),
+      `export const resolve = (spec, ctx, next) =>
+  spec === '@remotion/bundler' || spec === '@remotion/renderer' ? { url: new URL('./remotion.mjs', import.meta.url).href, shortCircuit: true } : next(spec, ctx);
+`,
+    );
+    writeFileSync(join(STUBS, 'register.mjs'), `import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n`);
+  });
+  beforeEach(() => rmSync(join(ROOT, 'out'), { recursive: true, force: true }));
+
+  /** A run of the storyboard on T1: the stills it drew, and the page. */
+  const run = () => {
+    rmSync(CALLS, { force: true });
+    const argv = [...nodeTs, '--import', pathToFileURL(join(STUBS, 'register.mjs')).href, join(PKG, 'scripts/storyboard.mjs'), 'T1'];
+    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const drawn = existsSync(CALLS) ? readFileSync(CALLS, 'utf8').trim().split('\n') : [];
+    const page = readFileSync(join(ROOT, 'out/storyboard/T1.html'), 'utf8').replace(/Generated [^<]* from/, 'Generated from');
+    return { drawn, page, out: r.stdout };
+  };
+  const kept = () => readdirSync(KEPT).filter((f) => f.endsWith('.jpg')).sort();
+
+  test('a second run draws nothing and makes the same page; an edit to one scene draws that scene alone', () => {
+    const first = run();
+    assert.ok(first.drawn.some((d) => d.startsWith('Ed-T1-opening ')) && first.drawn.some((d) => d.startsWith('Ed-T1-ladder ')), first.drawn.join('; '));
+    assert.equal(kept().length, first.drawn.length);
+    const again = run();
+    assert.deepEqual(again.drawn, []);
+    assert.equal(again.page, first.page);
+    assert.match(again.out, new RegExp(`\\(${first.drawn.length} stills, ${first.drawn.length} kept from earlier runs\\)`));
+    const lesson = JSON.parse(readFileSync(SIDECAR, 'utf8'));
+    lesson.scenes.ladder.background = { kind: 'solid', color: '#123456' };
+    writeFileSync(SIDECAR, JSON.stringify(lesson));
+    const edited = run();
+    assert.deepEqual(edited.drawn, first.drawn.filter((d) => d.startsWith('Ed-T1-ladder ')));
+    // The ladder's earlier stills are gone: the folder holds this storyboard's.
+    assert.equal(kept().length, first.drawn.length);
+  });
+
+  test('a file in public/ changed since draws every still again; one added draws none', () => {
+    mkdirSync(join(ROOT, 'public/images'), { recursive: true });
+    writeFileSync(join(ROOT, 'public/images/a.png'), 'PNG');
+    const first = run();
+    writeFileSync(join(ROOT, 'public/images/b.png'), 'PNG');
+    assert.deepEqual(run().drawn, []);
+    writeFileSync(join(ROOT, 'public/images/a.png'), 'PNG, longer');
+    const changed = run();
+    assert.deepEqual(changed.drawn, first.drawn);
+    assert.match(changed.out, /^public\/images\/a\.png changed since the last storyboard, so every still is drawn again\.$/m);
+    rmSync(join(ROOT, 'public/images'), { recursive: true });
+  });
+});
+
+/**
+ * The specimen sheet with Remotion stubbed: each doc of LIB (a JSON file the test edits) is a composition, and
+ * renderStill writes a still naming its composition, noting each in CALLS.
+ */
+describe("the specimens' stills, kept between runs", () => {
+  const STUBS = join(ROOT, '.stub-specimens');
+  const CALLS = join(STUBS, 'calls');
+  const LIB = join(STUBS, 'library.json');
+  const library = (chip: string) => ({
+    components: { 'cp-chip': { id: 'cp-chip', kind: 'component', name: 'Chip', elements: [{ type: 'text', text: chip }] } },
+    layouts: { 'ly-row': { id: 'ly-row', kind: 'layout', name: 'Row', elements: [{ type: 'instance', component: 'cp-chip' }] }, 'ly-plain': { id: 'ly-plain', kind: 'layout', name: 'Plain', elements: [] } },
+    templates: {},
+  });
+  before(() => {
+    mkdirSync(STUBS, { recursive: true });
+    writeFileSync(
+      join(STUBS, 'remotion.mjs'),
+      `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+export const bundle = async ({ outDir }) => (mkdirSync(outDir, { recursive: true }), writeFileSync(join(outDir, 'bundle.js'), ''), outDir);
+export const openBrowser = async () => ({ close: async () => {} });
+export const getCompositions = async () => {
+  const library = JSON.parse(readFileSync(${JSON.stringify(LIB)}, 'utf8'));
+  const docs = [...Object.values(library.components), ...Object.values(library.layouts)];
+  return docs.map((doc) => ({ id: 'Lib-' + doc.id, width: 1920, height: 1080, fps: 30, durationInFrames: 30, props: { doc, library } }));
+};
+export const renderStill = async ({ composition, output }) => {
+  appendFileSync(${JSON.stringify(CALLS)}, composition.id + '\\n');
+  writeFileSync(output, composition.id);
+};
+`,
+    );
+    writeFileSync(
+      join(STUBS, 'hooks.mjs'),
+      `export const resolve = (spec, ctx, next) =>
+  spec === '@remotion/bundler' || spec === '@remotion/renderer' ? { url: new URL('./remotion.mjs', import.meta.url).href, shortCircuit: true } : next(spec, ctx);
+`,
+    );
+    writeFileSync(join(STUBS, 'register.mjs'), `import { register } from 'node:module';\nregister('./hooks.mjs', import.meta.url);\n`);
+  });
+  beforeEach(() => rmSync(join(ROOT, 'out'), { recursive: true, force: true }));
+
+  /** A run of the specimens on LIB: the docs it drew (each drawn twice, full size and as a thumbnail). */
+  const run = (chip: string, args: string[] = []) => {
+    writeFileSync(LIB, JSON.stringify(library(chip)));
+    rmSync(CALLS, { force: true });
+    const argv = [...nodeTs, '--import', pathToFileURL(join(STUBS, 'register.mjs')).href, join(PKG, 'scripts/specimens.mjs'), ...args];
+    const r = spawnSync(process.execPath, argv, { cwd: PKG, encoding: 'utf8', env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: ROOT } });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const drawn = existsSync(CALLS) ? [...new Set(readFileSync(CALLS, 'utf8').trim().split('\n'))].sort() : [];
+    return { drawn, out: r.stdout };
+  };
+
+  test('a second run draws nothing; an edit to one doc draws it and the docs that draw it; --only keeps the rest', () => {
+    assert.deepEqual(run('Attack').drawn, ['Lib-cp-chip', 'Lib-ly-plain', 'Lib-ly-row']);
+    const again = run('Attack');
+    assert.deepEqual(again.drawn, []);
+    assert.match(again.out, /\(3 docs, 3 kept from earlier runs\)/);
+    for (const id of ['cp-chip', 'ly-plain', 'ly-row']) assert.equal(readFileSync(join(ROOT, `out/specimens/${id}.png`), 'utf8'), `Lib-${id}`);
+    assert.deepEqual(run('Hit').drawn, ['Lib-cp-chip', 'Lib-ly-row']);
+    // The earlier chip's stills are gone: the folder holds this library's.
+    assert.equal(readdirSync(join(ROOT, 'out/.specimens')).filter((f) => /\.(png|jpeg)$/.test(f)).length, 6);
+    assert.deepEqual(run('Block', ['--only', 'ly-plain']).drawn, []);
+    assert.deepEqual(run('Hit').drawn, []);
+  });
 });

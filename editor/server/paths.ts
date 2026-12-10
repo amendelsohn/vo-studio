@@ -16,8 +16,8 @@ import { onInstall, projectConfig } from '../../src/plugin/registry';
  * A project keeps its scripts in `scripts/` (or wherever its config says), staging in `content/videos/`, the library in
  * `content/library/`, what videos draw from in `public/`, and renders in `out/`.
  */
-// `VO_STUDIO_PKG` first: Remotion's command line compiles its config file (and this with it) to a format with no
-// `import.meta`, so there the launcher has to say where the package is.
+// `VO_STUDIO_PKG` first: the launcher and the server name the package for the scripts they start, and the tests name a
+// stand-in for it.
 export const PKG = process.env.VO_STUDIO_PKG ? resolve(process.env.VO_STUDIO_PKG) : resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const PROJECT = resolve(process.env.VO_STUDIO_PROJECT || process.cwd());
 
@@ -54,11 +54,10 @@ export const ALIGNER_UV_ENV = { UV_PROJECT_ENVIRONMENT: ALIGNER_ENV };
 export const alignerInstalled = () =>
   existsSync(join(ALIGNER, 'align.py')) && (existsSync(join(ALIGNER_ENV, 'bin', 'python')) || existsSync(join(ALIGNER_ENV, 'Scripts', 'python.exe')));
 const pkgRequire = createRequire(join(PKG, 'package.json'));
-/** tsx's loader (to run a script of this package as TypeScript) and Remotion's command line, by file: a child process's folder isn't this one. */
+/** tsx's loader (to run a script of this package as TypeScript), by file: a child process's folder isn't this one. */
 export const TSX = pathToFileURL(join(dirname(pkgRequire.resolve('tsx/package.json')), 'dist/loader.mjs')).href;
 /** The flags that run one of this package's scripts as TypeScript, resolving a project's imports as bin/hooks.mjs does. */
 export const NODE_TS = ['--import', TSX, '--import', pathToFileURL(join(PKG, 'bin/hooks.mjs')).href];
-export const REMOTION = join(dirname(pkgRequire.resolve('@remotion/cli/package.json')), 'remotion-cli.js');
 
 /** The project's config file, if it has one. */
 export const CONFIG_FILE = ['vo-studio.config.ts', 'vo-studio.config.tsx', 'vo-studio.config.mts', 'vo-studio.config.js', 'vo-studio.config.mjs'].map((f) => join(PROJECT, f)).find((f) => existsSync(f)) ?? null;

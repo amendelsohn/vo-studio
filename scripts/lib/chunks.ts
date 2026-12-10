@@ -16,7 +16,7 @@
  * chunk again (render-video.ts compares them with the last run's), and so does --fresh.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { drawnScene } from '../../editor/server/overview';
 import { clipStarts, videoDuration } from '../../src/doc/flow';
@@ -83,14 +83,16 @@ export interface PlanInput {
   /** The composition's frame: 1920x1080 for Ed-<Video>-Video, 2560x1440 for -master. */
   width: number;
   height: number;
-  /** codeHash() of the renderer. */
+  /** bundleCodeHash() of the render's bundle (scripts/lib/bundler.ts). */
   code: string;
+  /** How the browser draws, when not Chrome's default (render-settings.ts GL). */
+  gl?: string;
   /** Each take a scene plays (`scene.audio.src`), by its sha256; null for one that isn't there. */
   takes: Record<string, string | null>;
 }
 
 /** The video's chunks in order, with its length. Their lengths add up to it. */
-export const planChunks = ({ lesson, library, width, height, code, takes }: PlanInput): { total: number; chunks: Chunk[] } => {
+export const planChunks = ({ lesson, library, width, height, code, gl, takes }: PlanInput): { total: number; chunks: Chunk[] } => {
   const total = videoDuration(lesson);
   const clips = clipStarts(lesson);
   const keys = clips.map((c) => clipKey(lesson, c.clip.ref, library, takes));
@@ -126,7 +128,7 @@ export const planChunks = ({ lesson, library, width, height, code, takes }: Plan
     chunks.push({
       from: a,
       to: b,
-      key: sha256(JSON.stringify({ encode: ENCODE, width, height, fps: lesson.fps, code, parts })),
+      key: sha256(JSON.stringify({ encode: ENCODE, width, height, fps: lesson.fps, code, parts, ...(gl ? { gl } : {}) })),
       label,
       scenes: shown.filter((r) => !r.startsWith('comp:')),
     });
@@ -142,30 +144,6 @@ const walk = (dir: string, keep: (rel: string) => boolean, root = dir, out: stri
     else if (e.isFile() && keep(rel)) out.push(rel);
   }
   return out;
-};
-
-/**
- * The renderer's code, hashed: src/ (tests aside), its package manifest, and the project's own (its config, its plugins). Any change to it renders every chunk
- * again: what a component change draws differently can't be told from the files.
- */
-export const codeHash = (renderer: string, also: string[] = []): string => {
-  const h = createHash('sha256');
-  // The project's own code: its config, and each plugin's source where that is a folder to read (`also`).
-  for (const dir of also) {
-    if (!existsSync(dir)) continue;
-    if (statSync(dir).isFile()) {
-      h.update(dir).update('\0').update(readFileSync(dir)).update('\0');
-      continue;
-    }
-    for (const rel of walk(dir, (r) => !/(^|\/)(node_modules|\.[^/]+|out|public|content|library)\//.test(r) && /\.(tsx?|mjs|json)$/.test(r) && !/\.test\.[cm]?tsx?$/.test(r)).sort())
-      h.update(join(dir, rel)).update('\0').update(readFileSync(join(dir, rel))).update('\0');
-  }
-  const files = walk(join(renderer, 'src'), (rel) => !/\.test\.[cm]?tsx?$/.test(rel))
-    .map((rel) => join('src', rel))
-    .concat(['package.json'])
-    .sort();
-  for (const rel of files) h.update(rel).update('\0').update(readFileSync(join(renderer, rel))).update('\0');
-  return h.digest('hex');
 };
 
 /** Every file in public/ but the takes (public/vo/), by its size and change time. */

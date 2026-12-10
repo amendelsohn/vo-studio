@@ -224,9 +224,10 @@ export const remakeTakes = async (lesson: string, all = false) => {
     if (t.current && !all) continue;
     const take = join(dir, `${t.scene}.${t.id}.m4a`);
     const cur = join(PUBLIC, 'vo', lesson, `${t.scene}.m4a`);
-    const inUse = sameFile(take, cur);
     const part = join(dir, `.${t.scene}.${t.id}.part.m4a`);
     await processTake(recordingOf(lesson, t.scene, t.id), part, chain);
+    // Asked only now: another take may have been put in use while this one was made, or this one.
+    const inUse = sameFile(take, cur);
     renameSync(part, take);
     markTake(lesson, t.scene, t.id, chain);
     if (inUse) writeAtomic(cur, readFileSync(take));

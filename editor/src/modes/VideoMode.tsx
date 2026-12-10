@@ -356,6 +356,8 @@ export const VideoMode: React.FC = () => {
   const s = useEditor();
   const lesson = s.doc.lesson;
   const player = useRef<PlayerRef>(null);
+  // What the last export wrote, linked: a flash alone left no way to fetch a file over the network.
+  const [exported, setExported] = useState<{ lesson: string; files: { file: string; url: string | null }[] } | null>(null);
   const actions = useMemo<RowActions>(
     () => ({
       pick: (ref, scene, frame) => {
@@ -754,7 +756,10 @@ export const VideoMode: React.FC = () => {
               title={empty ? emptyWhy : 'Timed by the takes in use, or by the word clock where a scene has none'}
               onClick={() =>
                 api.runExporter(x.id, lesson.id).then(
-                  (r) => s.flash(`Wrote ${r.files.join(', ')}`),
+                  (r) => {
+                    s.flash(`Wrote ${r.files.join(', ')}`);
+                    setExported({ lesson: lesson.id, files: r.files.map((file, i) => ({ file, url: r.urls?.[i] ?? null })) });
+                  },
                   (e) => s.flash(`${x.label} failed: ${(e as Error).message}`),
                 )
               }
@@ -762,6 +767,18 @@ export const VideoMode: React.FC = () => {
               {x.label}
             </button>
           ))}
+          {exported?.lesson === lesson.id &&
+            exported.files.map(({ file, url }) =>
+              url ? (
+                <a key={file} href={url} target="_blank" rel="noreferrer" download style={{ color: 'var(--accent)', overflowWrap: 'anywhere' }} title="Download it">
+                  {file}
+                </a>
+              ) : (
+                <span key={file} className="hint" style={{ overflowWrap: 'anywhere' }}>
+                  {file}
+                </span>
+              ),
+            )}
         </div>
         <h3>Jobs</h3>
         <div className="jobs">
@@ -773,7 +790,7 @@ export const VideoMode: React.FC = () => {
                   {j.status === 'running' && j.kind !== 'align' && (
                     <button
                       className="small ghost"
-                      title="Stop it. What it made so far is deleted; the last render stays as it was."
+                      title="Stop it. The last render stays as it was. A video render keeps the chunks it finished, so rendering again starts where it stopped."
                       onClick={() => api.cancelJob(j.id).then(s.trackJob, (e) => s.flash(`Could not cancel ${j.label}: ${(e as Error).message}`))}
                     >
                       Cancel

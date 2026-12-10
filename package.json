@@ -22,7 +22,7 @@
     "./package.json": "./package.json",
     "./*": "./*"
   },
-  "files": ["bin", "src", "editor", "scripts", "aligner", "assets", "templates", "docs", "!docs/img", "remotion.config.ts", "render-settings.ts", "tsconfig.json", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.test.mts", "!scripts/test.mjs", "!editor/src/actions-fixtures.ts", "!editor/server/test-scratch.ts", "!aligner/test_align.py"],
+  "files": ["bin", "src", "editor", "scripts", "aligner", "assets", "templates", "docs", "!docs/img", "render-settings.ts", "tsconfig.json", "!**/*.test.ts", "!**/*.test.tsx", "!**/*.test.mts", "!scripts/test.mjs", "!editor/src/actions-fixtures.ts", "!editor/server/test-scratch.ts", "!aligner/test_align.py"],
   "scripts": {
     "editor": "node bin/vo-studio.mjs editor",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p editor/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
@@ -31,8 +31,6 @@
   },
   "dependencies": {
     "@remotion/bundler": "4.0.536",
-    "@remotion/cli": "4.0.536",
-    "@remotion/media-utils": "4.0.536",
     "@remotion/player": "4.0.536",
     "@remotion/renderer": "4.0.536",
     "@remotion/transitions": "4.0.536",

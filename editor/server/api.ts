@@ -2,8 +2,9 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { closeSync, copyFileSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants, tmpdir } from 'node:os';
+import { StringDecoder } from 'node:string_decoder';
 import { gzipSync } from 'node:zlib';
-import { basename, dirname, extname, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
 import { migrateLibraryDoc } from '../../src/doc/migrate';
 import type { LessonDoc, Library, LibraryDoc, SceneTemplateDoc } from '../../src/doc/types';
@@ -33,7 +34,7 @@ import { compScenes, madeFrom, overview, publishChecks, recordRender, renderInpu
 import { lessonInStep } from './storyboard';
 import { chainHash, lessonTakes, markTake, processTake, readSound, recordingLevel, recordingOf, remakeTakes, soundStats, writeSound } from './vo-chain';
 import { HOSTS, fromEditor } from './hosts';
-import { ALIGNER, ALIGNER_UV_ENV, CONTENT, GIT_ROOT, LESSONS_DIR, LIBRARY_DIR, OUT, PKG, PROJECT, PUBLIC, NODE_TS, REMOTION, REPO, SCRIPTS_DIR, alignerInstalled, isScriptName, projectRel, fromRepo, inside, jsonText, listJson, newScriptDir, readJson, repoRel, writeAtomic, writeJson } from './paths';
+import { ALIGNER, ALIGNER_UV_ENV, CONTENT, GIT_ROOT, LESSONS_DIR, LIBRARY_DIR, OUT, PKG, PROJECT, PUBLIC, NODE_TS, REPO, SCRIPTS_DIR, alignerInstalled, isScriptName, projectRel, fromRepo, inside, jsonText, listJson, newScriptDir, readJson, repoRel, writeAtomic, writeJson } from './paths';
 
 /**
  * The editor's local API. Vite loads this through `ssrLoadModule` on every
@@ -54,7 +55,11 @@ class HttpError extends Error {
 
 const json = async (body: () => Promise<Buffer>) => {
   const b = await body();
-  return b.length ? JSON.parse(b.toString('utf8')) : {};
+  try {
+    return b.length ? JSON.parse(b.toString('utf8')) : {};
+  } catch (e) {
+    throw new HttpError(400, `The request's body is not JSON: ${(e as Error).message}`);
+  }
 };
 
 /* ------------------------------------------------------------------- jobs */
@@ -135,31 +140,49 @@ const runJob = (
   const child = spawn(cmd, typeof args === 'function' ? args(job.id) : args, { cwd: opts.cwd, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, FORCE_COLOR: '0', ...opts.env, ...(own ? { TMPDIR: own } : {}) } });
   // What it starts, noted as it runs: a browser it leaves running when it ends is killed then (watchTree).
   const tree = watchTree(child.pid);
-  const onData = (d: Buffer) => {
-    for (const line of d.toString('utf8').split(/[\r\n]+/)) {
-      const l = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim();
-      if (!l) continue;
-      // "Error: …", "TypeError: …", "align: error: …"; not a line that only mentions one in passing.
-      if (!firstError && /^(\w+: )?\w*(Error|error)\b/.test(l)) {
-        firstError = l;
-        // A run says it failed before it exits: what it has running now is what a failure can leave.
-        tree.note();
-      }
-      if (!space) {
-        const plain = spaceProblem(l);
-        if (plain) space = { plain, line: l };
-      }
-      job.log.push(l);
-      if (job.log.length > 80) job.log.shift();
-      if (opts.finished?.(l, job)) finished = true;
-      const p = opts.progress?.(l);
-      if (p !== null && p !== undefined) job.progress = p;
-      const w = opts.warning?.(l);
-      if (w) (job.warnings ??= []).push(w);
+  const onLine = (line: string) => {
+    const l = line.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '').trim();
+    if (!l) return;
+    // "Error: …", "TypeError: …", "align: error: …"; not a line that only mentions one in passing.
+    if (!firstError && /^(\w+: )?\w*(Error|error)\b/.test(l)) {
+      firstError = l;
+      // A run says it failed before it exits: what it has running now is what a failure can leave.
+      tree.note();
     }
+    if (!space) {
+      const plain = spaceProblem(l);
+      if (plain) space = { plain, line: l };
+    }
+    job.log.push(l);
+    if (job.log.length > 80) job.log.shift();
+    if (opts.finished?.(l, job)) finished = true;
+    const p = opts.progress?.(l);
+    if (p !== null && p !== undefined) job.progress = p;
+    const w = opts.warning?.(l);
+    if (w) (job.warnings ??= []).push(w);
   };
-  child.stdout.on('data', onData);
-  child.stderr.on('data', onData);
+  // Whole lines of each stream: a read can end mid-line, or mid-character, when the loop was busy and output piled up,
+  // and a render's last line ("+ <file>") read in two halves would fail a finished render.
+  const lines = () => {
+    const decoder = new StringDecoder('utf8');
+    let carry = '';
+    return {
+      data: (d: Buffer) => {
+        const parts = (carry + decoder.write(d)).split(/[\r\n]+/);
+        carry = parts.pop() ?? '';
+        parts.forEach(onLine);
+      },
+      flush: () => {
+        const rest = carry + decoder.end();
+        carry = '';
+        if (rest) onLine(rest);
+      },
+    };
+  };
+  const out = lines();
+  const err = lines();
+  child.stdout.on('data', out.data);
+  child.stderr.on('data', err.data);
   kids.set(job.id, { child, stopped: opts.stopped, tree });
   child.on('error', (e) => {
     if (job.status === 'cancelled') return;
@@ -176,6 +199,8 @@ const runJob = (
     over = true;
     child.stdout.destroy();
     child.stderr.destroy();
+    out.flush();
+    err.flush();
     kids.delete(job.id);
     // However it ended (done, failed, cancelled, killed): nothing it started outlives it.
     const left = tree.sweep();
@@ -281,11 +306,8 @@ const renderProgress = (line: string): number | null => {
   return null;
 };
 
-/**
- * The first line remotion prints once it has bundled the video and library, its output not a terminal: "Bundling 100%"
- * comes before the bundle is done, "Getting composition" once it is, then "Rendered 0/300" as the frames start.
- */
-const BUNDLED = /^(Getting composition|Rendered \d+\s*\/\s*\d+|Encoded \d+\s*\/\s*\d+)/;
+/** The first line a render prints once it has bundled the video and library: "Rendered 0/300" as the frames start. */
+const BUNDLED = /^(Rendered \d+\s*\/\s*\d+|Encoded \d+\s*\/\s*\d+)/;
 
 /** A process still running: kill(pid, 0) sends nothing, and fails for one that isn't (EPERM is one that is). */
 const running = (pid: number) => {
@@ -881,7 +903,9 @@ const createLesson = (body: { id?: string; title: string; dir?: unknown }) => {
   if (!isScriptName(name)) throw new HttpError(400, `"${name}" would not be listed as a script: the project's scriptPattern doesn't take it. Set scriptSuffix in vo-studio.config.ts to match.`);
   const meta = lessonFromFileName(name);
   if (!LESSON_ID.test(meta.id)) throw new HttpError(400, 'the title makes no id of letters, digits and dashes: give an id');
-  if (listLessons().some((l) => l.id === meta.id)) throw new HttpError(409, `a video with the id ${meta.id} exists: give this one another id or title`);
+  // Whatever the case: on macOS and Windows, E12 and e12 would share a sidecar and a folder of takes.
+  const taken = listLessons().find((l) => l.id.toLowerCase() === meta.id.toLowerCase());
+  if (taken) throw new HttpError(409, `a video with the id ${taken.id} exists: give this one another id or title`);
   const where = newScriptDir(SCRIPTS_DIR, body.dir);
   if ('why' in where) throw new HttpError(400, where.why);
   const file = join(where.dir, name);
@@ -1005,10 +1029,15 @@ const listTakes = (lesson: string, scene: string): { takes: TakeInfo[] } => {
       const file = takePath(lesson, scene, id, 'm4a');
       const read = readOf(lesson, scene, id);
       const level = levelFile(lesson, scene, id);
+      // One ffprobe can't read (a file cut short, copied in by hand) is listed at no length, so it can still be deleted.
+      let duration = 0;
+      try {
+        duration = durationOf(file);
+      } catch {}
       return {
         id,
         src: rel(file),
-        duration: durationOf(file),
+        duration,
         aligned: existsSync(takePath(lesson, scene, id, 'words.json')),
         current: sameFile(file, cur),
         ...(read ? { read } : {}),
@@ -1064,6 +1093,8 @@ const useTake = (lesson: string, scene: string, id: string) => {
   sceneOk(scene);
   const file = takePath(lesson, scene, id, 'm4a');
   if (!existsSync(file)) throw new HttpError(404, 'that take is gone');
+  // Read before anything is written: a take ffprobe can't read leaves the one in use as it was.
+  const duration = durationOf(file);
   writeAtomic(inUse(lesson, scene, 'm4a'), readFileSync(file));
   // An alignment that can't be read comes along as none: the scene is timed by the take's length until it is aligned again.
   const words = takePath(lesson, scene, id, 'words.json');
@@ -1075,10 +1106,12 @@ const useTake = (lesson: string, scene: string, id: string) => {
   }
   if (aligned) writeAtomic(inUse(lesson, scene, 'words.json'), readFileSync(words));
   else rmSync(inUse(lesson, scene, 'words.json'), { force: true });
-  return { src: rel(inUse(lesson, scene, 'm4a')), duration: durationOf(file), take: id, words: aligned ? rel(inUse(lesson, scene, 'words.json')) : undefined, read: readOf(lesson, scene, id) };
+  return { src: rel(inUse(lesson, scene, 'm4a')), duration, take: id, words: aligned ? rel(inUse(lesson, scene, 'words.json')) : undefined, read: readOf(lesson, scene, id) };
 };
 
 const deleteTake = (lesson: string, scene: string, id: string) => {
+  // A recording is the author's, kept nowhere else (takes/ is gitignored): the agents' editor leaves them alone.
+  if (LOCKED) throw new HttpError(423, "This editor is locked (the agents' editor): takes are the author's to delete.");
   sceneOk(scene);
   const file = takePath(lesson, scene, id, 'm4a');
   if (sameFile(file, inUse(lesson, scene, 'm4a'))) throw new HttpError(409, 'that take is in use: put another in use first');
@@ -1190,7 +1223,7 @@ const startAlign = (lesson: string, scene: string, text: string, take?: string) 
 /* ---------------------------------------------------------------- renders */
 
 /** `anyway`: the master renders though `publishChecks` found something (the editor asked first). */
-const startRender = (body: { comp: string; still?: boolean; anyway?: boolean }) => {
+const startRender = (body: { comp: string; anyway?: boolean }) => {
   if (!/^[A-Za-z0-9-]+$/.test(body.comp ?? '')) throw new HttpError(400, 'bad composition id');
   const label = `Render ${body.comp}`;
   refuseIfRunning(label);
@@ -1246,17 +1279,12 @@ const startRender = (body: { comp: string; still?: boolean; anyway?: boolean }) 
   const inputs = renderInputs(body.comp, loadLibrary());
   let bundled: string | null | undefined;
   const stopped = existsSync(join(PROJECT, file)) ? `${file} is as it was` : `there was no earlier render, so there is no ${file}`;
-  // A video's video renders in chunks it keeps between renders (scripts/render-video.ts), printing as remotion does; a
-  // scene's composition renders straight.
-  const video = !!lessonId && (body.comp === videoComp(lessonId) || body.comp === videoComp(lessonId, true));
-  const [cmd, args] = video
-    ? [process.execPath, (id: string) => [...NODE_TS, join(PKG, 'scripts/render-video.ts'), body.comp, join(PROJECT, part(id))]]
-    : [process.execPath, (id: string) => [REMOTION, 'render', join(PKG, 'src/index.ts'), body.comp, join(PROJECT, part(id)), '--config', join(PKG, 'remotion.config.ts')]];
-  const job = runJob('render', label, cmd, args, {
+  // scripts/render-video.ts: a video's video in chunks it keeps between renders, a scene's composition in one go (in parts
+  // at once on several browsers, joined).
+  const job = runJob('render', label, process.execPath, (id: string) => [...NODE_TS, join(PKG, 'scripts/render-video.ts'), body.comp, join(PROJECT, part(id))], {
     cwd: PKG,
-    // A storyboard removes its own (scripts/lib/run-dir.mjs); remotion run straight has nothing that would. On the disk,
-    // not in /tmp: Remotion starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back in tmp, and
-    // a /tmp with a quota (this machine's is RAM, with one) near it failed renders as "Chrome ran out of memory".
+    // On the disk, not in /tmp: Remotion starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back
+    // in tmp, and a /tmp with a quota (this machine's is RAM, with one) near it failed renders as "Chrome ran out of memory".
     tmp: 'vo-studio-render',
     tmpIn: join(OUT, '.tmp'),
     stopped,
@@ -1276,6 +1304,8 @@ const startRender = (body: { comp: string; still?: boolean; anyway?: boolean }) 
       const made = join(PROJECT, part(j.id));
       if (!existsSync(made) || !statSync(made).size) throw new Error(`Stopped before it finished: ${stopped}.`);
       renameSync(made, join(PROJECT, file));
+      // Its log names the file where it is now.
+      j.log = j.log.map((l) => l.replace(made, join(PROJECT, file)));
       // A save while it ran may be in the video or not: what it changed is recorded as made from neither, so it reads
       // out of date. In a video render, only the scenes it changed (madeFrom).
       const end = renderInputs(body.comp, loadLibrary());
@@ -1515,12 +1545,24 @@ const prunedAssetsDir = () => join(PUBLIC, prunedDir() ?? '.no-asset-library');
 type ManifestEntry = { file: string; ext?: string; name: string };
 const artOf = (e: ManifestEntry) => `${e.file}.${e.ext ?? 'png'}`;
 
-/** Every video's staging and every library doc, as one text to look for an asset's key or a file's name in. */
+/**
+ * Every video's staging, every library doc and the project's own code (its config, plugins and coded clips kept in
+ * it), as one text to look for an asset's key or a file's name in.
+ */
 const usedText = () => {
+  const skip = new Set([CONTENT, PUBLIC, OUT, join(PROJECT, 'node_modules')]);
   const walk = (dir: string, ext: RegExp): string[] =>
-    existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(join(dir, d.name), ext) : ext.test(d.name) ? [join(dir, d.name)] : [])) : [];
-  return walk(CONTENT, /\.json$/).map((f) => readFileSync(f, 'utf8')).join('\n');
+    existsSync(dir)
+      ? readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+          const p = join(dir, d.name);
+          if (d.isDirectory()) return d.name.startsWith('.') || skip.has(p) ? [] : walk(p, ext);
+          return ext.test(d.name) ? [p] : [];
+        })
+      : [];
+  return [...walk(CONTENT, /\.json$/), ...walk(PROJECT, /\.[cm]?[jt]sx?$/)].map((f) => readFileSync(f, 'utf8')).join('\n');
 };
+/** Whether the text names `name` as a whole string, in any of the three quotes. */
+const names = (text: string, name: string) => ['"', "'", '`'].some((q) => text.includes(`${q}${name}${q}`));
 
 /**
  * Assets downloaded here that nothing uses: one placed and taken off again. Its file is untracked and no video or
@@ -1534,7 +1576,7 @@ const unusedAssets = (): (ManifestEntry & { bytes: number })[] => {
   const used = usedText();
   const manifest = readJson<ManifestEntry[]>(join(ASSET_DIR, 'manifest.json'));
   return manifest
-    .filter((e) => loose.has(artOf(e)) && !used.includes(`"${e.file}"`) && !used.includes(`'${e.file}'`))
+    .filter((e) => loose.has(artOf(e)) && !names(used, e.file))
     .map((e) => ({ ...e, bytes: statSync(join(ASSET_DIR, artOf(e))).size }));
 };
 
@@ -1549,7 +1591,7 @@ const unusedImages = (): string[] => {
   const pub = repoRel(PUBLIC);
   return loose.filter((p) => {
     const src = p.slice(pub.length + 1);
-    return !used.includes(`"${src}"`) && !used.includes(`'${src}'`);
+    return !names(used, src);
   });
 };
 
@@ -2168,7 +2210,10 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
   return { lesson, script: repoRel(file) };
 };
 
-/** Run an exporter on a video as saved: the files it wrote, as paths from the project folder. */
+/**
+ * Run an exporter on a video as saved: the files it wrote, as paths from the project folder, and where the editor
+ * serves each one written under out/ (null for one an exporter put elsewhere), so the page can link to it.
+ */
 const runExporter = async (id: string, lesson: string) => {
   const exp = [...CORE_EXPORTERS.map((e) => ({ plugin: 'core', exp: e })), ...(await pluginExporters())].find((x) => x.exp.id === id);
   if (!exp) throw new HttpError(404, `no exporter "${id}"`);
@@ -2177,7 +2222,11 @@ const runExporter = async (id: string, lesson: string) => {
   const outDir = join(OUT, 'export', lesson);
   mkdirSync(outDir, { recursive: true });
   const files = await exp.exp.run(exportInput(lesson), outDir, projectPaths(exp.plugin));
-  return { files: files.map(projectRel) };
+  const url = (f: string) => {
+    const rel = relative(OUT, resolve(outDir, f));
+    return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `/out/${rel.split(sep).map(encodeURIComponent).join('/')}` : null;
+  };
+  return { files: files.map(projectRel), urls: files.map(url) };
 };
 
 /* ---------------------------------------------------------------- routing */
@@ -2353,7 +2402,12 @@ const MIME: Record<string, string> = {
 
 /** `public/` at the site root (what `staticFile()` asks for) and `out/` under /out, with Range support for media. */
 const serveStatic = (req: IncomingMessage, res: ServerResponse, url: string): boolean => {
-  const path = decodeURIComponent(url.split('?')[0]);
+  let path: string;
+  try {
+    path = decodeURIComponent(url.split('?')[0]);
+  } catch {
+    return false;
+  }
   const file = path.startsWith('/out/') ? inside(OUT, path.slice(5)) : inside(PUBLIC, path.slice(1));
   if (!file || !existsSync(file) || !statSync(file).isFile()) return false;
   const size = statSync(file).size;
@@ -2430,7 +2484,8 @@ export const handle = async (req: IncomingMessage, res: ServerResponse): Promise
     }
   } catch (e) {
     const err = e as HttpError;
-    res.statusCode = err.status ?? 500;
+    // A malformed escape in the request's path is the request's fault, not the server's.
+    res.statusCode = err.status ?? (e instanceof URIError ? 400 : 500);
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: err.message, ...(err.extra ?? {}) }));
   }

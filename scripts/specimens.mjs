@@ -10,16 +10,21 @@
  * sheet, out/specimens/index.html (stills embedded, grouped by folder), to
  * review the library at a glance. With --only, the sheet is
  * out/specimens/partial.html, so index.html stays the whole library.
+ *
+ * Each doc's drawings are kept in out/.specimens/ by what they draw (the doc, the docs it draws through, the code and
+ * the size), so a run after an edit to one doc draws that doc and those drawn through it. A change to a file in public/
+ * draws them all again, as the storyboard's stills.
  */
 import { bundle } from '@remotion/bundler';
 import { getCompositions, openBrowser, renderStill } from '@remotion/renderer';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runDir } from './lib/run-dir.mjs';
-import { bundleOptions } from './lib/bundler.ts';
-import { BROWSER } from '../render-settings.ts';
+import { bundleCodeHash, bundleOptions } from './lib/bundler.ts';
+import { assetStamps, changedAssets, libraryOf, sha256 } from './lib/chunks.ts';
+import { CONCURRENCY, GL, browserOptions } from '../render-settings.ts';
 import { ensureProjectDirs, loadProject } from '../editor/server/project.ts';
-import { OUT } from '../editor/server/paths.ts';
+import { OUT, PUBLIC } from '../editor/server/paths.ts';
 
 await loadProject();
 ensureProjectDirs();
@@ -43,6 +48,22 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 const outDir = join(OUT, 'specimens');
 mkdirSync(outDir, { recursive: true });
 
+// Drawings kept from earlier runs: all of them gone if a file they may have drawn changed since (the stamps are written
+// once this run is done, so a file changed while it runs draws them again next time).
+const kept = join(OUT, '.specimens');
+mkdirSync(kept, { recursive: true });
+const stampsFile = join(kept, 'assets.json');
+const stamps = assetStamps(PUBLIC);
+const drawing = /^[0-9a-f]{64}\.(png|jpeg)$/;
+const changed = changedAssets(existsSync(stampsFile) ? JSON.parse(readFileSync(stampsFile, 'utf8')) : {}, stamps);
+if (changed.length) {
+  console.log(`public/${changed[0]}${changed.length > 1 ? ` and ${changed.length - 1} more` : ''} changed since the last specimens, so every doc is drawn again.`);
+  for (const f of readdirSync(kept)) if (drawing.test(f)) rmSync(join(kept, f), { force: true });
+}
+const used = new Set();
+let reused = 0;
+const started = Date.now();
+
 console.log('bundling…');
 // The bundle, in this run's directory in tmp: gone however the run ends (lib/run-dir.mjs).
 const run = runDir('specimens');
@@ -51,22 +72,48 @@ let failed = 0;
 let browser = null;
 try {
   const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
-  browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+  const code = bundleCodeHash(join(run.dir, 'bundle'));
+  browser = await openBrowser('chrome', browserOptions());
   const comps = (await getCompositions({ serveUrl, inputProps: {}, puppeteerInstance: browser })).filter((c) => c.id.startsWith('Lib-'));
   const targets = only ? comps.filter((c) => only.includes(c.id.slice(4))) : comps;
   if (only && targets.length !== only.length) usage(`no such doc: ${only.filter((o) => !comps.some((c) => c.id === `Lib-${o}`)).join(', ')}`);
-  for (const comp of targets) {
-    const doc = comp.props.doc;
-    const out = join(outDir, `${doc.id}.png`);
-    try {
-      await renderStill({ composition: comp, serveUrl, output: out, frame: comp.durationInFrames - 1, puppeteerInstance: browser, overwrite: true });
-    } catch (e) {
-      failed++;
-      console.error(`  ✗ ${doc.id}: ${e.message.split('\n')[0]}`);
-      continue;
+  // Several docs at once, each in a tab of its own on the one browser; the sheet keeps the library's order.
+  const drawn = new Array(targets.length);
+  let next = 0;
+  const draw = async () => {
+    for (let i; (i = next++) < targets.length; ) {
+      const comp = targets[i];
+      const { doc, library } = comp.props;
+      const frame = comp.durationInFrames - 1;
+      // By what it draws: the doc, and the docs it draws through without what doesn't change how they draw.
+      const key = sha256(JSON.stringify({ doc, lib: libraryOf(doc, library), frame, size: [comp.width, comp.height, width], code, ...(GL ? { gl: GL } : {}) }));
+      const png = join(kept, `${key}.png`);
+      const thumb = join(kept, `${key}.jpeg`);
+      used.add(key);
+      try {
+        if (existsSync(png) && existsSync(thumb)) reused++;
+        else {
+          // Whole or not there: drawn to parts first, which another run's prune leaves alone while they are new.
+          const part = (ext) => join(kept, `.${key}.${process.pid}.${ext}`);
+          await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: part('png'), frame, puppeteerInstance: browser, overwrite: true });
+          await renderStill({ ...browserOptions(), composition: comp, serveUrl, output: part('jpeg'), frame, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
+          renameSync(part('png'), png);
+          renameSync(part('jpeg'), thumb);
+        }
+        copyFileSync(png, join(outDir, `${doc.id}.png`));
+        drawn[i] = thumb;
+        console.log(`  ${doc.id}`);
+      } catch (e) {
+        failed++;
+        console.error(`  ✗ ${doc.id}: ${e.message.split('\n')[0]}`);
+      }
     }
-    const thumb = join(outDir, `.${doc.id}.jpeg`);
-    await renderStill({ composition: comp, serveUrl, output: thumb, frame: comp.durationInFrames - 1, scale: width / 1920, imageFormat: 'jpeg', jpegQuality: 82, puppeteerInstance: browser, overwrite: true });
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, targets.length) }, draw));
+  for (const [i, comp] of targets.entries()) {
+    const thumb = drawn[i];
+    if (!thumb) continue;
+    const doc = comp.props.doc;
     const kind = doc.kind;
     const group = `${kind === 'template' ? 'Templates' : kind === 'layout' ? 'Layouts' : 'Components'}${doc.folder ? ` / ${doc.folder}` : ''}`;
     if (!groups.has(group)) groups.set(group, []);
@@ -80,12 +127,22 @@ try {
           ${doc.params?.length ? `<div class="meta">slots: ${doc.params.map((p) => `${esc(p.name)} <i>${p.kind}</i>`).join(', ')}</div>` : ''}
         </figcaption>
       </figure>`);
-    console.log(`  ${doc.id}`);
   }
 } finally {
   if (browser) await browser.close({ silent: true }).catch(() => {});
   run.remove();
 }
+// Drawings no doc drew with this time are of an earlier library (unless only some were drawn, or another run made them
+// meanwhile), and parts a run stopped part way left are nothing.
+for (const f of readdirSync(kept)) {
+  const p = join(kept, f);
+  const made = statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? Date.now();
+  const stale = f.startsWith('.') && Date.now() - made > 600_000;
+  if ((!only && drawing.test(f) && !used.has(f.split('.')[0]) && made < started) || stale) rmSync(p, { force: true });
+}
+// Thumbnails an earlier version wrote beside the PNGs.
+for (const f of readdirSync(outDir)) if (/^\..+\.jpeg$/.test(f)) rmSync(join(outDir, f), { force: true });
+writeFileSync(stampsFile, JSON.stringify(stamps));
 
 const sections = [...groups.entries()]
   .sort(([a], [b]) => a.localeCompare(b))
@@ -113,5 +170,5 @@ ${sections}
 </body></html>
 `,
 );
-console.log(`specimens: out/specimens/${only ? 'partial' : 'index'}.html`);
+console.log(`specimens: out/specimens/${only ? 'partial' : 'index'}.html (${used.size} docs${reused ? `, ${reused} kept from earlier runs` : ''})`);
 process.exit(failed ? 1 : 0);

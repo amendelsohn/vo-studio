@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LessonStatus, RenderState, SceneStatus, UnitStatus } from '../../server/overview';
+import type { LeftBehind, LessonStatus, RenderState, SceneStatus, UnitStatus } from '../../server/overview';
 import { api } from '../api';
 import { videoComp } from '../../../src/doc/comp-id';
 import { useStore, type Mode } from '../store';
@@ -131,7 +131,9 @@ const LessonRow: React.FC<{ l: LessonStatus }> = ({ l }) => {
   const open = lessonId === l.id;
   return (
     <div className={`lrow${open ? ' open' : ''}`}>
-      <span className="lid">{l.id}</span>
+      <span className="lid" title={l.id}>
+        <span>{l.id}</span>
+      </span>
       <span className="ltitle">
         <button className="linkish lname" onClick={() => void openAt(l.id, open ? mode : 'script')} title={`${l.title}: ${open ? 'back to it' : 'open it in Script'}`}>
           {l.title}
@@ -178,7 +180,7 @@ const LessonRow: React.FC<{ l: LessonStatus }> = ({ l }) => {
 };
 
 export const Home: React.FC = () => {
-  const [data, setData] = React.useState<{ vault: string | null; units: UnitStatus[] } | null>(null);
+  const [data, setData] = React.useState<{ vault: string | null; units: UnitStatus[]; left: LeftBehind[] } | null>(null);
   const [err, setErr] = React.useState<string | null>(null);
   const jobs = useStore((s) => s.jobs);
   const project = useStore((s) => s.project);
@@ -217,6 +219,17 @@ export const Home: React.FC = () => {
           {count((s) => s.voiced !== 'none')} voiced, {count((s) => s.rendered === 'current')} rendered
         </span>
       </div>
+      {data.left.map((x) => (
+        <div key={x.id} className="hint warn left-behind">
+          <b>{x.id}</b>: no script has this id now, so its staging{x.takes ? ' and takes are' : ' is'} left behind (<code>content/videos/{x.id}.json</code>
+          {x.takes && (
+            <>
+              , <code>public/vo/{x.id}/</code>
+            </>
+          )}
+          ). {x.script && <>It was made for <code>{x.script}</code>. </>}Renamed it? A script whose name gives the id {x.id} picks {x.takes ? 'them' : 'it'} up again.
+        </div>
+      ))}
       {all.length === 0 ? (
         <div className="empty">
           No videos yet. <b>+</b> in the top bar makes one: a Markdown script in the project's scripts folder, where each <code>##</code> heading is a scene.

@@ -4,10 +4,10 @@ import type { Library, LibraryDoc, LessonDoc, SceneTemplateDoc } from './types';
 
 /**
  * The project's saved documents, for the Remotion bundle (renders, the
- * storyboard, Remotion Studio). Webpack's `require.context` picks up every JSON
+ * storyboard). Webpack's `require.context` picks up every JSON
  * under the project's `content/` at bundle time, so a video saved in the editor
  * becomes a composition with no list to update. `@vo-studio-project` is the
- * project's folder (an alias the bundler is given, see remotion.config.ts). The
+ * project's folder (an alias the bundler is given, see scripts/lib/bundler.ts). The
  * editor itself (Vite) never imports this file; it loads documents through its
  * own server.
  *

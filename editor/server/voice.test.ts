@@ -228,6 +228,19 @@ describe('what a take read, kept beside it', () => {
     assert.equal((await api('DELETE', `/api/takes/T1/ladder/${up.id}`)).status, 200);
     assert.equal(existsSync(orig), false);
   });
+  test("a take ffprobe can't read is listed at no length, can't be put in use, and leaves the one in use as it was", async () => {
+    const good = await api('POST', '/api/audio/T1/ladder', wav(4000));
+    assert.equal((await api('POST', `/api/takes/T1/ladder/${good.id}/use`)).status, 200);
+    const before = readFileSync(join(VO, 'ladder.m4a'));
+    const id = '2026-01-01T00-00-00-000Z';
+    writeFileSync(join(VO, 'takes', `ladder.${id}.m4a`), 'cut short');
+    const { status, takes } = (await api('GET', '/api/takes/T1/ladder')) as { status: number; takes: { id: string; duration: number }[] };
+    assert.equal(status, 200);
+    assert.equal(takes.find((t) => t.id === id)?.duration, 0);
+    assert.equal((await api('POST', `/api/takes/T1/ladder/${id}/use`)).status, 400);
+    assert.deepEqual(readFileSync(join(VO, 'ladder.m4a')), before);
+    assert.equal((await api('DELETE', `/api/takes/T1/ladder/${id}`)).status, 200);
+  });
   test("an upload ffmpeg can't read leaves nothing behind", async () => {
     const bad = await api('POST', '/api/audio/T1/ladder', Buffer.from('not audio'));
     assert.equal(bad.status, 400);
@@ -322,5 +335,30 @@ describe('the sound settings', () => {
     }
     assert.ok(Math.abs(p.processed.lufs - p.raw.lufs) < 0.5, `${p.processed.lufs} against ${p.raw.lufs}`);
     assert.equal((await call('POST', '/api/sound/preview', { lesson: 'T1', scene: 'ladder', take: '2026-01-01T00-00-00-000Z', chain: DEFAULT_CHAIN })).status, 404);
+  });
+});
+
+describe('a new video', () => {
+  test("can't take an id that differs from another's only in case: on macOS and Windows they would share files", async () => {
+    const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/lessons`, {
+      method: 'POST',
+      headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 't1', title: 'Another' }),
+    });
+    assert.equal(r.status, 409);
+    assert.match(((await r.json()) as { error: string }).error, /a video with the id T1 exists/);
+  });
+});
+
+describe('an export', () => {
+  test('says where the editor serves each file it wrote, so the page can link to it', async () => {
+    const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/export/subtitles.srt/T1`, {
+      method: 'POST',
+      headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    const body = (await r.json()) as { files: string[]; urls: (string | null)[]; error?: string };
+    assert.equal(r.status, 200, JSON.stringify(body));
+    assert.deepEqual(body, { files: ['out/export/T1/T1.srt'], urls: ['/out/export/T1/T1.srt'] });
   });
 });

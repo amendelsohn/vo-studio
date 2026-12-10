@@ -2,19 +2,23 @@
  * A video's stitched cut, rendered in chunks and joined (scripts/lib/chunks.ts says how it is cut and what each chunk's key
  * covers).
  *
- *   vo-studio render <video> [--master] [--out file.mp4] [--fresh]
+ *   vo-studio render <video> [--master] [--scene <id>] [--out file.mp4] [--fresh]
  *
- * which runs this file with the composition: Ed-<Video>-Video, or Ed-<Video>-Video-master for the master.
+ * which runs this file with the composition: Ed-<Video>-Video, or Ed-<Video>-Video-master for the master. The editor's
+ * Render runs it too. A scene's composition (Ed-<Video>-<scene>) renders with no chunks kept (renderScene).
  *
- * The editor's Render runs this for a whole video; a scene's own composition still renders with `remotion render`.
  * Writes out/<comp>.mp4 unless told where. Chunks are kept in out/.chunks/<comp>/, by key:
  *
+ * - Parallel: BROWSERS browsers (render-settings.ts) draw chunks at once, each taking the next one to draw, longest
+ *   first. A chunk longer than its share of them (an edit to one scene leaves a few to draw) is drawn in parts at
+ *   once, joined into the chunk when the last is drawn.
  * - Fault tolerant: a chunk that fails renders again with a new browser, up to three tries, before the render fails.
  *   The chunks it finished are kept, so the next render starts where it stopped.
  * - Incremental: a chunk whose key is already there isn't rendered again. An edit to one scene renders that scene's
  *   chunks and the transitions on either side.
  * - Lossless join: each chunk is an h264 MPEG-TS stream and a WAV of its sound, exactly 48000/fps samples a frame,
- *   so the video joins without re-encoding and the sound without a click at a seam; the sound is encoded to AAC once.
+ *   so the video joins without re-encoding and the sound without a click at a seam; the sound is encoded to AAC once,
+ *   and kept by what it sounds like, so a render that changed only what the video shows copies it.
  *
  * --fresh renders every chunk again: for a file in public/ changed under the same name between two renders that the
  * comparison with the last run's missed (it compares sizes and change times).
@@ -23,26 +27,26 @@
  * here isn't recorded as current on the editor's homepage; one from the editor's Render is.
  *
  * Its output is the editor's job log: "Rendered <frames>/<total>" lines (frames kept from earlier renders count as
- * rendered), "Encoded <frames>/<total>" while the join runs, and, once the file is whole, "+ <file> <size>", as
- * `remotion render` prints them. Runs under tsx, as CommonJS.
+ * rendered), "Encoded <frames>/<total>" while the join runs, and, once the file is whole, "+ <file> <size>". Runs under
+ * tsx.
  */
 import { bundle } from '@remotion/bundler';
-import { openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
+import { makeCancelSignal, openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { BROWSER, CONCURRENCY } from '../render-settings';
-import { lessonOfComp, videoComp } from '../src/doc/comp-id';
+import { BROWSERS, CONCURRENCY, GL, browserOptions } from '../render-settings';
+import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
 import { lint } from '../editor/server/lint';
-import { listLessons } from '../editor/server/lessons';
-import { CONFIG_FILE, OUT, PKG, PROJECT, PUBLIC } from '../editor/server/paths';
-import { ensureProjectDirs, loadProject, resolveFromProject } from '../editor/server/project';
-import { plugins } from '../src/plugin/registry';
-import { bundleOptions } from './lib/bundler';
+import { listLessons, loadLesson } from '../editor/server/lessons';
+import { OUT, PUBLIC } from '../editor/server/paths';
+import { ensureProjectDirs, loadProject } from '../editor/server/project';
+import { bundleCodeHash, bundleOptions } from './lib/bundler';
 import { lessonInStep } from '../editor/server/storyboard';
-import { ENCODE, assetStamps, changedAssets, codeHash, planChunks, sha256, type Chunk } from './lib/chunks';
+import { ENCODE, assetStamps, changedAssets, planChunks, sha256, type Chunk } from './lib/chunks';
 import { runDir } from './lib/run-dir.mjs';
 
 /**
@@ -53,39 +57,15 @@ import { runDir } from './lib/run-dir.mjs';
 const TRIES = 3;
 
 /**
- * The project's own code a render draws with, so a change to any of it renders every chunk again: the project folder
- * (its config, and plugins kept in it), each installed package that says it is a plugin (the keyword `vo-studio-plugin`
- * in its package.json), and the folder of each plugin that names a server or editor half.
+ * The fewest frames a part of a chunk is drawn in. A render with little to draw (an edit to one scene) splits a chunk
+ * longer than its share of the browsers into parts they draw at once; each costs about half a second to start.
  */
-const projectCode = (): string[] => {
-  const dirs = new Set<string>([PROJECT]);
-  try {
-    const pkg = JSON.parse(readFileSync(join(PROJECT, 'package.json'), 'utf8')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
-    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
-      const dir = join(PROJECT, 'node_modules', dep);
-      const man = join(dir, 'package.json');
-      if (existsSync(man) && ((JSON.parse(readFileSync(man, 'utf8')) as { keywords?: string[] }).keywords ?? []).includes('vo-studio-plugin')) dirs.add(realpathSync(dir));
-    }
-  } catch {
-    // No package.json, or one that can't be read: the project folder and the plugins' own halves still count.
-  }
-  for (const p of plugins())
-    for (const spec of [p.server, p.editor]) {
-      if (!spec) continue;
-      try {
-        let d = dirname(resolveFromProject(spec));
-        // Up to the package's own folder (the one with a package.json), no further than the project.
-        while (d !== dirname(d) && !existsSync(join(d, 'package.json')) && d !== PROJECT) d = dirname(d);
-        dirs.add(d === PROJECT ? dirname(resolveFromProject(spec)) : d);
-      } catch {
-        // A half that can't be found fails where it is loaded, with its own message.
-      }
-    }
-  return [...dirs];
-};
+const MIN_PART = 240;
+
+type Browser = Awaited<ReturnType<typeof openBrowser>>;
 
 const usage = (why: string): never => {
-  console.error(`render-video: ${why} (usage: vo-studio render <video> [--master] [--out file.mp4] [--fresh])`);
+  console.error(`render-video: ${why} (usage: vo-studio render <video> [--master] [--scene <id>] [--out file.mp4] [--fresh])`);
   process.exit(2);
 };
 
@@ -99,23 +79,41 @@ const running = (pid: number) => {
   }
 };
 
-/** A WAV's length in samples a channel, from its header: what the chunk's sound covers. */
-const wavSamples = (file: string): number => {
+/** A WAV's format chunk and its sound: the data chunk's bytes. */
+const readWav = (file: string): { fmt: Buffer | null; data: Buffer | null } => {
   const b = readFileSync(file);
-  let channels = 0;
-  let bits = 0;
+  let fmt: Buffer | null = null;
   for (let at = 12; at + 8 <= b.length; ) {
     const id = b.toString('latin1', at, at + 4);
     const size = b.readUInt32LE(at + 4);
-    if (id === 'fmt ') {
-      channels = b.readUInt16LE(at + 10);
-      bits = b.readUInt16LE(at + 22);
-    }
+    if (id === 'fmt ') fmt = b.subarray(at + 8, at + 8 + size);
     // A data chunk's size is all of the file after it when ffmpeg couldn't seek back to write it (0 or 0xFFFFFFFF).
-    if (id === 'data') return Math.floor((size && size !== 0xffffffff ? size : b.length - at - 8) / ((channels * bits) / 8));
+    if (id === 'data') return { fmt, data: b.subarray(at + 8, size && size !== 0xffffffff ? at + 8 + size : b.length) };
     at += 8 + size + (size % 2);
   }
-  return -1;
+  return { fmt, data: null };
+};
+
+/** A WAV's length in samples a channel: what the chunk's sound covers. */
+const wavSamples = (file: string): number => {
+  const { fmt, data } = readWav(file);
+  return fmt && data ? Math.floor(data.length / ((fmt.readUInt16LE(2) * fmt.readUInt16LE(14)) / 8)) : -1;
+};
+
+/** The sound of `files` one after another, as one WAV in `out`: they are parts of one chunk, in one format. */
+const joinWavs = (files: string[], out: string) => {
+  const wavs = files.map(readWav);
+  const fmt = wavs[0].fmt!;
+  const size = wavs.reduce((n, w) => n + w.data!.length, 0);
+  const head = Buffer.alloc(28 + fmt.length);
+  head.write('RIFF', 0, 'latin1');
+  head.writeUInt32LE(20 + fmt.length + size, 4);
+  head.write('WAVEfmt ', 8, 'latin1');
+  head.writeUInt32LE(fmt.length, 16);
+  fmt.copy(head, 20);
+  head.write('data', 20 + fmt.length, 'latin1');
+  head.writeUInt32LE(size, 24 + fmt.length);
+  writeFileSync(out, Buffer.concat([head, ...wavs.map((w) => w.data!)]));
 };
 
 /** A take's size, change time and inode: a take put in use while the render runs changes one of them. */
@@ -126,31 +124,53 @@ const takeStat = (src: string) => {
   return `${st.size}:${st.mtimeMs}:${st.ino}`;
 };
 
-/** Every video and sound file of `chunks`, joined into `out`: the video copied, the sound encoded to AAC once. */
-const joinChunks = (chunks: Chunk[], dir: string, run: string, out: string, fps: number, total: number) =>
+/** How the sound is encoded: part of the encoded sound's key. */
+const SOUND = ['-c:a', 'aac', '-b:a', '320k'];
+
+/** ffmpeg, saying "Encoded <frame>/<total>" as its progress passes the last frame `said`. */
+const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: number) =>
   new Promise<void>((done, fail) => {
-    const list = join(run, 'sound.txt');
-    writeFileSync(list, chunks.map((c) => `file '${join(dir, `${c.key}.wav`)}'`).join('\n') + '\n');
-    const args = [
-      ...['-hide_banner', '-nostats', '-loglevel', 'error', '-progress', 'pipe:1'],
-      ...['-i', `concat:${chunks.map((c) => join(dir, `${c.key}.ts`)).join('|')}`],
-      ...['-f', 'concat', '-safe', '0', '-i', list],
-      ...['-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '320k', '-r', String(fps), '-movflags', '+faststart', '-y', out],
-    ];
-    const p = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'error', '-progress', 'pipe:1', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
-    let last = 0;
     p.stdout.on('data', (d: Buffer) => {
-      for (const m of d.toString('utf8').matchAll(/^frame=(\d+)$/gm)) {
+      // frame= while the video is copied, out_time_us= while the sound alone is encoded.
+      for (const m of d.toString('utf8').matchAll(/^(frame|out_time_us)=(\d+)$/gm)) {
         // The last frame is said once the joined file is checked.
-        const n = Math.min(total - 1, Number(m[1]));
-        if (n > last) console.log(`Encoded ${(last = n)}/${total}`);
+        const n = Math.min(total - 1, m[1] === 'frame' ? Number(m[2]) : Math.floor((Number(m[2]) / 1e6) * fps));
+        if (n > said.frame) console.log(`Encoded ${(said.frame = n)}/${total}`);
       }
     });
     p.stderr.on('data', (d: Buffer) => (err += d.toString('utf8')));
     p.on('error', () => fail(new Error('ffmpeg is not installed')));
     p.on('close', (code) => (code === 0 ? done() : fail(new Error(`joining the chunks failed: ${err.trim().split('\n').pop() || `ffmpeg exited ${code}`}`))));
   });
+
+/**
+ * The video and sound files of `keys` in `dir`, joined into `out`: the video copied, the sound encoded to AAC once. The
+ * encoded sound is kept beside them under the key of what it sounds like, so a render whose sound didn't change (an edit
+ * to what a scene shows) copies it. Says that key. `part` is where a file is written until it is whole.
+ */
+const joinChunks = async (keys: string[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
+  const said = { frame: 0 };
+  const hash = createHash('sha256').update(JSON.stringify(SOUND));
+  // What it sounds like, not how its WAVs are laid out: a chunk drawn in parts has a header of its own.
+  for (const k of keys) {
+    const { fmt, data } = readWav(join(dir, `${k}.wav`));
+    hash.update(fmt ?? '').update(data ?? '');
+  }
+  const key = hash.digest('hex');
+  const sound = join(dir, `${key}.m4a`);
+  if (!existsSync(sound)) {
+    const list = join(run, 'sound.txt');
+    writeFileSync(list, keys.map((k) => `file '${join(dir, `${k}.wav`)}'`).join('\n') + '\n');
+    const encoding = part(key, 'm4a');
+    await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, ...SOUND, '-y', encoding], said, total, fps);
+    renameSync(encoding, sound);
+  }
+  const ts = `concat:${keys.map((k) => join(dir, `${k}.ts`)).join('|')}`;
+  await ffmpeg(['-i', ts, '-i', sound, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-r', String(fps), '-movflags', '+faststart', '-y', out], said, total, fps);
+  return key;
+};
 
 /** Frames and sound in a finished file, by counting its packets (no decode). */
 const probe = (file: string) => {
@@ -160,6 +180,115 @@ const probe = (file: string) => {
     frames: Number(streams.find((s) => s.codec_type === 'video')?.nb_read_packets ?? -1),
     sound: Number(streams.find((s) => s.codec_type === 'audio')?.duration ?? -1),
   };
+};
+
+/**
+ * A run's directory on the disk, made its TMPDIR, so Chrome's and Remotion's tmp files go there and with it: Remotion
+ * starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back in tmp, and a /tmp with a quota (this
+ * machine's is RAM, with one) near it failed renders as "Chrome ran out of memory". The editor's Render sets TMPDIR to
+ * a directory of the job's in out/.tmp already.
+ */
+const diskRun = (name: string) => {
+  const disk = join(OUT, '.tmp');
+  if (!resolve(tmpdir()).startsWith(`${disk}/`)) {
+    mkdirSync(disk, { recursive: true });
+    process.env.TMPDIR = disk;
+  }
+  const run = runDir(name);
+  process.env.TMPDIR = run.dir;
+  return run;
+};
+
+/**
+ * A scene's own composition, drawn into `out`, keeping no chunks (a scene is rendered to look at, once), and with none
+ * of a video's checks, so it draws the staging as saved. It prints as a video's render does. On several browsers it is
+ * drawn in parts at once, one a browser, joined as a video's chunks are; on one, or without ffmpeg to join them, straight
+ * to the file.
+ */
+const renderScene = async (comp: string, out: string) => {
+  console.log('Bundling…');
+  const run = diskRun('render-scene');
+  const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
+  const chrome = await openBrowser('chrome', browserOptions());
+  const others: Browser[] = [];
+  try {
+    const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: chrome });
+    const total = composition.durationInFrames;
+    let said = 0;
+    let encoded = 0;
+    mkdirSync(dirname(out), { recursive: true });
+    const joinable = Number.isInteger(ENCODE.sampleRate / composition.fps) && ['ffmpeg', 'ffprobe'].every((t) => !spawnSync(t, ['-version'], { stdio: 'ignore' }).error);
+    const parts = joinable ? Math.max(1, Math.min(BROWSERS, Math.floor(total / MIN_PART))) : 1;
+    if (parts > 1) {
+      others.push(...(await Promise.all(Array.from({ length: parts - 1 }, () => openBrowser('chrome', browserOptions())))));
+      const drawn = Array.from({ length: parts }, () => 0);
+      const { cancelSignal, cancel } = makeCancelSignal();
+      const file = (i: number, ext: string) => join(run.dir, `${i}.${ext}`);
+      await Promise.all(
+        [chrome, ...others].map(async (b, i) => {
+          const [from, to] = [Math.round((i * total) / parts), Math.round(((i + 1) * total) / parts)];
+          try {
+            await renderMedia({
+              ...browserOptions(),
+              composition,
+              serveUrl,
+              codec: ENCODE.codec,
+              frameRange: [from, to - 1],
+              outputLocation: file(i, 'ts'),
+              separateAudioTo: file(i, 'wav'),
+              enforceAudioTrack: true,
+              sampleRate: ENCODE.sampleRate,
+              concurrency: CONCURRENCY,
+              puppeteerInstance: b,
+              logLevel: 'warn',
+              cancelSignal,
+              onProgress: ({ renderedFrames }) => {
+                drawn[i] = renderedFrames;
+                if (Date.now() - said < 250) return;
+                said = Date.now();
+                console.log(`Rendered ${drawn.reduce((a, n) => a + n, 0)}/${total}`);
+              },
+            });
+            const samples = wavSamples(file(i, 'wav'));
+            const want = ((to - from) * ENCODE.sampleRate) / composition.fps;
+            if (samples !== want) throw new Error(`Part ${i + 1} of ${parts}'s sound is ${samples} samples, not ${want}: it would put the sound after it out of step.`);
+          } catch (e) {
+            cancel();
+            throw e;
+          }
+        }),
+      );
+      console.log(`Rendered ${total}/${total}`);
+      const keys = drawn.map((_, i) => String(i));
+      await joinChunks(keys, run.dir, run.dir, out, composition.fps, total, (k, ext) => join(run.dir, `${k}.part.${ext}`));
+      const got = probe(out);
+      if (got.frames !== total || Math.abs(got.sound - total / composition.fps) > 0.05) {
+        rmSync(out, { force: true });
+        throw new Error(`The joined scene has ${got.frames} frames and ${got.sound}s of sound, not ${total} frames and ${(total / composition.fps).toFixed(3)}s.`);
+      }
+    } else
+      await renderMedia({
+        ...browserOptions(),
+        composition,
+        serveUrl,
+        codec: 'h264',
+        outputLocation: out,
+        puppeteerInstance: chrome,
+        concurrency: CONCURRENCY,
+        onProgress: ({ renderedFrames, encodedFrames }) => {
+          if (Date.now() - said < 250) return;
+          said = Date.now();
+          console.log(`Rendered ${renderedFrames}/${total}`);
+          // Remotion encodes while it draws, but the editor's progress bar reads "Encoded" as past the drawing.
+          if (renderedFrames === total && encodedFrames > encoded) console.log(`Encoded ${(encoded = encodedFrames)}/${total}`);
+        },
+      });
+    if (encoded < total) console.log(`Encoded ${total}/${total}`);
+    console.log(`+ ${out} ${(statSync(out).size / 1e6).toFixed(1)} MB`);
+  } finally {
+    await Promise.all([chrome, ...others].map((b) => b.close({ silent: true }).catch(() => {})));
+    run.remove();
+  }
 };
 
 const main = async () => {
@@ -173,9 +302,14 @@ const main = async () => {
   await loadProject();
   ensureProjectDirs();
   const lessonId = lessonOfComp(comp, listLessons().map((l) => l.id));
-  if (!lessonId || (comp !== videoComp(lessonId) && comp !== videoComp(lessonId, true))) usage(`${comp} is not a video's composition (Ed-<Video>-Video or Ed-<Video>-Video-master)`);
+  const video = !!lessonId && (comp === videoComp(lessonId) || comp === videoComp(lessonId, true));
+  const scene = !video && lessonId ? Object.keys(loadLesson(lessonId).lesson.scenes).find((id) => sceneComp(lessonId, id) === comp) : undefined;
+  if (!video && !scene) usage(`${comp} is not a video's composition (Ed-<Video>-Video or Ed-<Video>-Video-master) or a scene's (Ed-<Video>-<scene>)`);
   // Where it is written: as given (from the folder the command was run in), else out/ in the project.
   const outFile = pos[1] ? resolve(pos[1]) : join(OUT, `${comp}.mp4`);
+  if (scene) return renderScene(comp, outFile);
+  // Before anything is drawn: without ffmpeg the chunks render and then can't be joined (a scene is drawn whole then).
+  if (spawnSync('ffmpeg', ['-version'], { stdio: 'ignore' }).error) throw new Error('ffmpeg is not on the PATH: a render needs it to join its chunks (docs/quick-start.md).');
 
   // As the editor's renders refuse them: staging out of step with the script lacks what the script added, and an asset
   // or library doc that isn't there draws nothing.
@@ -215,7 +349,7 @@ const main = async () => {
     if (existsSync(lock) && readFileSync(lock, 'utf8') === String(process.pid)) rmSync(lock, { force: true });
   });
   for (const f of readdirSync(dir)) {
-    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(ts|wav)$/.exec(f)?.[1]);
+    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(\d+\.)?(ts|wav|m4a)$/.exec(f)?.[1]);
     if (pid && !running(pid)) rmSync(join(dir, f), { force: true });
   }
 
@@ -226,34 +360,23 @@ const main = async () => {
   const changed = changedAssets(before, stamps);
   if (fresh || changed.length) {
     if (!fresh) console.log(`public/${changed[0]}${changed.length > 1 ? ` and ${changed.length - 1} more` : ''} changed since the last render, so every chunk renders again.`);
-    for (const f of readdirSync(dir)) if (/^[0-9a-f]{64}\.(ts|wav)$/.test(f)) rmSync(join(dir, f), { force: true });
+    for (const f of readdirSync(dir)) if (/^[0-9a-f]{64}\.(ts|wav|m4a)$/.test(f)) rmSync(join(dir, f), { force: true });
   }
   writeFileSync(stampsFile, JSON.stringify(stamps));
 
   console.log('Bundling…');
-  // Its run's directory on the disk, and its TMPDIR, so Chrome's and Remotion's tmp files go there and with it: Remotion
-  // starts Chrome with --disable-dev-shm-usage, which keeps the frames it hands back in tmp, and a /tmp with a quota
-  // (this machine's is RAM, with one) near it failed renders as "Chrome ran out of memory". The editor's Render sets
-  // TMPDIR to a directory of the job's in out/.tmp already.
-  const disk = join(OUT, '.tmp');
-  if (!resolve(tmpdir()).startsWith(`${disk}/`)) {
-    mkdirSync(disk, { recursive: true });
-    process.env.TMPDIR = disk;
-  }
-  const run = runDir('render-video');
-  process.env.TMPDIR = run.dir;
-  let browser: Awaited<ReturnType<typeof openBrowser>> | null = null;
+  const run = diskRun('render-video');
+  let browser: Browser | null = null;
   try {
-    // public/ linked into the bundle, not copied: the takes alone are hundreds of MB, in a tmp that may be RAM.
-    const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle'), symlinkPublicDir: true } as never);
-    browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+    const serveUrl = await bundle({ ...bundleOptions(), outDir: join(run.dir, 'bundle') });
+    browser = await openBrowser('chrome', browserOptions());
     const composition = await selectComposition({ serveUrl, id: comp, inputProps: {}, puppeteerInstance: browser });
     // Keyed by the video and library as the bundle has them: what the chunks draw, whatever is saved meanwhile.
     const { lesson, library } = composition.props as DocVideoProps;
     const srcs = [...new Set(Object.values(lesson.scenes).flatMap((s) => (s.audio ? [s.audio.src] : [])))];
     const takes = Object.fromEntries(srcs.map((src) => [src, existsSync(join(PUBLIC, src)) ? sha256(readFileSync(join(PUBLIC, src))) : null]));
     const takeStats = Object.fromEntries(srcs.map((src) => [src, takeStat(src)]));
-    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: codeHash(PKG, projectCode()), takes });
+    const { total, chunks } = planChunks({ lesson, library, width: composition.width, height: composition.height, code: bundleCodeHash(join(run.dir, 'bundle')), gl: GL, takes });
     if (total !== composition.durationInFrames) throw new Error(`The plan is ${total} frames and ${comp} is ${composition.durationInFrames}: render-video.ts and the composition disagree on its length.`);
     const perFrame = ENCODE.sampleRate / lesson.fps;
     const have = (c: Chunk) => existsSync(join(dir, `${c.key}.ts`)) && existsSync(join(dir, `${c.key}.wav`));
@@ -264,63 +387,112 @@ const main = async () => {
       `${chunks.length} chunks: ${chunks.length - todo.length} kept from earlier renders (${done} frames), ${todo.length} to render (${total - done} frames).`,
     );
     console.log(`Rendered ${done}/${total}`);
+    // Each chunk to draw once, however many times the video shows its frames (the same frames of the same clips). One
+    // longer than its share of the browsers is drawn in parts at once, so a few chunks to draw keep them all busy. With
+    // several, the longest go first, so no browser is left with a long one at the end; with one, in the video's order.
+    const unique = [...new Map(todo.map((c) => [c.key, c])).values()];
+    const share = Math.ceil(len(unique) / BROWSERS);
+    const queue = unique
+      .flatMap((c) => {
+        const n = c.to - c.from;
+        const parts = Math.max(1, Math.min(Math.ceil(n / share), Math.floor(n / MIN_PART)));
+        return Array.from({ length: parts }, (_, i) => ({ c, part: i, parts, from: c.from + Math.round((i * n) / parts), to: c.from + Math.round(((i + 1) * n) / parts) }));
+      })
+      .sort((a, b) => (BROWSERS > 1 ? b.to - b.from - (a.to - a.from) : 0));
+    const left = new Map(unique.map((c) => [c.key, queue.filter((p) => p.c === c).length]));
+    const shown = new Map<string, number>();
+    for (const c of todo) shown.set(c.key, (shown.get(c.key) ?? 0) + 1);
+    // Frames drawn of the chunk each browser is on.
+    const drawing = new Map<number, number>();
     let said = 0;
-    let tabs = CONCURRENCY;
-    for (const [n, c] of todo.entries()) {
-      const name = `Chunk ${n + 1} of ${todo.length} (${c.label})`;
-      // Drawn already this render: a chunk with the same frames of the same clips as one before it.
-      if (have(c)) {
-        done += c.to - c.from;
-        console.log(`Rendered ${done}/${total}`);
-        continue;
-      }
-      for (let attempt = 1; ; attempt++) {
-        const ts = partial(c.key, 'ts');
-        const wav = partial(c.key, 'wav');
-        try {
-          await renderMedia({
-            composition,
-            serveUrl,
-            codec: ENCODE.codec,
-            frameRange: [c.from, c.to - 1],
-            outputLocation: ts,
-            separateAudioTo: wav,
-            enforceAudioTrack: true,
-            sampleRate: ENCODE.sampleRate,
-            concurrency: tabs,
-            puppeteerInstance: browser!,
-            overwrite: true,
-            logLevel: 'warn',
-            onProgress: ({ renderedFrames }) => {
-              if (Date.now() - said < 250) return;
-              said = Date.now();
-              console.log(`Rendered ${done + Math.min(renderedFrames, c.to - c.from)}/${total}`);
-            },
-          });
-          const samples = wavSamples(wav);
-          if (Number.isInteger(perFrame) && samples !== (c.to - c.from) * perFrame)
-            throw new Error(`its sound is ${samples} samples, not ${(c.to - c.from) * perFrame}: it would put the sound after it out of step`);
-          const moved = c.scenes.map((id) => lesson.scenes[id]?.audio?.src).filter((src): src is string => !!src && takeStat(src) !== takeStats[src]);
-          if (moved.length) throw Object.assign(new Error(`public/${moved[0]} changed while it rendered: render again`), { final: true });
-          renameSync(wav, join(dir, `${c.key}.wav`));
-          renameSync(ts, join(dir, `${c.key}.ts`));
-          break;
-        } catch (e) {
-          rmSync(ts, { force: true });
-          rmSync(wav, { force: true });
-          const why = (e as Error).message.split('\n')[0].replace(/\.+$/, '');
-          if (attempt >= TRIES || (e as { final?: boolean }).final) throw new Error(`${name} failed ${attempt === 1 ? 'once' : `${attempt} times`}: ${why}`);
-          tabs = Math.max(1, Math.floor(tabs / 2));
-          console.log(`${name} failed: ${why}. Trying it again with a new browser and ${tabs} ${tabs === 1 ? 'tab' : 'tabs'} (try ${attempt + 1} of ${TRIES}).`);
-          await browser?.close({ silent: true }).catch(() => {});
-          browser = await openBrowser('chrome', { browserExecutable: BROWSER ?? null });
+    const say = (now = false) => {
+      if (!now && Date.now() - said < 250) return;
+      said = Date.now();
+      console.log(`Rendered ${done + [...drawing.values()].reduce((a, b) => a + b, 0)}/${total}`);
+    };
+    // The first chunk to fail for good stops the others: a render that fails leaves the chunks it finished.
+    const { cancelSignal, cancel } = makeCancelSignal();
+    let failure: Error | null = null;
+    const draw = async (w: number, mine: Browser) => {
+      let tabs = CONCURRENCY;
+      try {
+        for (let next: (typeof queue)[number] | undefined; !failure && (next = queue.shift()); ) {
+          const { c, part, parts, from, to } = next;
+          const name = `Chunk ${todo.indexOf(c) + 1} of ${todo.length} (${c.label}${parts > 1 ? `, part ${part + 1} of ${parts}` : ''})`;
+          const ts = partial(c.key, parts > 1 ? `${part}.ts` : 'ts');
+          const wav = partial(c.key, parts > 1 ? `${part}.wav` : 'wav');
+          for (let attempt = 1; ; attempt++) {
+            try {
+              await renderMedia({
+                ...browserOptions(),
+                composition,
+                serveUrl,
+                codec: ENCODE.codec,
+                frameRange: [from, to - 1],
+                outputLocation: ts,
+                separateAudioTo: wav,
+                enforceAudioTrack: true,
+                sampleRate: ENCODE.sampleRate,
+                concurrency: tabs,
+                puppeteerInstance: mine,
+                overwrite: true,
+                logLevel: 'warn',
+                cancelSignal,
+                onProgress: ({ renderedFrames }) => {
+                  drawing.set(w, Math.min(renderedFrames, to - from) * shown.get(c.key)!);
+                  say();
+                },
+              });
+              const samples = wavSamples(wav);
+              if (Number.isInteger(perFrame) && samples !== (to - from) * perFrame)
+                throw new Error(`its sound is ${samples} samples, not ${(to - from) * perFrame}: it would put the sound after it out of step`);
+              const moved = c.scenes.map((id) => lesson.scenes[id]?.audio?.src).filter((src): src is string => !!src && takeStat(src) !== takeStats[src]);
+              if (moved.length) throw Object.assign(new Error(`public/${moved[0]} changed while it rendered: render again`), { final: true });
+              break;
+            } catch (e) {
+              rmSync(ts, { force: true });
+              rmSync(wav, { force: true });
+              drawing.delete(w);
+              // Stopped because another chunk failed.
+              if (failure) return;
+              const why = (e as Error).message.split('\n')[0].replace(/\.+$/, '');
+              if (attempt >= TRIES || (e as { final?: boolean }).final) throw new Error(`${name} failed ${attempt === 1 ? 'once' : `${attempt} times`}: ${why}`);
+              tabs = Math.max(1, Math.floor(tabs / 2));
+              console.log(`${name} failed: ${why}. Trying it again with a new browser and ${tabs} ${tabs === 1 ? 'tab' : 'tabs'} (try ${attempt + 1} of ${TRIES}).`);
+              await mine.close({ silent: true }).catch(() => {});
+              mine = await openBrowser('chrome', browserOptions());
+            }
+          }
+          drawing.delete(w);
+          done += (to - from) * shown.get(c.key)!;
+          // The chunk, once its last part is drawn: its parts' video one after another (as the join puts chunks), and
+          // their sound under one header.
+          left.set(c.key, left.get(c.key)! - 1);
+          if (parts > 1 && left.get(c.key) === 0) {
+            const each = (ext: string) => Array.from({ length: parts }, (_, i) => partial(c.key, `${i}.${ext}`));
+            writeFileSync(partial(c.key, 'ts'), Buffer.concat(each('ts').map((f) => readFileSync(f))));
+            joinWavs(each('wav'), partial(c.key, 'wav'));
+            for (const f of [...each('ts'), ...each('wav')]) rmSync(f, { force: true });
+          }
+          if (left.get(c.key) === 0) {
+            renameSync(partial(c.key, 'wav'), join(dir, `${c.key}.wav`));
+            renameSync(partial(c.key, 'ts'), join(dir, `${c.key}.ts`));
+          }
+          say(true);
         }
+      } catch (e) {
+        if (!failure) failure = e as Error;
+        cancel();
+      } finally {
+        await mine.close({ silent: true }).catch(() => {});
       }
-      done += c.to - c.from;
-      console.log(`Rendered ${done}/${total}`);
-    }
-    await browser.close({ silent: true }).catch(() => {});
+    };
+    // Several browsers when the machine has the cores: one hands back only so many frames a second, however many tabs it has.
+    const others = await Promise.all(Array.from({ length: Math.min(BROWSERS, queue.length) - 1 }, () => openBrowser('chrome', browserOptions())));
+    const first = browser;
     browser = null;
+    await Promise.all([first, ...others].map((b, w) => draw(w, b)));
+    if (failure) throw failure;
 
     const after = assetStamps(PUBLIC);
     const moved = changedAssets(stamps, after);
@@ -330,17 +502,18 @@ const main = async () => {
     }
 
     mkdirSync(dirname(outFile), { recursive: true });
-    await joinChunks(chunks, dir, run.dir, outFile, lesson.fps, total);
+    const sound = await joinChunks(chunks.map((c) => c.key), dir, run.dir, outFile, lesson.fps, total, partial);
     const got = probe(outFile);
     if (got.frames !== total || Math.abs(got.sound - total / lesson.fps) > 0.05) {
       rmSync(outFile, { force: true });
+      rmSync(join(dir, `${sound}.m4a`), { force: true });
       throw new Error(`The joined video has ${got.frames} frames and ${got.sound}s of sound, not ${total} frames and ${(total / lesson.fps).toFixed(3)}s.`);
     }
     console.log(`Encoded ${total}/${total}`);
-    // Chunks this render didn't use are an earlier version of the video: gone, so out/.chunks stays one video's size.
-    const used = new Set(chunks.map((c) => c.key));
+    // Chunks and sound this render didn't use are an earlier version of the video: gone, so out/.chunks stays one video's size.
+    const used = new Set([...chunks.map((c) => c.key), sound]);
     for (const f of readdirSync(dir)) {
-      const key = /^([0-9a-f]{64})\.(ts|wav)$/.exec(f)?.[1];
+      const key = /^([0-9a-f]{64})\.(ts|wav|m4a)$/.exec(f)?.[1];
       if (key && !used.has(key)) rmSync(join(dir, f), { force: true });
     }
     console.log(`+ ${outFile} ${(statSync(outFile).size / 1e6).toFixed(1)} MB`);

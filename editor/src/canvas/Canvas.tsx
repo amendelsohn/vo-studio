@@ -887,7 +887,8 @@ export const Canvas: React.FC<CanvasProps> = ({ playerKey, target, component, in
                   const el = target.elements.find((e) => e.id === id);
                   const on = el?.enter ? target.cueFrame(el.enter.cue) : Infinity;
                   const at = on + (el?.enter?.delay ?? 0);
-                  return at > frame ? { id, r, el, upcoming: true, on, at } : { id, r, el, upcoming: false, on: Infinity, at: Infinity };
+                  // One whose entrance starts on this very frame is still to come: Home on a title that fades in outlines it.
+                  return at >= frame ? { id, r, el, upcoming: true, on, at } : { id, r, el, upcoming: false, on: Infinity, at: Infinity };
                 });
               const next = ghosts.reduce((a, g) => (g.at < a.at ? g : a), { on: Infinity, at: Infinity }).on;
               return ghosts.map(({ id, r, el, upcoming, on }) => {

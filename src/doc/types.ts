@@ -15,8 +15,6 @@
  * CENTRE, as the built-in components place themselves (a Pill, a Counter). Rotation and scale turn about that centre.
  */
 
-export const DOC_VERSION = 1;
-
 export type Ref = string; // a library doc id
 
 /* ------------------------------------------------------------- animation */

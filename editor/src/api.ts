@@ -1,7 +1,7 @@
 import type { LessonDoc, Library, LibraryDoc, SceneTemplateDoc } from '../../src/doc/types';
 import type { AssetItem } from '../../src/plugin/types';
 import type { ScriptDoc } from '../shared/script-md';
-import type { UnitStatus } from '../server/overview';
+import type { LeftBehind, UnitStatus } from '../server/overview';
 import type { TakeInfo } from '../server/api';
 import type { RekeyLesson } from '../server/rekey';
 import type { Rekey } from './rekey';
@@ -161,8 +161,16 @@ const call = async <T>(method: string, url: string, body?: unknown, raw?: { data
       ...(keepalive ? { keepalive: true } : {}),
     });
     const text = await res.text();
-    const data = text ? JSON.parse(text) : {};
-    if (!res.ok) throw new ApiError(res.status, data.error ?? `${res.status} ${res.statusText}`, data);
+    let data: Record<string, unknown>;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch (e) {
+      // Not the editor's answer: the error page of a proxy in front of it. nginx refuses a body over 1 MB, a take's size.
+      if (!res.ok)
+        throw new ApiError(res.status, res.status === 413 ? 'A proxy in front of the editor refused the upload as too large: raise its body size limit (docs/self-hosting.md).' : `${res.status} ${res.statusText}`, {});
+      throw e;
+    }
+    if (!res.ok) throw new ApiError(res.status, typeof data.error === 'string' ? data.error : `${res.status} ${res.statusText}`, data);
     return data as T;
   } finally {
     if (keepalive) keptBytes -= size;
@@ -208,7 +216,7 @@ export const api = {
     call<{ ok: true; hash: string | null }>('PUT', `/api/library/${kind}/${doc.id}${base !== undefined ? `?base=${base ?? 'none'}` : ''}`, doc, undefined, true),
   deleteLibraryDoc: (kind: 'component' | 'layout' | 'template', id: string, base?: string | null) =>
     call<{ ok: true; hash: string | null }>('DELETE', `/api/library/${kind}/${id}?force=1${base !== undefined ? `&base=${base ?? 'none'}` : ''}`, undefined, undefined, true),
-  overview: () => call<{ vault: string | null; units: UnitStatus[] }>('GET', '/api/overview'),
+  overview: () => call<{ vault: string | null; units: UnitStatus[]; left: LeftBehind[] }>('GET', '/api/overview'),
   libraryUsage: (ref: string) => call<{ uses: LibraryUse[] }>('GET', `/api/library/usage/${encodeURIComponent(ref)}`),
   /**
    * A library doc's slot or internal cue renamed or removed in every saved video but `skip` (the one open here, which
@@ -232,7 +240,7 @@ export const api = {
   /** Run an importer on pasted text or a file's text: a new video's script is written, and its id comes back. */
   runImporter: (id: string, input: { text: string; fileName?: string; videoId?: string; title?: string }) => call<{ lesson: string; script: string }>('POST', `/api/import/${encodeURIComponent(id)}`, input),
   /** Run an exporter on a video: the files it wrote, as paths under the project. */
-  runExporter: (id: string, lesson: string) => call<{ files: string[] }>('POST', `/api/export/${encodeURIComponent(id)}/${encodeURIComponent(lesson)}`, {}),
+  runExporter: (id: string, lesson: string) => call<{ files: string[]; urls: (string | null)[] }>('POST', `/api/export/${encodeURIComponent(id)}/${encodeURIComponent(lesson)}`, {}),
   /** A picture saved in public/images/; `src` is its path there. `created`: false when the same picture was saved before. */
   importImage: (file: File) =>
     call<{ src: string; created: boolean }>('POST', `/api/images?name=${encodeURIComponent(file.name)}`, undefined, { data: file, type: file.type || 'application/octet-stream' }),

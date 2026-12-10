@@ -1,4 +1,4 @@
 {
   "extends": "../editor/tsconfig.json",
-  "include": ["./**/*.ts", "../remotion.config.ts", "../render-settings.ts"]
+  "include": ["./**/*.ts", "../render-settings.ts"]
 }

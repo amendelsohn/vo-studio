@@ -99,3 +99,19 @@ describe("the parts of a table and of a plugin's element (its `spans`)", () => {
     assert.equal(settleFrame(sceneTarget(scene([table({ steps })]), library), 'turn'), 345 + 20);
   });
 });
+
+describe('Start', () => {
+  const title = (extra: Record<string, unknown> = {}) => inst({ enter: { cue: null, preset: 'fade' }, ...extra });
+  const at = (frames: Record<string, number>, els: DocElement[]) => {
+    const sc = scene(els);
+    return sceneTarget({ ...sc, timing: { ...sc.timing, frames } }, library);
+  };
+  test('settles where what enters at the start has come in, so parking on it shows a title that fades in', () => {
+    assert.equal(settleFrame(at({ take: 101 }, [title()]), null), DEFAULT_ENTER);
+    assert.equal(settleFrame(at({ take: 101 }, []), null), 0, 'nothing enters: the first frame');
+  });
+  test('no further than the frame before the first cue, and on the first frame when a cue is on it', () => {
+    assert.equal(settleFrame(at({ take: 6 }, [title()]), null), 5);
+    assert.equal(settleFrame(at({ take: 0 }, [title()]), null), 0);
+  });
+});

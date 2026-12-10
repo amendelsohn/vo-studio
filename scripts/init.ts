@@ -33,10 +33,11 @@ if (!had.has('package.json') && existsSync(pkgFile)) {
   writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
 }
 const where = relative(process.env.VO_STUDIO_CWD ?? process.cwd(), PROJECT) || '.';
-console.log(`A VO Studio project is in ${where}.
+// Run again on a project: nothing of its own was overwritten, only what the starter has and it lacked was added.
+const again = [...had].some((f) => /^vo-studio\.config\.[cm]?[jt]sx?$/.test(f));
+console.log(`${again ? `${where === '.' ? 'This folder' : where} was a VO Studio project already: only starter files it was missing were added, and nothing of its own changed.` : `A VO Studio project is in ${where === '.' ? 'this folder' : where}.`}
 
-  cd ${where}
-  npm install        (or pnpm install)
+${where === '.' ? '' : `  cd ${where}\n`}  npm install        (or pnpm install)
   npx vo-studio editor
 
 Then open http://localhost:5180. The sample video "welcome" is in scripts/welcome.md.`);

@@ -39,13 +39,14 @@ export const sceneTarget = (sc: SceneDoc, library: Library): SettleTarget => ({
  * Where to park the playhead to see a cue's state: where everything that starts
  * at the cue (moves, entrances, exits, camera pushes, and a layout's own beats
  * staggered after its entrance) has finished, before the next cue. On the cue
- * itself when nothing moves there.
+ * itself when nothing moves there. Start (`null`) settles the same way, so parking
+ * on it shows a title that fades in, not the empty frame before it.
  */
 export const settleFrame = (t: SettleTarget, cue: string | null): number => {
-  if (cue === null) return 0;
   const at = t.cueFrame(cue);
   if (at >= NEVER) return 0;
-  const next = Math.min(...t.cueOrder.map((c) => t.cueFrame(c)).filter((f) => f > at), t.duration);
+  // A cue on the scene's first frame leaves Start only that frame: on any later one, that cue is the one showing.
+  const next = Math.min(...t.cueOrder.map((c) => t.cueFrame(c)).filter((f) => f > at || (cue === null && f === at)), t.duration);
   let end = at;
   const settle = (start: number, dur: number) => {
     if (start >= at && start < next) end = Math.max(end, start + dur);
@@ -105,5 +106,5 @@ export const settleFrame = (t: SettleTarget, cue: string | null): number => {
   };
   visit(t.elements, t.cueFrame, 0, t.args ?? {});
   for (const c of t.camera) settle(t.cueFrame(c.cue), c.dur ?? 30);
-  return Math.min(end, next - 1, t.duration - 1);
+  return Math.max(0, Math.min(end, next - 1, t.duration - 1));
 };
