@@ -1,7 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { closeSync, copyFileSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, createReadStream, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { constants, tmpdir } from 'node:os';
+import { constants, tmpdir, userInfo } from 'node:os';
 import { StringDecoder } from 'node:string_decoder';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { lessonOfComp, videoComp } from '../../src/doc/comp-id';
@@ -136,6 +136,14 @@ const runJob = (
   let finished = false;
   if (opts.tmp && opts.tmpIn) mkdirSync(opts.tmpIn, { recursive: true });
   const own = opts.tmp ? mkdtempSync(join(opts.tmpIn ?? tmpdir(), `${opts.tmp}-`)) : undefined;
+  // tsx keeps what it compiled in <tmp>/tsx-<user>: linked into the job's own, a render doesn't compile the renderer's
+  // code afresh each time (0.3 s a render). Removing the job's folder removes only the link.
+  if (own)
+    try {
+      const tsx = `tsx-${process.geteuid?.() ?? userInfo().username}`;
+      mkdirSync(join(tmpdir(), tsx), { recursive: true });
+      symlinkSync(join(tmpdir(), tsx), join(own, tsx), 'junction');
+    } catch {}
   const child = spawn(cmd, typeof args === 'function' ? args(job.id) : args, { cwd: opts.cwd, env: { ...process.env, VO_STUDIO_PKG: PKG, VO_STUDIO_PROJECT: PROJECT, FORCE_COLOR: '0', ...opts.env, ...(own ? { TMPDIR: own } : {}) } });
   // What it starts, noted as it runs: a browser it leaves running when it ends is killed then (watchTree).
   const tree = watchTree(child.pid);
