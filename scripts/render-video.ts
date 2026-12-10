@@ -41,7 +41,7 @@ import { dirname, join, resolve } from 'node:path';
 import { BROWSERS, CONCURRENCY, GL, browserOptions, openChrome } from '../render-settings';
 import { lessonOfComp, sceneComp, videoComp } from '../src/doc/comp-id';
 import type { DocVideoProps } from '../src/doc/DocVideo';
-import { lint } from '../editor/server/lint';
+import { lint, lintVideos } from '../editor/server/lint';
 import { listLessons, loadLesson } from '../editor/server/lessons';
 import { OUT, PUBLIC } from '../editor/server/paths';
 import { ensureProjectDirs, loadProject } from '../editor/server/project';
@@ -371,6 +371,9 @@ const main = async () => {
   const video = !!lessonId && (comp === videoComp(lessonId) || comp === videoComp(lessonId, true));
   const scene = !video && lessonId ? Object.keys(loadLesson(lessonId).lesson.scenes).find((id) => sceneComp(lessonId, id) === comp) : undefined;
   if (!video && !scene) usage(`${comp} is not a video's composition (Ed-<Video>-Video or Ed-<Video>-Video-master) or a scene's (Ed-<Video>-<scene>)`);
+  // Two videos registering one composition id refuse every render, this one's too: said, not Remotion's riddle.
+  const clash = lintVideos();
+  if (clash.length) throw new Error(`Not rendering ${comp}: ${clash.join('; ')}`);
   // Where it is written: as given (from the folder the command was run in), else out/ in the project.
   const outFile = pos[1] ? resolve(pos[1]) : join(OUT, `${comp}.mp4`);
   if (scene) return renderScene(comp, outFile);

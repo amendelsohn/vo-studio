@@ -26,7 +26,7 @@ import { whyOutOfStep } from '../editor/server/storyboard';
 import { badMarkers, pairedApart, serializeScript } from '../editor/shared/script-md';
 import { migrateLesson } from '../src/doc/migrate';
 
-import { lint, lintLibrary } from '../editor/server/lint';
+import { lint, lintLibrary, lintVideos } from '../editor/server/lint';
 
 const argv = process.argv.slice(2);
 const tracked = argv.includes('--tracked');
@@ -176,6 +176,9 @@ if (mode === 'check') {
   for (const w of lib.warnings) console.warn(`  warning ${w}`);
   for (const e of lib.errors) console.error(`  error   ${e}`);
   errorCount += lib.errors.length;
+  const videos = lintVideos();
+  for (const e of videos) console.error(`  error   ${e}`);
+  errorCount += videos.length;
   if (stale || errorCount || broken.size) process.exit(1);
   console.log(`vo-studio check: ${staged.length} ${staged.length === 1 ? 'video' : 'videos'} in step, no render errors${unstaged.length ? `; not staged yet: ${unstaged.join(', ')}` : ''}`);
 }

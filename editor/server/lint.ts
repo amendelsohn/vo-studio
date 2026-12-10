@@ -10,8 +10,8 @@ import { assetKind, backgroundDef, checkDefs, clipDef, elementDef, symbolDef } f
 import { clipId, flowOf } from '../../src/doc/flow';
 import { migrateLibraryDoc } from '../../src/doc/migrate';
 import type { CheckCtx, CheckDef } from '../../src/plugin/types';
-import { loadLibDocs } from './lessons';
-import { CONTENT, PUBLIC, listJson, readJson } from './paths';
+import { loadLibDocs, readSidecar } from './lessons';
+import { CONTENT, LESSONS_DIR, PUBLIC, listJson, readJson } from './paths';
 import { assetLabel, layerName } from '../src/names';
 import { slotsIn } from '../src/doc-ops';
 import { sceneComp, videoComp } from '../../src/doc/comp-id';
@@ -522,4 +522,34 @@ export const lint = (lesson: LessonDoc, scenes?: string[]): { errors: string[]; 
       for (const f of def?.files ?? []) if (!existsSync(join(PUBLIC, f))) errors.add(`${lesson.id}: the clip "${id}" draws public/${f}, which is missing`);
     }
   return { errors: [...errors], warnings };
+};
+
+/**
+ * Composition ids two videos both register: video `a` with a scene `b-c` and video `a-b` with a scene `c` both make
+ * Ed-a-b-c, and Remotion then refuses every render in the project. Read from every staging file, as the bundle
+ * registers them (one that can't be read registers nothing). A video's clashes with itself are `lint`'s.
+ */
+export const lintVideos = (): string[] => {
+  const by = new Map<string, { video: string; scene?: string }[]>();
+  for (const f of listJson(LESSONS_DIR)) {
+    let l: LessonDoc;
+    try {
+      l = readSidecar(f);
+    } catch {
+      continue;
+    }
+    const add = (comp: string, scene?: string) => by.set(comp, [...(by.get(comp) ?? []), { video: l.id, scene }]);
+    add(videoComp(l.id));
+    add(videoComp(l.id, true));
+    for (const id of l.order) if (l.scenes[id]) add(sceneComp(l.id, id), id);
+  }
+  const errors: string[] = [];
+  for (const [comp, who] of by) {
+    if (new Set(who.map((w) => w.video)).size < 2) continue;
+    const scene = who.find((w) => w.scene);
+    errors.push(
+      `${who.map((w) => (w.scene ? `${w.video}'s scene "${w.scene}"` : `video ${w.video}`)).join(' and ')} both render as ${comp}, so Remotion refuses every render in the project: ${scene ? `change the %%scene:${scene.scene}%% marker in ${scene.video}'s script` : 'rename one of the videos'}`,
+    );
+  }
+  return errors;
 };
