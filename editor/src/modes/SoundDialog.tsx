@@ -138,7 +138,7 @@ export const SoundDialog: React.FC<{
       const { made, failed } = await api.applySound(lesson);
       setInfo(await api.sound(lesson));
       onApplied();
-      const not = failed.length ? ` Not made: ${failed.map((t) => `${t.scene}'s take of ${t.id} (${t.error})`).join('; ')}.` : '';
+      const not = failed.length ? ` Not made: ${failed.map((t) => `take ${t.id} of ${t.scene} (${t.error})`).join('; ')}.` : '';
       flash(`${plural(made.length, 'take')} of ${lesson} made again with these settings${made.some((t) => t.inUse) ? ', the takes in use with them' : ''}.${not}`);
     } catch (e) {
       flash(`Not applied: ${(e as Error).message}`);

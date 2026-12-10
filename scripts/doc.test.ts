@@ -268,11 +268,14 @@ describe('an error printed is a non-zero exit, in every mode', () => {
     assert.match(r.err, /^ {2}error {3}content\/library\/layouts\/ly-torn\.json: not valid JSON/m);
   });
 
-  test('VO effects settings that are not valid JSON fail the check: every recording would', () => {
+  test('VO effects settings that are not valid JSON fail the check: every recording would. A sync reads none of them', () => {
     write('content/vo-chain.json', '<<<<<<< HEAD\n');
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
     assert.match(r.err, /^ {2}error {3}content\/vo-chain\.json: not valid JSON/m);
+    const sync = voStudio('sync', 'T1');
+    assert.equal(sync.code, 0, sync.all);
+    assert.doesNotMatch(sync.err, /vo-chain/);
   });
 
   test('a sidecar saved by a newer editor: every mode exits 1', () => {

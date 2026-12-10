@@ -57,7 +57,7 @@ try {
   const { lesson } = loaded;
   const drawn = scene ? [scene] : lesson.order;
   const timing = drawn.flatMap((s) => (lesson.scenes[s]?.timing.problems ?? []).map((p) => `${id}/${s}: ${p}`));
-  if (!off.length) for (const w of [...(master ? publishChecks(lesson, loaded.script) : timing), ...lint(lesson, scene ? [scene] : undefined).warnings]) console.warn(`warning: ${w}`);
+  if (!off.length) for (const w of [...(master && !scene ? publishChecks(lesson, loaded.script) : timing), ...lint(lesson, scene ? [scene] : undefined).warnings]) console.warn(`warning: ${w}`);
 } catch {
   // Refused below, by the render.
 }
