@@ -17,8 +17,11 @@ A project is a folder. `vo-studio init` makes one with a config file, a sample s
 npx vo-studio@latest init my-channel
 cd my-channel
 npm install
+git init && git add -A && git commit -m start
 npx vo-studio editor
 ```
+
+The git line is optional, but undo lasts only until the page reloads, and git keeps every version you commit.
 
 `npm install` may warn about vulnerabilities reported in Remotion's dependencies, and about an install script it blocked for esbuild. Neither stops the editor or a render.
 
