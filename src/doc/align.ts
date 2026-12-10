@@ -108,27 +108,30 @@ const inMilliseconds = (raw: unknown, words: TranscriptWord[], times: number[]):
   return max > words.length * 10;
 };
 
-const lev = (a: string, b: string) => {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+/** Rows of the edit distance, kept between calls: a scene's alignment asks it of thousands of pairs of words. */
+let rows = [new Int32Array(32), new Int32Array(32)];
+/** Whether `a` is at most `k` edits from `b`: stops at the first row whose every cell is past `k`. */
+const near = (a: string, b: string, k: number) => {
+  if (rows[0].length <= b.length) rows = [new Int32Array(b.length + 1), new Int32Array(b.length + 1)];
+  let [prev, cur] = rows;
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
   for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
+    cur[0] = i;
+    let least = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      least = Math.min(least, cur[j]);
+    }
+    if (least > k) return false;
+    [prev, cur] = [cur, prev];
   }
-  return prev[b.length];
+  return prev[b.length] <= k;
 };
-const simCache = new Map<string, number>();
 /** 0 same word, 1 a near-miss spelling, 3 different. */
 const sim = (a: string, b: string) => {
   if (a === b) return 0;
-  const key = `${a}\u0000${b}`;
-  let s = simCache.get(key);
-  if (s === undefined) {
-    const long = Math.max(a.length, b.length);
-    s = Math.min(a.length, b.length) >= 4 && Math.abs(a.length - b.length) <= 2 && lev(a, b) <= Math.floor(long / 4) ? 1 : 3;
-    simCache.set(key, s);
-  }
-  return s;
+  const long = Math.max(a.length, b.length);
+  return Math.min(a.length, b.length) >= 4 && Math.abs(a.length - b.length) <= 2 && near(a, b, Math.floor(long / 4)) ? 1 : 3;
 };
 
 type Pair = { j: number; kind: 'exact' | 'fuzzy' | 'sub' } | null;
