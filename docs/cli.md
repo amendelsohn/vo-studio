@@ -37,7 +37,7 @@ Then run `npm install` in the new folder. The new `package.json` depends on the 
 ## editor
 
 ```sh
-vo-studio editor [--port n] [--locked] [--host [address]] [--allow-host name] [--cert file --key file]
+vo-studio editor [--port n] [--locked] [--host [address]] [--allow-host name] [--cert file --key file] [--open]
 ```
 
 Starts the editor on this project and prints its address, http://localhost:5180 by default. It runs until you stop it with Ctrl+C.
@@ -49,8 +49,9 @@ Starts the editor on this project and prints its address, http://localhost:5180 
 | `--host [address]` | Listen on the network: on every address of this machine, localhost too, or only on the one named. See [Self-hosting](self-hosting.md). |
 | `--allow-host name` | Another host name for the editor to answer to, such as a DNS name or a proxy's. Give it more than once, or a comma-separated list. |
 | `--cert file`, `--key file` | Serve https, with this certificate and its private key (PEM files). A browser on another machine lets the editor use the microphone only over https. |
+| `--open` | Open the editor in a browser tab as it starts. |
 
-`--open` opens the editor in a browser tab as it starts. Any other flag is refused, with the list of these.
+Any other flag is refused, with the list of these.
 
 ```sh
 npx vo-studio editor --port 5200
