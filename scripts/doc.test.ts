@@ -132,6 +132,7 @@ describe('in step', () => {
     writeFileSync(join(repo, '.gitignore'), '/node_modules\n*.tmp');
     try {
       for (let i = 0; i < 2; i++) assert.equal(voStudio('init', repo).code, 0);
+      assert.match(readFileSync(join(repo, 'vo-studio.config.ts'), 'utf8'), /^  name: 'has-ignore',$/m, 'named for its folder');
       const lines = readFileSync(join(repo, '.gitignore'), 'utf8').split('\n');
       assert.deepEqual(lines.slice(0, 2), ['/node_modules', '*.tmp']);
       for (const rule of ['out/', 'public/vo/*/takes/']) assert.equal(lines.filter((l) => l === rule).length, 1, rule);
