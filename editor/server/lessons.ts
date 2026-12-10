@@ -35,7 +35,7 @@ export const listLessons = (): LessonMeta[] =>
 /** A script's first `# ` heading, if it opens with one (before any scene). */
 const headingOf = (file: string): string | undefined => {
   try {
-    const head = readFileSync(file, 'utf8').slice(0, 2000);
+    const head = readFileSync(file, 'utf8').replace(/^\uFEFF/, '').slice(0, 2000);
     return /^#\s+(.+?)\s*$/m.exec(head.split(/^##\s/m)[0])?.[1];
   } catch {
     return undefined;
