@@ -891,14 +891,18 @@ const tagNewVO = (next: string, before: string): string => {
   return lines.join('\n');
 };
 
+/**
+ * The id for a new video's title when it is given none and the title opens with a number or a number-led word ("5
+ * Mistakes…", "3D Printing"): that word is the title's, not an id, so the whole title as a slug is the id. A code that
+ * opens with a letter or has a dash in it ("E12 Intro", "2024-03 Recap") is the id it reads as.
+ */
+const numberLedId = (title: string) => (/^\d+[A-Za-z]*\s+\S/.test(title) ? slug(title) : '');
+
 const createLesson = (body: { id?: string; title: string; dir?: unknown }) => {
   const title = body.title?.trim();
   if (!title) throw new HttpError(400, 'a title is required');
   if (/[\\/\x00-\x1f]|\.\./.test(title)) throw new HttpError(400, 'a title cannot contain slashes, ".." or control characters');
-  let code = (body.id ?? '').trim();
-  // A title that opens with what reads as a code ("5 Mistakes…", "3D Printing") would lose it to the id: the title
-  // as a slug is the code then, so the file reads back as all of the title.
-  if (!code && lessonFromFileName(`${title}.md`).title !== title) code = slug(title);
+  const code = (body.id ?? '').trim() || numberLedId(title);
   if (code && !/^[A-Za-z0-9][A-Za-z0-9-]*$/.test(code)) throw new HttpError(400, 'an id is letters, digits and dashes (E12, 2024-03)');
   if (code && !/\d/.test(code)) throw new HttpError(400, 'an id needs a digit in it (E12), so it can be told from the first word of a title; leave it empty to use the title');
   // The file is named for the id and the title, with the project's suffix if it has one, so that it reads back as both.
@@ -2199,8 +2203,15 @@ const runImporter = async (id: string, b: { text?: string; fileName?: string; vi
   const dir = SCRIPTS_DIR;
   mkdirSync(dir, { recursive: true });
   const taken = new Set(listLessons().map((l) => l.id));
-  let name = `${b.videoId ? `${b.videoId} ` : ''}${title}`;
-  for (let n = 2; taken.has(lessonFromFileName(`${name}.md`).id); n++) name = `${b.videoId ? `${b.videoId} ` : ''}${title} ${n}`;
+  const code = b.videoId || numberLedId(title);
+  const named = `${code ? `${code} ` : ''}${title}`;
+  let name = named;
+  for (let n = 2; taken.has(lessonFromFileName(`${name}.md`).id); n++) {
+    const was = lessonFromFileName(`${name}.md`).id;
+    // A code is the id whatever follows it, as is a long title's slug: a number after it would name the same video.
+    if (lessonFromFileName(`${named} ${n}.md`).id === was) throw new HttpError(409, `a video with the id ${was} exists: give this one another id or title`);
+    name = `${named} ${n}`;
+  }
   const file = join(dir, `${name.replace(/[\\/:*?"<>|]/g, '-')}.md`);
   writeAtomic(file, made.markdown.endsWith('\n') ? made.markdown : `${made.markdown}\n`);
   const lesson = lessonFromFileName(basename(file)).id;
