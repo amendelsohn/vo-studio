@@ -77,6 +77,14 @@ describe('one video, written by the author and an agent', () => {
     assert.ok(existsSync(join(repo.root, take)));
   });
 
+  test("the locked editor doesn't delete a library doc the author's videos place, even told it knows they do", async () => {
+    write(SIDECAR, { ...sidecar(0), scenes: { opening: { title: 'S1 · Opening', elements: [{ id: 'i', type: 'instance', ref: 'cp-a' }] } } });
+    const r = await call(lockedUrl, 'DELETE', '/api/library/component/cp-a?force=1');
+    assert.equal(r.status, 423);
+    assert.match(r.error, /^Delete it in the unlocked editor: T1 uses it/);
+    assert.ok(existsSync(join(repo.root, `${LIB}/components/cp-a.json`)));
+  });
+
   describe('the VO lines that become theirs', () => {
     test('to start with, the AI line is a draft and the author line approved', () => {
       assert.equal(lineOf(SCRIPT, AI_LINE), 'draft');

@@ -2281,6 +2281,9 @@ const routes: [string, RegExp, Handler][] = [
       checkLibBase(req.url, f, `${kind}:${id}`);
       // A doc that scenes still use is deleted only when the request says it knows (the editor asks first).
       const uses = kind === 'template' ? [] : usesOf(id);
+      // As a rename of its slots is: the locked editor leaves no video of the author's placing a doc that isn't there.
+      const theirs = LOCKED ? [...new Set(uses.flatMap((u) => (u.lesson && !made.has(u.lesson) ? [u.lesson] : [])))] : [];
+      if (theirs.length) throw new HttpError(423, `Delete it in the unlocked editor: ${and(theirs)} ${theirs.length === 1 ? 'uses' : 'use'} it`, { kind: 'owner', lessons: theirs });
       if (uses.length && !/[?&]force=1\b/.test(req.url ?? '')) throw new HttpError(409, `still used in ${uses.map((u) => u.label).join(', ')}`, { kind: 'in-use', uses: uses.map((u) => u.label) });
       if (existsSync(f)) unlinkSync(f);
       return { ok: true, hash: null };
