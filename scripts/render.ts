@@ -9,6 +9,9 @@ import { sceneComp, videoComp } from '../src/doc/comp-id';
 import { OUT, PKG, PROJECT } from '../editor/server/paths';
 import { listLessons, loadLesson } from '../editor/server/lessons';
 import { loadProject } from '../editor/server/project';
+import { lint } from '../editor/server/lint';
+import { publishChecks } from '../editor/server/overview';
+import { lessonInStep } from '../editor/server/storyboard';
 
 const args = process.argv.slice(2);
 const take = (name: string) => {
@@ -46,6 +49,17 @@ if (scene) {
     console.error(`No scene ${scene} in ${id}. Scenes: ${scenes.join(', ') || 'none yet'}.`);
     process.exit(1);
   }
+}
+// What check says of what it draws, and for the master what the editor asks about first ("Render anyway?"): a command
+// line says them and renders. A video that can't render yet is the render's to refuse, and say why.
+try {
+  const { loaded, off } = lessonInStep(id);
+  const { lesson } = loaded;
+  const drawn = scene ? [scene] : lesson.order;
+  const timing = drawn.flatMap((s) => (lesson.scenes[s]?.timing.problems ?? []).map((p) => `${id}/${s}: ${p}`));
+  if (!off.length) for (const w of [...(master ? publishChecks(lesson, loaded.script) : timing), ...lint(lesson, scene ? [scene] : undefined).warnings]) console.warn(`warning: ${w}`);
+} catch {
+  // Refused below, by the render.
 }
 // Where the command was run: a relative --out is from there, not from this package's folder.
 const from = process.env.VO_STUDIO_CWD ?? process.cwd();
