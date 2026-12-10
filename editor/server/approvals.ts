@@ -880,8 +880,9 @@ const sampleLines = (): Set<string> => {
   const rel = projectConfig().review?.approvedLines;
   const file = rel ? join(PROJECT, rel) : null;
   if (!file || !existsSync(file)) return new Set();
-  const body = readFileSync(file, 'utf8').split('\n---\n').slice(1).join('\n---\n');
-  return new Set(body.split('\n').map(norm).filter(Boolean));
+  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  const rule = lines.findIndex((l) => /^-{3,}\s*$/.test(l));
+  return new Set(rule < 0 ? [] : lines.slice(rule + 1).map(norm).filter(Boolean));
 };
 
 /** A gitattributes file that routes .md through the marker-stripping textconv. */

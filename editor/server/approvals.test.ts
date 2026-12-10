@@ -181,6 +181,17 @@ describe('the starting point', () => {
     assert.equal(badge('middle', O), 'approved');
     assert.equal(badge('wrap-up', 'Agent drafted'), 'draft');
   });
+
+  test("the file of approved lines is read from its first --- line on, which may be its first line, CRLF or not", async () => {
+    // The config names the file: loaded as the server loads it on its first request.
+    await (await import('./project')).loadProject();
+    for (const sample of [`---\n\n${AI_LINE}\n`, `# Mine\r\n\r\n---\r\n\r\n${AI_LINE}\r\n`, `---\r\n${AI_LINE}\r\n`]) {
+      writeFileSync(join(PROJECT, 'approved lines.md'), sample);
+      assert.equal(badge('wrap-up', 'Agent drafted'), 'approved', JSON.stringify(sample));
+    }
+    writeFileSync(join(PROJECT, 'approved lines.md'), `${AI_LINE}\n`);
+    assert.equal(badge('wrap-up', 'Agent drafted'), 'draft', 'with no rule, nothing in it is approved');
+  });
 });
 
 describe('legitimate locked saves', () => {
