@@ -348,6 +348,27 @@ describe('a new video', () => {
     assert.equal(r.status, 409);
     assert.match(((await r.json()) as { error: string }).error, /a video with the id T1 exists/);
   });
+  test('a title that opens with a number keeps it, and its id is the title, not the number; one that opens with a code is that id', async () => {
+    const made: string[] = [];
+    try {
+      for (const [typed, id, title] of [['5 Mistakes New Investors Make'], ['5 Ways to Save'], ['3D Printing Basics'], ['3-Day Weekend'], ['E12 Intro', 'E12', 'Intro'], ['2024-03 Recap', '2024-03', 'Recap']]) {
+        const r = await fetch(`http://127.0.0.1:${(srv.address() as { port: number }).port}/api/lessons`, {
+          method: 'POST',
+          headers: { 'X-Vo-Studio-Editor': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: typed }),
+        });
+        const body = (await r.json()) as { id: string; title: string; script: string; error?: string };
+        assert.equal(r.status, 200, body.error ?? '');
+        made.push(body.script);
+        if (id) assert.equal(body.id, id);
+        assert.equal(body.title, title ?? typed);
+        assert.match(readFileSync(join(ROOT, body.script), 'utf8'), new RegExp(`^# ${title ?? typed}\n`));
+        assert.equal(loadLesson(body.id).lesson.title, title ?? typed);
+      }
+    } finally {
+      for (const f of made) rmSync(join(ROOT, f), { force: true });
+    }
+  });
 });
 
 describe('an export', () => {

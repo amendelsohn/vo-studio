@@ -98,6 +98,17 @@ describe('in step', () => {
     assert.match(none.stderr, /^vo-studio: no such folder: /);
   });
 
+  test('--version, -v and version print the version, for a bug report', () => {
+    const { version } = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8')) as { version: string };
+    for (const v of ['--version', '-v', 'version']) assert.deepEqual([voStudio(v).code, voStudio(v).out], [0, `${version}\n`], v);
+  });
+
+  test('render names a flag it does not know, before the usage', () => {
+    const r = voStudio('render', 'T1', '--scnee', 'opening');
+    assert.equal(r.code, 2, r.all);
+    assert.match(r.err, /^vo-studio render: unknown flag --scnee\nusage: vo-studio render /);
+  });
+
   test("a word that is no command is taken for a plugin's, and with no such plugin it says so", () => {
     const r = voStudio('frobnicate');
     assert.equal(r.code, 2, r.all);
@@ -120,9 +131,10 @@ describe('in step', () => {
 describe('a video with no sidecar', () => {
   test('a script with no staging yet: check and list say how to make it, and sync makes it as the editor would', () => {
     rmSync(SIDECAR);
+    // Named, it's the project's state (1), not a mistake on the command line (2).
     for (const mode of ['check', 'list']) {
       const r = voStudio(mode, 'T1');
-      assert.equal(r.code, 2, `${mode}: ${r.all}`);
+      assert.equal(r.code, 1, `${mode}: ${r.all}`);
       assert.equal(r.err, 'T1 has no staging yet (content/videos/T1.json): open it in the editor once, or run `vo-studio sync T1`.\n', mode);
     }
     const r = voStudio('sync', 'T1');
@@ -130,6 +142,16 @@ describe('a video with no sidecar', () => {
     assert.equal(r.out, 'synced T1 (made content/videos/T1.json)\n');
     assert.equal(readFileSync(SIDECAR, 'utf8'), synced);
     assert.equal(voStudio('check', 'T1').code, 0);
+  });
+
+  test("a check of every video names a script with no staging yet, since it can't render", () => {
+    rmSync(SIDECAR);
+    const r = voStudio('check');
+    assert.equal(r.code, 0, r.all);
+    assert.match(r.err, /warning T1: no staging yet, so it can't render: open it in the editor once, or run `vo-studio sync T1`/);
+    assert.equal(r.out, 'vo-studio check: 0 videos in step, no render errors; not staged yet: T1\n');
+    // --tracked (a shared check) leaves out what isn't in git, staged or not.
+    assert.doesNotMatch(voStudio('check', '--tracked').err, /no staging yet/);
   });
 
   test('no script is that video: every mode says so, listing the videos there are, and makes nothing', () => {
@@ -221,22 +243,22 @@ describe('check says what is out of step, scene by scene', () => {
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
     assert.match(r.err, /^T1: its staging is out of step with scripts\/S1\/T1 Test Video\.md:$/m);
-    assert.match(r.err, /^ {2}scene opening: @three in the script, not in the sidecar$/m);
-    assert.match(r.err, /^ {2}scene ladder: @l2 in the sidecar, no longer in the script$/m);
-    assert.match(r.err, /^ {2}scene recap: in the script, not in the sidecar$/m);
+    assert.match(r.err, /^ {2}scene opening: @three in the script, not in its staging$/m);
+    assert.match(r.err, /^ {2}scene ladder: @l2 in its staging, no longer in the script$/m);
+    assert.match(r.err, /^ {2}scene recap: in the script, not in its staging$/m);
     assert.match(r.err, /^Run `vo-studio sync T1` or open it in the editor\.$/m);
   });
 
   test('VO reworded, its cues on other words', () => {
     edit((t) => t.replace('Climb the first, then', 'Climb the first rung up, and then'));
-    assert.match(voStudio('check', 'T1').err, /^ {2}scene ladder: changed in the script since the sidecar was synced$/m);
+    assert.match(voStudio('check', 'T1').err, /^ {2}scene ladder: changed in the script since its staging was synced$/m);
   });
 
   test('what no render draws: a heading retitled, a hand-formatted file', () => {
     edit((t) => t.replace('## S1 · Opening %%scene:opening%%', '## S1 · Every step counts %%scene:opening%%'));
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
-    assert.match(r.err, /^ {2}scene opening: heading "S1 · Every step counts" in the script, "S1 · Opening" in the sidecar$/m);
+    assert.match(r.err, /^ {2}scene opening: heading "S1 · Every step counts" in the script, "S1 · Opening" in its staging$/m);
     write(REL, SCRIPT);
     writeFileSync(SIDECAR, JSON.stringify(side()));
     assert.match(voStudio('check', 'T1').err, /^ {2}nothing a render draws: the file is laid out as an older editor or a hand edit left it$/m);
@@ -247,7 +269,7 @@ describe('check says what is out of step, scene by scene', () => {
     rmSync(join(ROOT, REL));
     const r = voStudio('check', 'T1');
     assert.equal(r.code, 1, r.all);
-    assert.match(r.err, /^ {2}the script is scripts\/S9\/T1 Test Video\.md now; the sidecar names scripts\/S1\/T1 Test Video\.md$/m);
+    assert.match(r.err, /^ {2}the script is scripts\/S9\/T1 Test Video\.md now; the staging names scripts\/S1\/T1 Test Video\.md$/m);
     assert.equal(voStudio('sync', 'T1').code, 0);
     assert.equal(side().script, 'scripts/S9/T1 Test Video.md');
     assert.equal(voStudio('check', 'T1').code, 0);

@@ -81,7 +81,7 @@ Add something:
 
 Because you were parked on `@watch`, the new text comes on at that cue.
 
-Inside **Library**, the **Components** and **Layouts** tabs beside **Elements** (under **More ▾** when the panel is narrow) hold the starter library: ready-made notes, lists, a bar chart and more. Click one to place it, then fill in its words under **Slots** in the element editor. See [Library](library.md).
+Inside **Library**, the **Components** and **Layouts** tabs beside **Elements** (under **More ▾** when the panel is narrow) hold the starter library: ready-made notes, lists, a bar chart and more. Click one to place it. To fill in its words, select it, click **Open in element editor** on the **Cue** tab, and type under **Slots**. Double-clicking a component on the stage selects one part inside it instead, which has no **Slots**. See [Library](library.md).
 
 ### Voiceover
 
@@ -104,13 +104,15 @@ The panel on the right has the render buttons, an **Export** section with a butt
 
 ## Render, review, export
 
-You can render from the Video step, or from a second terminal in the project folder:
+You can render from the Video step with **Render video · preview**, or from a second terminal in the project folder:
 
 ```sh
 npx vo-studio render welcome
 ```
 
 This writes `out/Ed-welcome-Video.mp4`. The first render downloads the headless browser Remotion draws frames with, so it takes longer than later ones. Later renders only redraw what changed.
+
+**Render video · master** (or `--master`) renders the same video at a larger frame size: the one to publish. The home page's Rendered bar follows the master render, so a preview render leaves it empty.
 
 Two more commands are worth knowing now:
 

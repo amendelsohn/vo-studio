@@ -408,6 +408,32 @@ describe('a save whose answer is lost', () => {
   });
 });
 
+describe('a scene typed in the file with no marker', () => {
+  const PLAIN = SCRIPT.replace('T71 Disk', 'T74 Plain');
+  before(() => writeFileSync(PLAIN, '# Plain\n\n## S1 · First\n\nOne line.\n\n## S2 · Second\n\nAnother line.\n'));
+  after(async () => {
+    await st().openLesson('T71');
+    await idle();
+  });
+
+  test('staged, its marker goes into the heading, so a new title keeps its staging', async () => {
+    await st().openLesson('T74');
+    await idle();
+    st().edit((d) => void (d.lesson as LessonDoc).scenes.second.elements.push(txt('b1')));
+    await st().saveNow();
+    await idle();
+    assert.equal(readFileSync(PLAIN, 'utf8'), '# Plain\n\n## S1 · First %%scene:first%%\n\nOne line.\n\n## S2 · Second %%scene:second%%\n\nAnother line.\n');
+    assert.equal(st().save, 'saved');
+    st().edit((d) => void (d.lesson as LessonDoc).scenes.second.elements.push(txt('b2')));
+    await st().saveNow();
+    // Retitled in the file: the same scene, its staging with it.
+    writeFileSync(PLAIN, readFileSync(PLAIN, 'utf8').replace('S2 · Second', 'S2 · The second'));
+    await focus();
+    assert.deepEqual(st().doc.lesson?.scenes.second.elements.map((e) => e.id), ['b1', 'b2']);
+    assert.equal(st().doc.lesson?.scenes.second.title, 'S2 · The second');
+  });
+});
+
 describe('switching videos with changes not saved', () => {
   const OTHER = SCRIPT.replace('T71 Disk', 'T73 Other');
   before(() => writeFileSync(OTHER, '# Other\n\n## S1 · Elsewhere %%scene:else%%\n\nSomewhere else.\n'));

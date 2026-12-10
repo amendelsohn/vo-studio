@@ -32,12 +32,12 @@ export const outOfStep = (disk: LessonDoc, synced: LessonDoc): string[] => {
     const now = synced.scenes[id].timing.frames;
     const added = was ? Object.keys(now).filter((c) => !(c in was.timing.frames)) : [];
     const gone = was ? Object.keys(was.timing.frames).filter((c) => !(c in now)) : [];
-    if (!was) out.push(`scene ${id}: in the script, not in the sidecar`);
+    if (!was) out.push(`scene ${id}: in the script, not in its staging`);
     else if (added.length || gone.length)
-      out.push(`scene ${id}: ${[added.length ? `${cues(added)} in the script, not in the sidecar` : '', gone.length ? `${cues(gone)} in the sidecar, no longer in the script` : ''].filter(Boolean).join('; ')}`);
-    else if (!same(drawnScene(was), drawnScene(synced.scenes[id]))) out.push(`scene ${id}: changed in the script since the sidecar was synced`);
+      out.push(`scene ${id}: ${[added.length ? `${cues(added)} in the script, not in its staging` : '', gone.length ? `${cues(gone)} in its staging, no longer in the script` : ''].filter(Boolean).join('; ')}`);
+    else if (!same(drawnScene(was), drawnScene(synced.scenes[id]))) out.push(`scene ${id}: changed in the script since its staging was synced`);
   }
-  for (const id of disk.order) if (!synced.order.includes(id)) out.push(`scene ${id}: in the sidecar, no longer in the script`);
+  for (const id of disk.order) if (!synced.order.includes(id)) out.push(`scene ${id}: in the staging, no longer in the script`);
   return out.length ? out : ['the scenes are in another order in the script'];
 };
 
@@ -50,11 +50,12 @@ export const whyOutOfStep = (disk: LessonDoc, synced: LessonDoc): string[] => {
   const off = outOfStep(disk, synced);
   if (off.length) return off;
   const out: string[] = [];
-  if (disk.script !== synced.script) out.push(`the script is ${synced.script} now; the sidecar names ${disk.script}`);
+  if (disk.script !== synced.script) out.push(`the script is ${synced.script} now; the staging names ${disk.script}`);
+  if (disk.title !== synced.title) out.push(`the title is "${synced.title}" now; the staging has "${disk.title}"`);
   for (const id of synced.order) {
     const was = disk.scenes[id];
     const now = synced.scenes[id];
-    if (was.title !== now.title) out.push(`scene ${id}: heading "${now.title}" in the script, "${was.title}" in the sidecar`);
+    if (was.title !== now.title) out.push(`scene ${id}: heading "${now.title}" in the script, "${was.title}" in its staging`);
     const parts = [!same(was.cues, now.cues) ? 'its cue list' : '', !same(was.timing, now.timing) ? "its timing's word count, word frames or notes" : ''].filter(Boolean);
     if (parts.length) out.push(`scene ${id}: ${parts.join(' and ')}, which no render draws`);
   }
@@ -89,7 +90,7 @@ export const storyboardLesson = (id: string): LoadedLesson & { warnings: string[
   if (off.length)
     throw new Error(
       [
-        `${id}: sidecar is out of step with ${loaded.lesson.script}, so its stills would not show the script as it is:`,
+        `${id}: its staging is out of step with ${loaded.lesson.script}, so its stills would not show the script as it is:`,
         ...off.map((l) => `  ${l}`),
         `Run \`vo-studio sync ${id}\` or open it in the editor, then make the storyboard again.`,
       ].join('\n'),

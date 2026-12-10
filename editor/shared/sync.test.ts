@@ -187,6 +187,10 @@ describe('readKey', () => {
   test('a word more, less or changed is another key', () => {
     for (const other of ["Here's a list of 4.", "Here's a list of 4. We pick Rising Tide today.", "Here's a list of 5. We pick Rising Tide."]) assert.notEqual(readKey(other), readKey(vo), other);
   });
+  test('in another alphabet too', () => {
+    assert.notEqual(readKey('Сегодня рынок упал.'), readKey('Сегодня рынок вырос.'));
+    assert.notEqual(readKey('今日は 市場が 下がりました。'), readKey('今日は 市場が 上がりました。'));
+  });
   test('a take read other words than the scene has: says how many each', () => {
     assert.equal(staleTake(undefined, vo), null);
     assert.equal(staleTake(readKey(vo), vo), null);

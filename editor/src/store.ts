@@ -972,7 +972,11 @@ export const useStore = create<Store>((set, get) => {
     // (`paired`), and each waits while the other does.
     const pair = pairedNow();
     if (pair !== s.paired) set({ paired: pair });
-    const sendScript = scriptDirty && !holdScript && !(pair && holdSidecar) && doc.script ? doc.script : undefined;
+    // A scene whose heading has no marker is tied to its staging and takes by an id made from its title, which a new
+    // title, or a scene put above it, gives to another scene. Staging saved for it writes the markers in, as a save of
+    // the script does (docs/script-format.md), unless the script is the locked editor's to keep.
+    const unmarked = lessonDirty && !s.locked && !!doc.script?.sections.some((x) => x.kind === 'scene' && !x.hadMarker);
+    const sendScript = (scriptDirty || unmarked) && !holdScript && !(pair && holdSidecar) && doc.script ? doc.script : undefined;
     const sendLesson = lessonDirty && !holdSidecar && !(pair && !sendScript) && doc.lesson ? doc.lesson : undefined;
     const paired = pair && !!sendScript && !!sendLesson;
     if (!sendScript && !sendLesson && !libJobs.length) {

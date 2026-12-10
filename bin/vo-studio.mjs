@@ -43,6 +43,7 @@ const HELP = `vo-studio: script-first video editor
   vo-studio plugins               the project's plugins and what each adds
   vo-studio aligner [install]     is the aligner installed? install installs it (about 7.5 GB)
   vo-studio <plugin> <command>    a plugin's own command
+  vo-studio --version             this vo-studio's version
 
   --project <dir>               the project folder, when it isn't the current one
 `;
@@ -123,6 +124,11 @@ switch (cmd) {
   case '-h':
     console.log(HELP);
     break;
+  case 'version':
+  case '--version':
+  case '-v':
+    console.log(req('./package.json').version);
+    break;
   case 'init':
     code = await run('scripts/init.ts', rest, { VO_STUDIO_PROJECT: resolve(rest.find((a) => !a.startsWith('--')) ?? project) });
     break;
@@ -168,8 +174,13 @@ or on localhost. --cert and --key serve https.`}
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => (stopped = true));
     // VITE_CONFIG_NATIVE_IGNORE_WARNING: Vite's note on the package's own config file is for this package's
     // maintainers, not for the person starting the editor.
+    // An installed copy serves React's production build: about half the work a frame while the video plays. A git
+    // checkout is someone working on the editor, who keeps hot reload and React's checks, as does VO_STUDIO_DEV=1. A
+    // NODE_ENV of their own is theirs.
+    const dev = existsSync(join(PKG, '.git')) || process.env.VO_STUDIO_DEV === '1';
     code = await run(VITE, ['--config', join(PKG, 'editor/vite.config.ts'), ...args], {
       VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true',
+      ...(dev || process.env.NODE_ENV ? {} : { NODE_ENV: 'production' }),
       ...(port ? { VO_STUDIO_PORT: port } : {}),
       ...(locked ? { VO_STUDIO_LOCKED: '1' } : {}),
       ...(host ? { VO_STUDIO_HOST: host } : {}),
