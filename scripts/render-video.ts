@@ -34,6 +34,7 @@ import { bundle } from '@remotion/bundler';
 import { makeCancelSignal, openBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -146,20 +147,84 @@ const ffmpeg = (args: string[], said: { frame: number }, total: number, fps: num
     p.on('close', (code) => (code === 0 ? done() : fail(new Error(`joining the chunks failed: ${err.trim().split('\n').pop() || `ffmpeg exited ${code}`}`))));
   });
 
+/** The key the encoded sound of `keys` is kept under: what it sounds like, not how its WAVs are laid out (a chunk drawn in parts has a header of its own). */
+const soundKey = (keys: string[], dir: string) => {
+  const hash = createHash('sha256').update(JSON.stringify(soundArgs()));
+  for (const k of keys) {
+    const { fmt, data } = readWav(join(dir, `${k}.wav`));
+    hash.update(fmt ?? '').update(data ?? '');
+  }
+  return hash.digest('hex');
+};
+
+/**
+ * The sound of `keys` encoded while they are drawn: each chunk's sound goes to one ffmpeg, in the video's order, as soon
+ * as it and every chunk before it are in `dir`, so the encode keeps pace with the drawing instead of following it. Still
+ * one encode, with no seam. `finish` keeps it as the encoded sound joinChunks looks for, unless an earlier render made
+ * that sound already (the drawing changed only what is shown), which stops it at once. Anything else (a chunk in another
+ * format, ffmpeg failing) drops it, and joinChunks encodes the sound as it always has.
+ */
+const streamSound = (keys: string[], dir: string, out: string) => {
+  let p: ReturnType<typeof spawn> | null = null;
+  let fmt: Buffer | null = null;
+  let exited: Promise<number | null> = Promise.resolve(null);
+  let dead = false;
+  let next = 0;
+  let pump = Promise.resolve();
+  const drop = () => {
+    dead = true;
+    p?.kill('SIGKILL');
+  };
+  const feed = async () => {
+    try {
+      while (!dead && next < keys.length && existsSync(join(dir, `${keys[next]}.wav`))) {
+        const w = readWav(join(dir, `${keys[next]}.wav`));
+        // 16-bit PCM in one format throughout, as Remotion writes it: what raw s16le input reads.
+        if (!w.fmt || !w.data || w.fmt.readUInt16LE(0) !== 1 || w.fmt.readUInt16LE(14) !== 16 || (fmt && !w.fmt.equals(fmt))) return drop();
+        if (!p) {
+          fmt = w.fmt;
+          const args = ['-f', 's16le', '-ar', String(fmt.readUInt32LE(4)), '-ac', String(fmt.readUInt16LE(2)), '-i', 'pipe:0', ...soundArgs(), '-y', out];
+          const child = spawn('ffmpeg', ['-hide_banner', '-nostats', '-loglevel', 'error', ...args], { stdio: ['pipe', 'ignore', 'ignore'] });
+          p = child;
+          // A render stopped part way closes ffmpeg's input, which it would take as the end and write out: it goes too.
+          process.on('exit', () => {
+            child.kill('SIGKILL');
+            rmSync(out, { force: true });
+          });
+          child.on('error', drop);
+          child.stdin!.on('error', drop);
+          exited = new Promise((done) => child.on('close', done));
+        }
+        if (!p.stdin!.write(w.data)) await Promise.race([once(p.stdin!, 'drain').catch(() => {}), exited]);
+        next++;
+      }
+    } catch {
+      drop();
+    }
+  };
+  return {
+    /** Hand ffmpeg what is now in `dir` from where it got to. */
+    feed: () => void (pump = pump.then(feed)),
+    /** Keep what it made as the sound under `key`, unless a render has: then it is stopped where it got to. */
+    finish: async (key: string) => {
+      const target = join(dir, `${key}.m4a`);
+      if (existsSync(target)) drop();
+      await pump;
+      if (dead || !p || next < keys.length) return drop();
+      p.stdin!.end();
+      if ((await exited) === 0 && !dead) renameSync(out, target);
+    },
+    drop,
+  };
+};
+
 /**
  * The video and sound files of `keys` in `dir`, joined into `out`: the video copied, the sound encoded to AAC once. The
  * encoded sound is kept beside them under the key of what it sounds like, so a render whose sound didn't change (an edit
  * to what a scene shows) copies it. Says that key. `part` is where a file is written until it is whole.
  */
-const joinChunks = async (keys: string[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string) => {
+const joinChunks = async (keys: string[], dir: string, run: string, out: string, fps: number, total: number, part: (key: string, ext: string) => string, key = soundKey(keys, dir)) => {
   const said = { frame: 0 };
-  const hash = createHash('sha256').update(JSON.stringify(soundArgs()));
-  // What it sounds like, not how its WAVs are laid out: a chunk drawn in parts has a header of its own.
-  for (const k of keys) {
-    const { fmt, data } = readWav(join(dir, `${k}.wav`));
-    hash.update(fmt ?? '').update(data ?? '');
-  }
-  const key = hash.digest('hex');
   const sound = join(dir, `${key}.m4a`);
   if (!existsSync(sound)) {
     const list = join(run, 'sound.txt');
@@ -350,7 +415,7 @@ const main = async () => {
     if (existsSync(lock) && readFileSync(lock, 'utf8') === String(process.pid)) rmSync(lock, { force: true });
   });
   for (const f of readdirSync(dir)) {
-    const pid = Number(/^\.[0-9a-f]{64}\.(\d+)\.(\d+\.)?(ts|wav|m4a)$/.exec(f)?.[1]);
+    const pid = Number(/^\.([0-9a-f]{64}|sound)\.(\d+)\.(\d+\.)?(ts|wav|m4a)$/.exec(f)?.[2]);
     if (pid && !running(pid)) rmSync(join(dir, f), { force: true });
   }
 
@@ -395,6 +460,9 @@ const main = async () => {
       `${chunks.length} chunks: ${chunks.length - todo.length} kept from earlier renders (${done} frames), ${todo.length} to render (${total - done} frames).`,
     );
     console.log(`Rendered ${done}/${total}`);
+    // The sound, encoded as the chunks come in: kept ones at once, up to the first one to draw.
+    const streamed = todo.length ? streamSound(chunks.map((c) => c.key), dir, partial('sound', 'm4a')) : null;
+    streamed?.feed();
     // Each chunk to draw once, however many times the video shows its frames (the same frames of the same clips). One
     // longer than its share of the browsers is drawn in parts at once, so a few chunks to draw keep them all busy. With
     // several, the longest go first, so no browser is left with a long one at the end; with one, in the video's order.
@@ -485,6 +553,7 @@ const main = async () => {
           if (left.get(c.key) === 0) {
             renameSync(partial(c.key, 'wav'), join(dir, `${c.key}.wav`));
             renameSync(partial(c.key, 'ts'), join(dir, `${c.key}.ts`));
+            streamed?.feed();
           }
           say(true);
         }
@@ -500,17 +569,23 @@ const main = async () => {
     const first = browser;
     browser = null;
     await Promise.all([first, ...others].map((b, w) => draw(w, b)));
-    if (failure) throw failure;
+    if (failure) {
+      streamed?.drop();
+      throw failure;
+    }
 
     const after = assetStamps(PUBLIC);
     const moved = changedAssets(stamps, after);
     if (moved.length) {
+      streamed?.drop();
       for (const c of todo) for (const ext of ['ts', 'wav']) rmSync(join(dir, `${c.key}.${ext}`), { force: true });
       throw new Error(`public/${moved[0]} changed while it rendered, so the chunks rendered this time may show it either way: render again.`);
     }
 
     mkdirSync(dirname(outFile), { recursive: true });
-    const sound = await joinChunks(chunks.map((c) => c.key), dir, run.dir, outFile, lesson.fps, total, partial);
+    const heard = soundKey(chunks.map((c) => c.key), dir);
+    await streamed?.finish(heard);
+    const sound = await joinChunks(chunks.map((c) => c.key), dir, run.dir, outFile, lesson.fps, total, partial, heard);
     const got = probe(outFile);
     if (got.frames !== total || Math.abs(got.sound - total / lesson.fps) > 0.05) {
       rmSync(outFile, { force: true });
